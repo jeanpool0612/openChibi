@@ -107,6 +107,8 @@ export function createPetController(port: PetControllerPort) {
 
   function showDefaultPetWindow(source: "user" | "external-event"): void {
     if (disposed) return;
+    const existed = Boolean(defaultPetWindow && !defaultPetWindow.isDestroyed());
+    const wasVisible = existed && defaultPetWindow!.isVisible();
     const window = getOrCreateDefaultPetWindow();
     info("pet.default", "show requested", { source, windowId: window.id, visible: window.isVisible(), minimized: window.isMinimized(), paused, petId: port.getPetId() });
 
@@ -114,7 +116,16 @@ export function createPetController(port: PetControllerPort) {
       window.restore();
     }
 
+    if (existed && !wasVisible) {
+      const safePosition = getSafeDefaultPetPosition(readWindowPosition(window));
+      movement.applyCollapsedPositionToWindow(window, safePosition);
+      refreshDefaultPetContent();
+    }
+
     showPetWindowInactive(window);
+    if (existed && !wasVisible) {
+      recoverDefaultPetMouseInterop("show");
+    }
     registerRoamingPet(port.motionHandleId, getDefaultPetWindowForPlugins, port.getPetId());
   }
 

@@ -251,9 +251,19 @@ export function showPetWindowInactive(window: BrowserWindow): void {
 }
 
 function showPetWindowNow(window: BrowserWindow): void {
+  const showWindow = (): void => {
+    window.showInactive();
+    if (process.platform === "win32" && !window.isDestroyed()) {
+      window.setAlwaysOnTop(true, "screen-saver");
+      window.moveTop();
+      if (!window.webContents.isDestroyed()) {
+        window.webContents.invalidate();
+      }
+    }
+  };
   const visibility = getPetWindowRecord(window)?.bodyVisibility;
-  if (visibility) visibility.show(() => window.showInactive());
-  else window.showInactive();
+  if (visibility) visibility.show(showWindow);
+  else showWindow();
 }
 
 /** Invalidates a pending readiness-gated show before hiding a reusable carrier. */

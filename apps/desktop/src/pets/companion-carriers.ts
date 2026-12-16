@@ -4,7 +4,7 @@ import { getAppStateSnapshot } from "../state/state-store.js";
 import { getCompanionSnapshot, setCompanionDesktopPosition, updateCompanion } from "../state/companions-state.js";
 import type { CompanionRecord, CompanionSnapshot } from "../state/companion-state.js";
 import type { OpenPetsReaction } from "../ipc/local-ipc-protocol.js";
-import { notifyDashboardRefresh } from "../shared/shell-ui-port.js";
+import { notifyCompanionsRefresh, notifyDashboardRefresh, notifyPetsRefresh, notifyTrayMenuRefresh } from "../shared/shell-ui-port.js";
 import type { ManagerCheckInOffer } from "../teams/manager-check-in-service.js";
 import { createCompanionCarrierPool } from "./companion-carrier-pool.js";
 import { createPetController, type PetMoveOptions, type PetWanderOptions } from "./companion-carrier.js";
@@ -61,7 +61,12 @@ function createPool(): Pool {
         resetPosition: (position) => setCompanionDesktopPosition(companionId, position),
         setVisibleIntent: (visible) => {
           if (!visible) borrows.delete(companionId);
-          if (currentRecord()) updateCompanion(companionId, { visible });
+          if (currentRecord()) {
+            updateCompanion(companionId, { visible });
+            notifyCompanionsRefresh();
+            notifyPetsRefresh();
+            notifyTrayMenuRefresh();
+          }
         },
         getVisibleIntent: () => currentRecord()?.visible ?? false,
         shouldShowForExternalEvent: (_visible, paused) => !paused && (currentRecord()?.visible ?? false),
