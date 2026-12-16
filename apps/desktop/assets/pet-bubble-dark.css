@@ -1,10 +1,10 @@
-.bubble:not(.is-pinned) {
+.bubble:not(.is-pinned):not(.is-icon-cloud) {
   background: linear-gradient(135deg, rgba(30, 41, 59, 0.96), rgba(46, 38, 78, 0.95));
   color: #e2e8f0;
   border-color: rgba(148, 163, 184, 0.28);
   box-shadow: 0 12px 24px rgba(2, 6, 23, 0.42), 0 2px 5px rgba(2, 6, 23, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
-.bubble:not(.is-pinned)::after {
+.bubble:not(.is-pinned):not(.is-icon-cloud)::after {
   border-right-color: rgba(148, 163, 184, 0.22);
   border-bottom-color: rgba(148, 163, 184, 0.22);
   box-shadow: 3px 3px 7px rgba(2, 6, 23, 0.25);

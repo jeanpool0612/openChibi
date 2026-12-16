@@ -1,4 +1,10 @@
-import { applyExternalPetSay, getDefaultPetWindowForPlugins } from "../pets/companion-carriers.js";
+import {
+  applyExternalPetCloud,
+  applyExternalPetSay,
+  clearExternalPetCloud,
+  getDefaultPetWindowForPlugins,
+} from "../pets/companion-carriers.js";
+import type { PetCloudIcon } from "../pets/pet-icon-cloud.js";
 import { getCompanionSnapshot } from "../state/companions-state.js";
 import { companionConversationId } from "../assistant/v5-conversation-store.js";
 import { info, warn } from "../shared/logger.js";
@@ -336,6 +342,20 @@ const defaultPetFeedbackTarget = {
       if (!isPetAssistantConversationSwitching()) applyExternalPetSay(message);
     } catch (error) {
       warn("voice", "companion message presentation unavailable", { error: error instanceof Error ? error.message : String(error) });
+    }
+  },
+  showCloud: (icon: PetCloudIcon, options?: { readonly openChatOnClick?: boolean; readonly persistent?: boolean }) => {
+    try {
+      if (!isPetAssistantConversationSwitching()) applyExternalPetCloud(icon, options);
+    } catch (error) {
+      warn("voice", "companion cloud presentation unavailable", { icon, error: error instanceof Error ? error.message : String(error) });
+    }
+  },
+  clearCloud: () => {
+    try {
+      clearExternalPetCloud();
+    } catch (error) {
+      warn("voice", "companion cloud clear unavailable", { error: error instanceof Error ? error.message : String(error) });
     }
   },
   isChatExpanded: () => isChatExpandedHook(),

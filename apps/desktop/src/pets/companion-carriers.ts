@@ -9,8 +9,9 @@ import type { ManagerCheckInOffer } from "../teams/manager-check-in-service.js";
 import { createCompanionCarrierPool } from "./companion-carrier-pool.js";
 import { createPetController, type PetMoveOptions, type PetWanderOptions } from "./companion-carrier.js";
 import { normalizeDefaultPetPositionState } from "./default-pet-position-state.js";
-import { bindDefaultPetChatWindow, collapseDefaultPetChat, openDefaultPetCheckIn, unbindDefaultPetChatWindow } from "./default-pet-chat.js";
+import { bindDefaultPetChatWindow, collapseDefaultPetChat, expandDefaultPetChat, openDefaultPetCheckIn, unbindDefaultPetChatWindow } from "./default-pet-chat.js";
 import type { DisplayChangeReason } from "./pet-display-coordinator.js";
+import type { PetCloudIcon } from "./pet-icon-cloud.js";
 import type { PetShowMediaOptions } from "./pet-window.js";
 
 export type { PetMoveOptions, PetWanderOptions };
@@ -75,6 +76,9 @@ function createPool(): Pool {
         },
         openManagerCheckIn: () => {
           if (isSelected()) openDefaultPetCheckIn();
+        },
+        openChat: () => {
+          if (isSelected()) expandDefaultPetChat();
         },
       });
     },
@@ -251,6 +255,11 @@ export const applyExternalPetShowMedia = (options: PetShowMediaOptions) =>
   requirePrimaryCarrier().applyExternalPetShowMedia(options);
 export const applyExternalPetStatusReaction = (reaction: OpenPetsReaction | null) =>
   requirePrimaryCarrier().applyExternalPetStatusReaction(reaction);
+export const applyExternalPetCloud = (
+  icon: PetCloudIcon,
+  options?: { readonly openChatOnClick?: boolean; readonly durationMs?: number; readonly persistent?: boolean },
+) => requirePrimaryCarrier().applyExternalPetCloud(icon, options);
+export const clearExternalPetCloud = () => getPrimaryCompanionCarrier()?.clearExternalPetCloud();
 export const applyExternalPetMoveBy = (options: PetMoveOptions) => requirePrimaryCarrier().applyExternalPetMoveBy(options);
 export const applyExternalPetWander = (options: PetWanderOptions) => requirePrimaryCarrier().applyExternalPetWander(options);
 export const applyExternalPetMoveToHome = () => requirePrimaryCarrier().applyExternalPetMoveToHome();

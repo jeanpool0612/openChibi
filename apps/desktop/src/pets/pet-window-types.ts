@@ -9,6 +9,7 @@ import type { UniversalSpriteState } from "@open-pets/pet-format/animation";
 import type { MotionBodyDescriptor } from "./pet-body-contract.js";
 import type { MotionLayout } from "./pet-motion-layout.js";
 import type { PetPackage } from "@open-pets/pet-format/package";
+import type { PetCloudIcon } from "./pet-icon-cloud.js";
 
 export interface PetWindowInteractionHooks {
   readonly onBubbleDismissed?: (dismissToken: string) => void;
@@ -54,6 +55,10 @@ export interface PetTransientDisplay {
   readonly displayDurationMs?: number;
   /** Validated URL opened via shell when the media bubble is clicked (pet.showMedia). */
   readonly clickUrl?: string;
+  /** Optional minimalist icon cloud override for desktop notices without text. */
+  readonly cloudIcon?: PetCloudIcon;
+  /** When true, clicking this transient cloud opens the companion chat panel. */
+  readonly openChatOnClick?: boolean;
 }
 
 /** Validated pet.showMedia request payload shared by the default/agent controllers. */

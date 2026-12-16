@@ -37,6 +37,7 @@ export interface PetControllerPort {
   readonly collapseChatWindow: (window: BrowserWindow) => void;
   readonly unbindChatWindow: (window: BrowserWindow) => void;
   readonly openManagerCheckIn: () => void;
+  readonly openChat?: () => void;
 }
 
 export type CompanionPetEventPublisher = (petId: string, name: string, payload: Record<string, unknown>) => void;
@@ -78,6 +79,7 @@ export function createPetController(port: PetControllerPort) {
     showForExternalEvent: showDefaultPetForExternalEvent,
     refreshContent: refreshDefaultPetContent,
     openManagerCheckIn: () => port.openManagerCheckIn(),
+    openChat: () => port.openChat?.(),
   });
 
   const movement = createCompanionMovementController({
@@ -414,6 +416,8 @@ export function createPetController(port: PetControllerPort) {
     openDefaultPetManagerCheckIn: presentationBridge.openDefaultPetManagerCheckIn,
     applyExternalPetShowMedia: presentationBridge.applyExternalPetShowMedia,
     applyExternalPetStatusReaction: presentationBridge.applyExternalPetStatusReaction,
+    applyExternalPetCloud: presentationBridge.applyExternalPetCloud,
+    clearExternalPetCloud: presentationBridge.clearExternalPetCloud,
     applyExternalPetMoveBy: movement.applyExternalPetMoveBy,
     applyExternalPetWander: movement.applyExternalPetWander,
     applyExternalPetMoveToHome: movement.applyExternalPetMoveToHome,

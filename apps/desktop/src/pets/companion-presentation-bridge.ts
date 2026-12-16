@@ -10,6 +10,7 @@ import type { MotionContextReaction } from "@open-pets/pet-format/motion";
 import { petBodyContext } from "./pet-body-state.js";
 import { createClickGreeter } from "./pet-click-greeting.js";
 import { createPetTransientPresentation, type PetTransientPresentation } from "./pet-transient-presentation.js";
+import type { PetCloudIcon } from "./pet-icon-cloud.js";
 import {
   applyPetBodyReaction,
   clearTransientReaction,
@@ -40,6 +41,7 @@ export interface CompanionPresentationBridgeDeps {
   readonly showForExternalEvent: () => void;
   readonly refreshContent: () => void;
   readonly openManagerCheckIn: () => void;
+  readonly openChat?: () => void;
 }
 
 const managerCheckInBubblePluginId = "openpets.manager-check-ins";
@@ -246,6 +248,39 @@ export function createCompanionPresentationBridge(deps: CompanionPresentationBri
     deps.refreshContent();
   }
 
+  function applyExternalPetCloud(
+    cloudIcon: PetCloudIcon,
+    options?: { readonly openChatOnClick?: boolean; readonly durationMs?: number; readonly persistent?: boolean },
+  ): { readonly shown: boolean; readonly reason?: string } {
+    if (deps.isPaused()) {
+      return { shown: false, reason: "paused" };
+    }
+    if (getAppStateSnapshot().preferences.speechBubblesEnabled === false) {
+      return { shown: false, reason: "disabled" };
+    }
+    if (options?.persistent && cloudIcon === "thinking") {
+      transientPresentation.setStatusBadge("thinking");
+      deps.showForExternalEvent();
+      deps.refreshContent();
+      return { shown: deps.isVisible() };
+    }
+    transientPresentation.clearStatusBadge();
+    setTransientDisplay({
+      cloudIcon,
+      openChatOnClick: options?.openChatOnClick,
+      ...(options?.durationMs === undefined ? {} : { displayDurationMs: options.durationMs }),
+    });
+    deps.showForExternalEvent();
+    return { shown: deps.isVisible() };
+  }
+
+  function clearExternalPetCloud(): void {
+    const token = transientPresentation.getDismissToken();
+    transientPresentation.clearStatusBadge();
+    if (token) transientPresentation.dismiss(token);
+    deps.refreshContent();
+  }
+
   function handleBubbleDismissed(dismissToken: string): void {
     const window = deps.getWindow();
     debug("pet.default", "bubble dismissed callback", { windowId: window?.id, dismissToken, currentGeneration: transientPresentation.getDismissToken() });
@@ -264,6 +299,9 @@ export function createCompanionPresentationBridge(deps: CompanionPresentationBri
       void openExternalUrl(clickUrl).catch((error: unknown) => {
         debug("pet.default", "media bubble click open failed", { error: error instanceof Error ? error.message : String(error) });
       });
+    }
+    if (result.display?.openChatOnClick) {
+      deps.openChat?.();
     }
     if (window && !window.isDestroyed()) {
       deps.refreshContent();
@@ -342,6 +380,8 @@ export function createCompanionPresentationBridge(deps: CompanionPresentationBri
     openDefaultPetManagerCheckIn,
     applyExternalPetShowMedia,
     applyExternalPetStatusReaction,
+    applyExternalPetCloud,
+    clearExternalPetCloud,
     handleBubbleDismissed,
     greetOnClick,
     getRenderedDisplay,

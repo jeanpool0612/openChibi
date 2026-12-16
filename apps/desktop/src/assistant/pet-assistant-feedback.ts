@@ -1,5 +1,6 @@
 import type { CompanionActionId, CompanionState, CompanionStateHandle } from "@open-pets/plugin-sdk/companion";
 import type { PresentationOwnerToken } from "../pets/companion-presentation.js";
+import type { PetCloudIcon } from "../pets/pet-icon-cloud.js";
 import { unresolvedCapabilityOutcomes } from "./pet-assistant-tools.js";
 import type { PetAssistantEvent } from "./pet-assistant-types.js";
 import type { VoiceAssistantSessionEvent } from "../voice/voice-assistant-session-contract.js";
@@ -15,6 +16,8 @@ export type PetAssistantFeedback = {
 export type PetAssistantFeedbackTarget = {
   setActivity(state: CompanionState | null): void;
   showMessage(message: string): void;
+  showCloud?(icon: PetCloudIcon, options?: { readonly openChatOnClick?: boolean; readonly persistent?: boolean }): void;
+  clearCloud?(): void;
   performAction?(actionId: CompanionActionId): void;
   isChatExpanded?(): boolean;
 };
@@ -56,11 +59,30 @@ export function applyPetAssistantFeedback(
   const isChatOpen = options?.isChatExpanded ?? target.isChatExpanded?.() ?? false;
   if (feedback.state === "listening" || feedback.state === "thinking" || feedback.state === "acting" || feedback.state === "speaking") {
     target.setActivity(feedback.companionState ?? null);
+    if (!isChatOpen && (feedback.state === "thinking" || feedback.state === "acting")) {
+      target.showCloud?.("thinking", { persistent: true });
+    } else if (feedback.state === "listening" || feedback.state === "speaking") {
+      target.clearCloud?.();
+    }
     return;
   }
   if (!options?.preserveActivity) target.setActivity(null);
   if (feedback.state === "failure") target.performAction?.("error");
-  if (!isChatOpen && feedback.message) target.showMessage(feedback.message);
+  if (!isChatOpen) {
+    if (target.showCloud) {
+      if (feedback.state === "failure") {
+        target.showCloud("error", { openChatOnClick: true });
+      } else if (feedback.state === "missing-information" || (feedback.state === "success" && feedback.message)) {
+        target.showCloud("attention", { openChatOnClick: true });
+      } else if (feedback.state === "success") {
+        target.showCloud("done");
+      }
+    } else if (feedback.message) {
+      target.showMessage(feedback.message);
+    }
+  } else {
+    target.clearCloud?.();
+  }
 }
 
 /** Captures the presenter before acquisition and retires late handles by sequence. */
@@ -167,10 +189,12 @@ export class PetAssistantFeedbackReducer {
     }
     if (event.type === "activity" && event.activity === "cancelled") {
       this.#target.setActivity(null);
+      this.#target.clearCloud?.();
       return;
     }
     if (event.type === "terminal" && event.result.status === "cancelled") {
       this.#target.setActivity(null);
+      this.#target.clearCloud?.();
       return;
     }
     this.#applyFeedback(feedbackForAssistantEvent(event));
@@ -241,6 +265,7 @@ export class PetAssistantFeedbackReducer {
 
   clear(): void {
     this.#target.setActivity(null);
+    this.#target.clearCloud?.();
     this.#voiceTurns.clear();
     this.#settledVoiceTurns.clear();
     this.#voiceFeedbackShown.clear();

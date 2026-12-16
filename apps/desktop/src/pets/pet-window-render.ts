@@ -39,6 +39,7 @@ import type { PetContentRender, PetPluginBubbles, PetStatusBadgeReaction, PetTra
 import { resolvePetActivityAnimation } from "@open-pets/pet-format/activities";
 import { readAssetVersion, readPackageVersion } from "./pet-activity-asset-cache.js";
 
+import { createPetIconCloudMarkup, resolvePetCloudIcon } from "./pet-icon-cloud.js";
 import { escapeHtml } from "../shared/html-document.js";
 
 export { escapeCssUrl } from "./pet-window-styles.js";
@@ -455,22 +456,32 @@ export function bubbleHasMediaPreview(display: PetTransientDisplay | null, pause
 }
 
 export function createBubbleMarkup(display: PetTransientDisplay | null, paused: boolean, badgeReaction: PetStatusBadgeReaction | null, dismissToken: string | undefined, pluginBubbles: PetPluginBubbles | null, speechBubblesEnabled: boolean): string {
+  // Wellness plugins keep their interactive cards, buttons, inputs, and HUDs.
   if (pluginBubbles?.transient) return createPluginBubbleMarkup(pluginBubbles.transient, false);
   if (!speechBubblesEnabled) return "";
-  const suppressReactionMessage = display?.suppressReactionMessage === true;
-  const text = display?.message ?? display?.reactionMessage ?? (!suppressReactionMessage && display?.reaction ? pickReactionMessage(display.reaction, Math.random, getActiveLocale()) : undefined) ?? (paused ? t("pet.paused") : "");
-  const status = !paused && !suppressReactionMessage && badgeReaction ? getStatusBadge(badgeReaction) : null;
+  // Preserve media preview bubbles (pet.showMedia).
   const media = display?.mediaPath && bubbleHasMediaPreview(display, paused, pluginBubbles, speechBubblesEnabled) ? `<img class="bubble-media-preview" src="${escapeHtml(pathToFileURL(display.mediaPath).toString())}" alt="" draggable="false">` : "";
-  if (!text && !status && !media) return "";
-  const isExplicitMessage = Boolean(display?.message && !display?.reactionMessage);
-  const className = getBubbleClassName(text, isExplicitMessage, status?.className) + (media ? " has-media" : "") + (media && display?.clickUrl ? " is-link" : "");
-  const header = status ? `<div class="bubble-header"><span class="bubble-status-icon${status.iconSvg ? " has-svg" : ""}" data-icon="${escapeHtml(status.icon ?? "")}" aria-hidden="true">${status.iconSvg ?? ""}</span><span class="bubble-status-label">${escapeHtml(status.label)}</span></div>` : "";
-  const divider = status && (text || media) ? `<div class="bubble-divider" aria-hidden="true"></div>` : "";
-  const body = text ? `<div class="bubble-body"><span class="bubble-text">${escapeHtml(text)}</span></div>` : "";
-  // Use provided dismissToken, fallback to display's dismissToken for transient messages
+  if (media) {
+    const suppressReactionMessage = display?.suppressReactionMessage === true;
+    const text = display?.message ?? display?.reactionMessage ?? (!suppressReactionMessage && display?.reaction ? pickReactionMessage(display.reaction, Math.random, getActiveLocale()) : undefined) ?? (paused ? t("pet.paused") : "");
+    const status = !paused && !suppressReactionMessage && badgeReaction ? getStatusBadge(badgeReaction) : null;
+    const isExplicitMessage = Boolean(display?.message && !display?.reactionMessage);
+    const className = getBubbleClassName(text, isExplicitMessage, status?.className) + " has-media" + (display?.clickUrl ? " is-link" : "");
+    const header = status ? `<div class="bubble-header"><span class="bubble-status-icon${status.iconSvg ? " has-svg" : ""}" data-icon="${escapeHtml(status.icon ?? "")}" aria-hidden="true">${status.iconSvg ?? ""}</span><span class="bubble-status-label">${escapeHtml(status.label)}</span></div>` : "";
+    const divider = status ? `<div class="bubble-divider" aria-hidden="true"></div>` : "";
+    const body = text ? `<div class="bubble-body"><span class="bubble-text">${escapeHtml(text)}</span></div>` : "";
+    const token = dismissToken ?? display?.dismissToken;
+    const dismissAttr = token ? ` data-dismiss-token="${escapeHtml(token)}"` : "";
+    return `<div class="${className}" role="status" aria-live="polite"${dismissAttr}>${header}${divider}${media}${body}</div>`;
+  }
+  // Host/Assistant desktop notices render as minimalist icon clouds (no text outside chat).
+  const cloudIcon = resolvePetCloudIcon(display, badgeReaction, paused);
+  if (!cloudIcon) return "";
   const token = dismissToken ?? display?.dismissToken;
-  const dismissAttr = token ? ` data-dismiss-token="${escapeHtml(token)}"` : "";
-  return `<div class="${className}" role="status" aria-live="polite"${dismissAttr}>${header}${divider}${media}${body}</div>`;
+  return createPetIconCloudMarkup(cloudIcon, {
+    dismissToken: token,
+    openChatOnClick: display?.openChatOnClick,
+  });
 }
 
 const statusBadgeIcons = {

@@ -133,6 +133,40 @@ html[data-pet-alpha-transparent="true"] .pet-shell { -webkit-app-region: no-drag
 .bubble.is-busy .bubble-status-icon::before { content: ""; position: absolute; inset: 0; width: 18px; height: 18px; background: radial-gradient(circle at 50% 50%, #fff 0 4px, transparent 4.5px); animation: status-pulse 820ms ease-in-out infinite; }
 .bubble.is-waiting .bubble-status-icon::before { content: ""; position: absolute; left: 3px; top: 3px; box-sizing: border-box; width: 12px; height: 12px; border: 2px solid rgba(255, 255, 255, 0.96); border-top-color: rgba(255, 255, 255, 0.28); border-radius: 999px; }
 .bubble.is-plugin { gap: 6px; }
+.bubble.is-icon-cloud {
+  min-width: 0;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  cursor: pointer;
+  transform-origin: 50% 100%;
+  animation: bubble-in 180ms cubic-bezier(0.2, 0, 0, 1), cloud-float 2.8s ease-in-out 180ms infinite;
+}
+.bubble.is-icon-cloud::after { display: none; }
+.bubble.is-icon-cloud .pet-cloud-svg {
+  display: block;
+  width: 72px;
+  height: 62px;
+  filter: drop-shadow(0 2px 6px rgba(15, 23, 42, 0.24));
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.bubble.is-icon-cloud:hover .pet-cloud-svg { transform: scale(1.07); }
+.bubble.is-icon-cloud:active .pet-cloud-svg { transform: scale(0.95); }
+.bubble.is-icon-cloud.is-cloud-thinking .cloud-dot { animation: cloud-dot-pulse 1.2s ease-in-out infinite; }
+.bubble.is-icon-cloud.is-cloud-thinking .cloud-dot-2 { animation-delay: 0.2s; }
+.bubble.is-icon-cloud.is-cloud-thinking .cloud-dot-3 { animation-delay: 0.4s; }
+@keyframes cloud-float {
+  0%, 100% { transform: translateX(-50%) translateY(0) scale(var(--bubble-scale, 1)); }
+  50% { transform: translateX(-50%) translateY(-3px) scale(var(--bubble-scale, 1)); }
+}
+@keyframes cloud-dot-pulse {
+  0%, 80%, 100% { opacity: 0.28; }
+  40% { opacity: 1; }
+}
 .bubble.is-plugin .bubble-markdown strong { font-weight: 860; }
 .bubble.is-plugin .bubble-markdown em { font-style: italic; }
 .bubble.is-plugin .bubble-markdown code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; background: rgba(30, 58, 138, 0.08); border-radius: 4px; padding: 0 3px; }
