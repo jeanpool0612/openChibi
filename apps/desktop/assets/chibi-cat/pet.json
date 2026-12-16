@@ -7,10 +7,10 @@
   "geometry": {
     "width": 480,
     "height": 520,
-    "pixelsPerUnit": 2.25,
+    "pixelsPerUnit": 2,
     "footAnchor": {
       "x": 240,
-      "y": 486
+      "y": 508
     }
   },
   "clips": {
@@ -24,23 +24,23 @@
     },
     "walk-left": {
       "file": "clips/walk-left.webp",
-      "frames": 18
+      "frames": 24
     },
     "walk-right": {
       "file": "clips/walk-right.webp",
-      "frames": 18
+      "frames": 24
     },
     "listening": {
       "file": "clips/listening.webp",
-      "frames": 28
+      "frames": 32
     },
     "processing": {
       "file": "clips/processing.webp",
-      "frames": 32
+      "frames": 36
     },
     "speaking": {
       "file": "clips/speaking.webp",
-      "frames": 20
+      "frames": 24
     },
     "focusing": {
       "file": "clips/focusing.webp",
