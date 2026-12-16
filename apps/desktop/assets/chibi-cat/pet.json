@@ -1,0 +1,224 @@
+{
+  "format": "motion",
+  "version": 2,
+  "id": "chibi-cat-motion",
+  "displayName": "Chibi",
+  "description": "El gato minimalista de Chibi Games, siempre listo para acompañarte en tu escritorio.",
+  "geometry": {
+    "width": 480,
+    "height": 520,
+    "pixelsPerUnit": 2.25,
+    "footAnchor": {
+      "x": 240,
+      "y": 486
+    }
+  },
+  "clips": {
+    "idle": {
+      "file": "clips/idle.webp",
+      "frames": 36
+    },
+    "idle-curious": {
+      "file": "clips/idle-curious.webp",
+      "frames": 36
+    },
+    "walk-left": {
+      "file": "clips/walk-left.webp",
+      "frames": 18
+    },
+    "walk-right": {
+      "file": "clips/walk-right.webp",
+      "frames": 18
+    },
+    "listening": {
+      "file": "clips/listening.webp",
+      "frames": 28
+    },
+    "processing": {
+      "file": "clips/processing.webp",
+      "frames": 32
+    },
+    "speaking": {
+      "file": "clips/speaking.webp",
+      "frames": 20
+    },
+    "focusing": {
+      "file": "clips/focusing.webp",
+      "frames": 32
+    },
+    "resting": {
+      "file": "clips/resting.webp",
+      "frames": 40
+    },
+    "greet": {
+      "file": "clips/greet.webp",
+      "frames": 24
+    },
+    "acknowledge": {
+      "file": "clips/acknowledge.webp",
+      "frames": 20
+    },
+    "celebrate": {
+      "file": "clips/celebrate.webp",
+      "frames": 32
+    },
+    "error": {
+      "file": "clips/error.webp",
+      "frames": 24
+    },
+    "eat": {
+      "file": "clips/eat.webp",
+      "frames": 28
+    },
+    "petted": {
+      "file": "clips/petted.webp",
+      "frames": 32
+    },
+    "held": {
+      "file": "clips/held.webp",
+      "frames": 24
+    }
+  },
+  "animations": {
+    "idle": {
+      "play": "loop",
+      "loop": "idle"
+    },
+    "idle-curious": {
+      "play": "loop",
+      "loop": "idle-curious"
+    },
+    "walk-left": {
+      "play": "loop",
+      "loop": "walk-left"
+    },
+    "walk-right": {
+      "play": "loop",
+      "loop": "walk-right"
+    },
+    "listening": {
+      "play": "loop",
+      "loop": "listening"
+    },
+    "processing": {
+      "play": "loop",
+      "loop": "processing"
+    },
+    "speaking": {
+      "play": "loop",
+      "loop": "speaking"
+    },
+    "focusing": {
+      "play": "loop",
+      "loop": "focusing"
+    },
+    "resting": {
+      "play": "loop",
+      "loop": "resting"
+    },
+    "greet": {
+      "play": "once",
+      "clip": "greet"
+    },
+    "acknowledge": {
+      "play": "once",
+      "clip": "acknowledge"
+    },
+    "celebrate": {
+      "play": "once",
+      "clip": "celebrate"
+    },
+    "error": {
+      "play": "once",
+      "clip": "error"
+    },
+    "eat": {
+      "play": "once",
+      "clip": "eat"
+    },
+    "petted": {
+      "play": "once",
+      "clip": "petted"
+    },
+    "held": {
+      "play": "loop",
+      "loop": "held"
+    }
+  },
+  "bindings": {
+    "idle": [
+      {
+        "animation": "idle",
+        "weight": 3
+      },
+      {
+        "animation": "idle-curious",
+        "weight": 1
+      }
+    ],
+    "movement": {
+      "left": "walk-left",
+      "right": "walk-right"
+    },
+    "states": {
+      "listening": [
+        {
+          "animation": "listening"
+        }
+      ],
+      "processing": [
+        {
+          "animation": "processing"
+        }
+      ],
+      "speaking": [
+        {
+          "animation": "speaking"
+        }
+      ],
+      "focusing": [
+        {
+          "animation": "focusing"
+        }
+      ],
+      "resting": [
+        {
+          "animation": "resting"
+        }
+      ]
+    },
+    "actions": {
+      "greet": [
+        {
+          "animation": "greet"
+        }
+      ],
+      "acknowledge": [
+        {
+          "animation": "acknowledge"
+        }
+      ],
+      "celebrate": [
+        {
+          "animation": "celebrate"
+        }
+      ],
+      "error": [
+        {
+          "animation": "error"
+        }
+      ],
+      "eat": [
+        {
+          "animation": "eat"
+        }
+      ],
+      "petted": [
+        {
+          "animation": "petted"
+        }
+      ]
+    },
+    "held": "held"
+  }
+}

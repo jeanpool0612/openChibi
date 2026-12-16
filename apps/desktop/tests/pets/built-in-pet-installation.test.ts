@@ -41,35 +41,53 @@ const state = {
   ...(await import("../../src/state/installed-pets-state.js")),
 };
 const builtIn = await import("../../src/pets/built-in-pet-installation.js");
-const { builtInPet } = await import("../../src/pets/built-in-pet.js");
+const { builtInPet, builtInPetAssetDirectory, bundledOptionalPets } = await import("../../src/pets/built-in-pet.js");
 const { recoverPetInstallTransactions } = await import("../../src/pets/pet-install-transaction.js");
 const { validateDesktopPetPackageAssets } = await import("../../src/pets/pet-atlas-validation.js");
 const { validatePetPackageMetadata } = await import("@open-pets/pet-format/package");
 const { resolveCompanionAppearance } = await import("@open-pets/pet-format/companion");
 globals.__builtInAppPath = resolve(".");
 
-// The bundled package is a complete, valid Motion pet under the built-in id.
-const bundleDirectory = join(globals.__builtInAppPath, "assets", "built-in-pet");
+// The bundled default Chibi package is a complete, valid Motion v2 pet under the built-in id.
+const bundleDirectory = join(globals.__builtInAppPath, "assets", builtInPetAssetDirectory);
 const metadata: unknown = JSON.parse(readFileSync(join(bundleDirectory, "pet.json"), "utf8"));
 const bundledPackage = validatePetPackageMetadata(metadata, builtInPet.id);
 await validateDesktopPetPackageAssets(bundleDirectory, bundledPackage, { exactPackage: true });
 
-// Changing between the bundled outfits keeps care and fetch available.
-for (const outfitId of ["default", "amber-raincoat"]) {
-  const { capabilities, held, fetch } = resolveCompanionAppearance({
+{
+  const { capabilities, held } = resolveCompanionAppearance({
     package: bundledPackage,
-    outfitId,
+    outfitId: "default",
     companionId: builtInPet.id,
-    appearanceRevision: outfitId,
+    appearanceRevision: "default",
   });
-  assert.ok(capabilities.actions.includes("eat") && capabilities.actions.includes("petted") && capabilities.actions.includes("error"), outfitId);
-  assert.ok(capabilities.states.includes("resting") && capabilities.states.includes("speaking"), outfitId);
-  assert.ok(held && fetch, outfitId);
+  assert.ok(capabilities.actions.includes("eat") && capabilities.actions.includes("petted") && capabilities.actions.includes("error"), "chibi actions");
+  assert.ok(capabilities.states.includes("processing") && capabilities.states.includes("resting") && capabilities.states.includes("speaking"), "chibi states");
+  assert.ok(held, "chibi held");
+}
+
+// The bundled optional Hoodie Cat package remains valid and selectable with its outfits.
+for (const optionalPet of bundledOptionalPets) {
+  const optionalDir = join(globals.__builtInAppPath, "assets", optionalPet.assetDirectory);
+  const optionalMetadata: unknown = JSON.parse(readFileSync(join(optionalDir, "pet.json"), "utf8"));
+  const optionalPackage = validatePetPackageMetadata(optionalMetadata, optionalPet.id);
+  await validateDesktopPetPackageAssets(optionalDir, optionalPackage, { exactPackage: true });
+  for (const outfitId of ["default", "amber-raincoat"]) {
+    const { capabilities, held, fetch } = resolveCompanionAppearance({
+      package: optionalPackage,
+      outfitId,
+      companionId: optionalPet.id,
+      appearanceRevision: outfitId,
+    });
+    assert.ok(capabilities.actions.includes("eat") && capabilities.actions.includes("petted") && capabilities.actions.includes("error"), outfitId);
+    assert.ok(capabilities.states.includes("resting") && capabilities.states.includes("speaking"), outfitId);
+    assert.ok(held && fetch, outfitId);
+  }
 }
 
 async function createSyntheticBuiltInAppBundle(): Promise<{ readonly appPath: string; readonly bundleDirectory: string }> {
   const appPath = realpathSync(mkdtempSync(join(tmpdir(), "openpets-synthetic-app-")));
-  const bundleDir = join(appPath, "assets", "built-in-pet");
+  const bundleDir = join(appPath, "assets", builtInPetAssetDirectory);
   mkdirSync(join(bundleDir, "clips"), { recursive: true });
 
   const singleFrame = Buffer.alloc(16 * 16 * 4, 255);

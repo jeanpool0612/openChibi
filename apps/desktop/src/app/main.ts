@@ -1,18 +1,18 @@
 import { app, dialog, globalShortcut, powerMonitor, protocol, screen, shell, type Display } from "electron";
-import { builtInPet } from "../pets/built-in-pet.js";
+import { builtInPet, bundledOptionalPets } from "../pets/built-in-pet.js";
 import { existsSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
 
 import { completeOnboarding, isOnboardingCompleted, updatePreferences } from "../state/preferences-state.js";
 import { getAppStateSnapshot, getV5DomainOrigin, getV5DomainRootPath, initializeAppState, releaseStartupInstallLock } from "../state/state-store.js";
 import { getCompanionSnapshot, subscribeCompanions } from "../state/companions-state.js";
-import { installTeamPetState, refreshInstalledPetAvailability, removeTeamPetState, upsertPetState } from "../state/installed-pets-state.js";
+import { installPetState, installTeamPetState, refreshInstalledPetAvailability, removeTeamPetState, upsertPetState } from "../state/installed-pets-state.js";
 import { createAppIcon } from "./assets.js";
 import { summarizeLegacyCodexV2MigrationSkips } from "../pets/codex-pet-migration.js";
 import { migrateLegacyCodexV2ImportsAtStartup } from "../pets/codex-pets.js";
 import { recoverPetInstallTransactions } from "../pets/pet-install-transaction.js";
 import { getPetsRoot } from "../pets/pet-paths.js";
-import { ensureBuiltInPetInstalled } from "../pets/built-in-pet-installation.js";
+import { ensureBuiltInPetInstalled, ensureBundledOptionalPetsInstalled } from "../pets/built-in-pet-installation.js";
 import { startRoamingFullscreenTracking, stopRoamingFullscreenTracking } from "../pets/pet-roaming-controller.js";
 import { startPetFullscreenHiding, stopPetFullscreenHiding } from "../pets/pet-fullscreen-hiding.js";
 import { subscribeFullscreenStatus } from "../platform/window-tracker.js";
@@ -390,6 +390,26 @@ if (!gotSingleInstanceLock) {
     });
     await ensureBuiltInPetInstalled();
     refreshInstalledPetAvailability();
+    void ensureBundledOptionalPetsInstalled()
+      .then(() => {
+        let added = false;
+        for (const optionalPet of bundledOptionalPets) {
+          if (!getAppStateSnapshot().pets.installed.some((pet) => pet.id === optionalPet.id)) {
+            installPetState({
+              id: optionalPet.id,
+              displayName: optionalPet.displayName,
+              description: optionalPet.description,
+            });
+            added = true;
+          }
+        }
+        if (added) broadcastDashboardRefresh();
+      })
+      .catch((error: unknown) => {
+        warn("pet.install", "optional bundled pet installation failed", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      });
     startRoamingFullscreenTracking();
     startPetFullscreenHiding();
     stopFullscreenUiRefresh = subscribeFullscreenStatus(() => broadcastDashboardRefresh());

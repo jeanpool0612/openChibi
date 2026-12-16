@@ -8,7 +8,7 @@ import {
   petAssistantPersonalityLimits,
   validatePetAssistantPersonalityPatch,
 } from "../assistant/pet-assistant-personality.js";
-import { builtInPet, legacyBuiltInPetId } from "../pets/built-in-pet.js";
+import { builtInPet, bundledOptionalPets, legacyBuiltInPetId } from "../pets/built-in-pet.js";
 import { normalizeDefaultPetPositionState, normalizePosition } from "../pets/default-pet-position-state.js";
 import { assertSafePetId } from "../pets/pet-paths.js";
 import { warn } from "../shared/logger.js";
@@ -87,7 +87,10 @@ function validateCommonState(value: unknown): { record: Record<string, unknown>;
 /** Validate a serialized V5 state structure before reading or writing disk state. */
 export function validatePersistedState(value: unknown): void {
   const { record, petIds } = validateCommonState(value);
-  if (record.version !== 5 || !(petIds.includes(builtInPet.id) || petIds.includes(legacyBuiltInPetId))) {
+  const hasBuiltInOrMigratedPet = petIds.includes(builtInPet.id)
+    || petIds.includes(legacyBuiltInPetId)
+    || bundledOptionalPets.some((pet) => petIds.includes(pet.id));
+  if (record.version !== 5 || !hasBuiltInOrMigratedPet) {
     throw new Error("Invalid V5 state version or inventory.");
   }
   const preferences = record.preferences as Record<string, unknown>;
