@@ -66,7 +66,7 @@ export function LocalAiSetupModal({
   const [detectedModelChoice, setDetectedModelChoice] = useState<Record<string, string>>({});
 
   // Custom server form state
-  const [serverUrl, setServerUrl] = useState("http://192.168.1.50:8080/v1");
+  const [serverUrl, setServerUrl] = useState("");
   const [serverKey, setServerKey] = useState("");
   const [serverModel, setServerModel] = useState("");
   const [serverModels, setServerModels] = useState<readonly string[]>([]);

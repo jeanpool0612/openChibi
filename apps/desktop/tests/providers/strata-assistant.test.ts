@@ -45,7 +45,7 @@ try {
   // 1. Strata preset and compact context limits
   const strataPreset = providerPresets.find((preset) => preset.id === "strata");
   assert.ok(strataPreset, "Strata preset must be registered");
-  assert.equal(strataPreset.baseUrl, "http://192.168.1.50:8080/v1");
+  assert.equal(strataPreset.baseUrl, "http://127.0.0.1:8080/v1");
   assert.equal(strataPreset.model, "inkling-2-mini-sq-15");
   assert.equal(strataPreset.reasoningEffort, "low");
   assert.equal(strataPreset.credentialMode, "required");

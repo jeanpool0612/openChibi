@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Compañero de escritorio con IA local y Guardián del PC para Windows 11.</strong><br />
-  <sub>Desarrollado por <strong>Chibi Games</strong> (Jeanpool Figueroa) · Basado en <a href="https://github.com/alvinunreal/openpets">OpenPets</a> (licencia MIT)</sub>
+  <sub>Desarrollado por <strong>Chibi Games</strong> (Jeanpool Figueroa) · Basado en <a href="https://github.com/OpenPetsHQ/openpets">OpenPets</a> (licencia MIT)</sub>
 </p>
 
 <p align="center">
@@ -146,6 +146,6 @@ El **Guardián del PC** analiza tu equipo con código 100 % determinista y, si t
 
 ## Atribución y licencia
 
-> Basado en **[OpenPets](https://github.com/alvinunreal/openpets)** ([OpenPetsHQ/openpets](https://github.com/OpenPetsHQ/openpets)) de **alvinunreal** (licencia MIT).
+> Basado en **[OpenPets](https://github.com/OpenPetsHQ/openpets)** (creado por **alvinunreal**, licencia MIT).
 
 Este proyecto se distribuye bajo la **Licencia MIT** y conserva íntegramente el aviso de copyright y licencia original en el archivo [`LICENSE`](LICENSE).

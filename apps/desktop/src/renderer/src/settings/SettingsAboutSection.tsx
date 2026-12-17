@@ -27,12 +27,12 @@ export function SettingsAboutSection({ version }: { readonly version?: string })
       />
       <SettingRow
         label="Privacidad y red local"
-        description="Telemetría, anuncios remotos y actualizaciones automáticas de OpenPets desactivados por defecto. Tu IA corre en local con Strata."
+        description="Telemetría, anuncios remotos y actualizaciones automáticas de OpenPets desactivados por defecto. Tu IA corre en local (Ollama, Strata o tu propio servidor)."
         control={<span className="cc-meta">Local-first</span>}
       />
       <SettingRow
         label="Licencia y atribución (MIT)"
-        description="Basado en OpenPets (https://github.com/alvinunreal/openpets · OpenPetsHQ/openpets) de alvinunreal, bajo licencia MIT. Se conserva el archivo LICENSE original."
+        description="Basado en OpenPets (https://github.com/OpenPetsHQ/openpets), creado por alvinunreal bajo licencia MIT. Se conserva el archivo LICENSE original."
         control={<span className="cc-meta">MIT</span>}
       />
     </SettingsGroup>

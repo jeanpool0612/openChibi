@@ -27,7 +27,8 @@ export const PROJECT_ROOT_MARKERS: ReadonlySet<string> = new Set([
 
 /** Directory names that indicate developer/code workspaces or tooling. */
 const PROJECT_DIR_EXACT_NAMES: ReadonlySet<string> = new Set([
-  "dev-chibi",
+  "dev",
+  "code",
   "openchibi",
   "openpets",
   "node_modules",
@@ -117,7 +118,7 @@ export function matchesWholeWordKeywords(
   return null;
 }
 
-/** Checks whether a directory name itself looks like a dev/project folder (e.g. dev-chibi). */
+/** Checks whether a directory name itself looks like a dev/project folder (e.g. projects, workspace). */
 export function isProjectDirectoryName(dirName: string): boolean {
   const lower = dirName.trim().toLowerCase();
   if (!lower) return false;

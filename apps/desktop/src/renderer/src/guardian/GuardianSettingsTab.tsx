@@ -367,7 +367,7 @@ export function GuardianSettingsTab({
             <div>
               <h3><IconServer size={15} /> Carpeta compartida SMB del servidor (opcional)</h3>
               <p className="guardian-section-sub">
-                Cuando crees tu recurso en Strata (p. ej. <code>\\192.168.1.50\cuarentena</code>), escríbelo aquí. Si no está accesible, se usará automáticamente la cuarentena local.
+                Cuando crees tu recurso en red (p. ej. <code>\\192.168.1.50\cuarentena</code>), escríbelo aquí. Si no está accesible, se usará automáticamente la cuarentena local.
               </p>
             </div>
           </div>
@@ -413,7 +413,7 @@ export function GuardianSettingsTab({
 
       <SettingsGroup
         title="Exclusiones y carpetas protegidas"
-        description="Windows, Program Files, ProgramData, AppData y carpetas de código (.git, node_modules, dev-chibi, package.json…) siempre están excluidas automáticamente."
+        description="Windows, Program Files, ProgramData, AppData y carpetas de código (.git, node_modules, package.json, proyectos…) siempre están excluidas automáticamente."
       >
         <div className="guardian-section">
           <div className="guardian-section-header">
