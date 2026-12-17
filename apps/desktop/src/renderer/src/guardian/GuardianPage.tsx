@@ -592,11 +592,66 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
                       <h3>Duplicados exactos (SHA-256) · {report.duplicates.length}</h3>
                       <p className="guardian-section-sub">
                         {snapshot?.activeQuarantineKind === "smb"
-                          ? `La copia marcada con ✓ se queda en tu PC; las demás se mueven al servidor SMB (${snapshot.activeQuarantineTarget}) liberando espacio en este PC (restaurables 30 días).`
-                          : "Ahora mismo usas cuarentena local (mismo disco C:). Para liberar espacio real en tu PC con duplicados, envíalos a la Papelera de Windows o configura tu carpeta SMB del servidor en Ajustes."}
+                          ? `La copia marcada con ✓ se queda en tu PC; las demás se mueven al servidor SMB (${snapshot.activeQuarantineTarget}) liberando espacio en este PC (restaurables 30 días). Por seguridad, los duplicados siempre esperan tu confirmación incluso en modo automático.`
+                          : "Por seguridad, los duplicados nunca se mueven solos incluso en modo automático. Para liberar espacio real en tu PC, envíalos a la Papelera de Windows o configura tu carpeta SMB del servidor en Ajustes."}
                       </p>
                     </div>
                   </button>
+                  {!isTrialMode && report.duplicates.length > 0 && (() => {
+                    const allExtraFiles = report.duplicates.flatMap((group) => {
+                      const keepPath = keepPathForGroup(group);
+                      return group.files.filter((file) => file.path !== keepPath).map((file) => file.path);
+                    });
+                    if (allExtraFiles.length === 0) return null;
+                    return (
+                      <div className="guardian-row-actions">
+                        {snapshot?.activeQuarantineKind === "smb" ? (
+                          <button
+                            type="button"
+                            className="cc-btn cc-btn-primary"
+                            disabled={busy}
+                            onClick={() => setPendingConfirm({
+                              kind: "quarantine",
+                              title: `Mover todas las copias duplicadas (${allExtraFiles.length} archivos) al servidor SMB`,
+                              reason: `Limpieza en lote de ${report.duplicates.length} grupos de duplicados (conservando copia elegida en PC)`,
+                              files: allExtraFiles,
+                            })}
+                          >
+                            Mover todos al servidor ({allExtraFiles.length} · {formatBytes(report.summary.duplicateRecoverableBytes)})…
+                          </button>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              className="cc-btn cc-btn-primary"
+                              disabled={busy}
+                              onClick={() => setPendingConfirm({
+                                kind: "trash-files",
+                                title: `Enviar todas las copias duplicadas (${allExtraFiles.length} archivos) a la Papelera de Windows`,
+                                reason: `Limpieza en lote de ${report.duplicates.length} grupos de duplicados (conservando copia elegida en PC)`,
+                                files: allExtraFiles,
+                              })}
+                            >
+                              Enviar todos a Papelera ({allExtraFiles.length} · {formatBytes(report.summary.duplicateRecoverableBytes)})…
+                            </button>
+                            <button
+                              type="button"
+                              className="cc-btn"
+                              disabled={busy}
+                              onClick={() => setPendingConfirm({
+                                kind: "quarantine",
+                                title: `Mover todas las copias duplicadas (${allExtraFiles.length} archivos) a cuarentena local`,
+                                reason: `Limpieza en lote de ${report.duplicates.length} grupos de duplicados`,
+                                files: allExtraFiles,
+                              })}
+                            >
+                              Todos a cuarentena local…
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
                 {openSections.duplicates && (report.duplicates.length === 0 ? (
                   <div className="guardian-empty">No se encontraron archivos duplicados en las carpetas activas.</div>

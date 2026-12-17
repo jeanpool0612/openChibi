@@ -227,15 +227,31 @@ export function installDefaultPetChat(options: {
   const renderTranscript = (): void => {
     const items = conversationSnapshot.items || [];
     if (items.length === 0) {
-      panel.transcript.innerHTML = `
-        <div class="chat-empty">
-          <div class="chat-empty-icon" aria-hidden="true">🐾</div>
-          <div class="chat-empty-title">Hi, how can I help?</div>
-          <div class="chat-empty-subtitle">Ask questions, generate actions, or start a voice conversation.</div>
-        </div>
-      `;
+      if (!panel.transcript.querySelector(".chat-empty")) {
+        panel.transcript.innerHTML = `
+          <div class="chat-empty">
+            <div class="chat-empty-icon" aria-hidden="true">🐾</div>
+            <div class="chat-empty-title">Hi, how can I help?</div>
+            <div class="chat-empty-subtitle">Ask questions, generate actions, or start a voice conversation.</div>
+          </div>
+        `;
+      }
     } else {
-      const parts: string[] = [];
+      const emptyEl = panel.transcript.querySelector(".chat-empty");
+      if (emptyEl) emptyEl.remove();
+
+      // Reconcile existing DOM nodes in-place by item id so streaming token
+      // updates never wipe & re-trigger `.chat-msg`'s entrance animation.
+      const existingByKey = new Map<string, HTMLElement>();
+      for (const child of Array.from(panel.transcript.children)) {
+        if (!(child instanceof HTMLElement)) continue;
+        const msgId = child.dataset.msgId;
+        const actionId = child.dataset.actionId;
+        if (msgId) existingByKey.set(`m:${msgId}`, child);
+        else if (actionId) existingByKey.set(`a:${actionId}`, child);
+      }
+
+      const desiredNodes: HTMLElement[] = [];
       for (let i = 0; i < items.length; i += 1) {
         const item = items[i];
         if (item.kind === "message") {
@@ -244,25 +260,65 @@ export function installDefaultPetChat(options: {
           const showCursor = !isUser && (item.partial || (isLast && conversationSnapshot.activity === "responding"));
           const bubbleContent = isUser ? escapeHtml(item.text) : renderMarkdown(item.text);
           const cursorHtml = showCursor ? '<span class="chat-typing-cursor" aria-hidden="true"></span>' : "";
-          parts.push(`
-            <div class="chat-msg ${isUser ? "is-user" : "is-assistant"}" data-msg-id="${escapeHtml(item.id)}">
-              <div class="chat-msg-bubble">${bubbleContent}${cursorHtml}</div>
-            </div>
-          `);
+          const nextInner = `${bubbleContent}${cursorHtml}`;
+          const key = `m:${item.id}`;
+          let node = existingByKey.get(key);
+          if (!node) {
+            node = document.createElement("div");
+            node.className = `chat-msg ${isUser ? "is-user" : "is-assistant"}`;
+            node.dataset.msgId = item.id;
+            const bubble = document.createElement("div");
+            bubble.className = "chat-msg-bubble";
+            bubble.innerHTML = nextInner;
+            node.appendChild(bubble);
+          } else {
+            const bubble = node.querySelector<HTMLElement>(".chat-msg-bubble");
+            if (bubble && bubble.dataset.renderHash !== nextInner) {
+              bubble.innerHTML = nextInner;
+              bubble.dataset.renderHash = nextInner;
+            }
+          }
+          const bubbleEl = node.querySelector<HTMLElement>(".chat-msg-bubble");
+          if (bubbleEl) bubbleEl.dataset.renderHash = nextInner;
+          desiredNodes.push(node);
         } else if (item.kind === "action") {
           const statusClass = `is-${item.status}`;
-          parts.push(`
-            <div class="chat-action-card" data-action-id="${escapeHtml(item.id)}">
+          const label = item.label || "Capability action";
+          const renderKey = `${label}|${item.status}`;
+          const key = `a:${item.id}`;
+          let node = existingByKey.get(key);
+          if (!node || node.dataset.renderHash !== renderKey) {
+            if (!node) {
+              node = document.createElement("div");
+              node.className = "chat-action-card";
+              node.dataset.actionId = item.id;
+            }
+            node.innerHTML = `
               <div class="chat-action-left">
                 <svg class="chat-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
-                <span class="chat-action-name">${escapeHtml(item.label || "Capability action")}</span>
+                <span class="chat-action-name">${escapeHtml(label)}</span>
               </div>
               <span class="chat-action-badge ${statusClass}">${escapeHtml(item.status)}</span>
-            </div>
-          `);
+            `;
+            node.dataset.renderHash = renderKey;
+          }
+          desiredNodes.push(node);
         }
       }
-      panel.transcript.innerHTML = parts.join("");
+
+      const desiredSet = new Set(desiredNodes);
+      for (const child of Array.from(panel.transcript.children)) {
+        if (!(child instanceof HTMLElement) || !desiredSet.has(child)) {
+          child.remove();
+        }
+      }
+      for (let i = 0; i < desiredNodes.length; i += 1) {
+        const node = desiredNodes[i]!;
+        const currentAtPos = panel.transcript.children[i];
+        if (currentAtPos !== node) {
+          panel.transcript.insertBefore(node, currentAtPos ?? null);
+        }
+      }
     }
 
     if (!userScrolledUp) {
