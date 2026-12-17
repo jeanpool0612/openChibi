@@ -73,11 +73,16 @@ nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
+  runAfterFinish: true
   shortcutName: Chibi Desk
   uninstallDisplayName: Chibi Desk
   installerIcon: assets/app-icon.ico
   uninstallerIcon: assets/app-icon.ico
   installerHeaderIcon: assets/app-icon.ico
+  installerHeader: build/nsis-header.bmp
+  installerSidebar: build/nsis-sidebar.bmp
+  uninstallerSidebar: build/nsis-sidebar.bmp
+  include: build/installer.nsh
   createDesktopShortcut: true
   createStartMenuShortcut: true
   language: 3082
