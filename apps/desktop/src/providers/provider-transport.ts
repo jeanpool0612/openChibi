@@ -1,6 +1,6 @@
 import { BoundedHttpError, readBoundedBytes as readBoundedHttpBytes } from "../shared/bounded-http.js";
 
-const DEFAULT_TIMEOUT_MS = 30_000;
+const DEFAULT_TIMEOUT_MS = 180_000;
 const DEFAULT_JSON_MAX_BYTES = 2 * 1024 * 1024;
 const BINARY_MAX_BYTES = 64 * 1024 * 1024;
 const SSE_MAX_BYTES = 32 * 1024 * 1024;

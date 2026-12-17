@@ -79,6 +79,7 @@ export interface HostProviderOperations {
 export class HostProviderService implements HostProviderOperations {
   readonly #secrets: PluginSecretsStore;
   readonly #transport: ProviderTransport;
+  readonly #profileQueues = new Map<string, Promise<void>>();
 
   constructor(secrets: PluginSecretsStore, options: ProviderServiceOptions = {}) {
     this.#secrets = secrets;
@@ -97,16 +98,18 @@ export class HostProviderService implements HostProviderOperations {
   }
 
   async json(snapshot: ProviderOperationSnapshot, path: string, body: Record<string, unknown>, signal?: AbortSignal, maxBytes = 2 * 1024 * 1024): Promise<unknown> {
-    const request = await this.#request(snapshot, path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, signal);
-    try {
-      if (!request.response.ok) throw await request.requestError("Provider request failed");
-      const result = await request.readJson(maxBytes);
-      request.finish({ outputBytes: result.bytes, replyChars: providerReplyCharacterCount(result.value) });
-      return result.value;
-    } catch (error) {
-      request.finish({ outcome: providerOutcome(error), errorCode: providerErrorCode(error) });
-      throw error;
-    } finally { await request.release(); }
+    return this.#withProfileSlot(snapshot, signal, async () => {
+      const request = await this.#request(snapshot, path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, signal);
+      try {
+        if (!request.response.ok) throw await request.requestError("Provider request failed");
+        const result = await request.readJson(maxBytes);
+        request.finish({ outputBytes: result.bytes, replyChars: providerReplyCharacterCount(result.value) });
+        return result.value;
+      } catch (error) {
+        request.finish({ outcome: providerOutcome(error), errorCode: providerErrorCode(error) });
+        throw error;
+      } finally { await request.release(); }
+    });
   }
 
   async binary(snapshot: ProviderOperationSnapshot, path: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<Uint8Array> {
@@ -123,20 +126,62 @@ export class HostProviderService implements HostProviderOperations {
   }
 
   async stream(snapshot: ProviderOperationSnapshot, path: string, body: Record<string, unknown>, onData: (data: string) => void, signal?: AbortSignal): Promise<void> {
-    const request = await this.#request(snapshot, path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, stream: true }) }, signal);
+    return this.#withProfileSlot(snapshot, signal, async () => {
+      const request = await this.#request(snapshot, path, { method: "POST", headers: { "content-type": "application/json", accept: "text/event-stream, application/json" }, body: JSON.stringify({ ...body, stream: true }) }, signal);
+      try {
+        if (!request.response.ok) throw await request.requestError("Provider request failed");
+        const contentType = (request.response.headers.get("content-type") ?? "").toLowerCase();
+        if (contentType.includes("application/json")) {
+          const text = await request.readText(2 * 1024 * 1024);
+          onData(text);
+          request.finish({ outputBytes: byteLength(text), replyChars: providerStreamReplyCharacterCount(text) });
+          return;
+        }
+        if (!request.response.body) throw providerError(`Provider request failed with HTTP ${request.response.status}.`, "provider.request.failed");
+        let replyChars = 0;
+        const streamResult = await request.readSse((data) => {
+          replyChars += providerStreamReplyCharacterCount(data);
+          onData(data);
+        });
+        request.finish({ outputBytes: streamResult.bytes, replyChars });
+      } catch (error) {
+        request.finish({ outcome: providerOutcome(error), errorCode: providerErrorCode(error) });
+        throw error;
+      } finally { await request.release(); }
+    });
+  }
+
+  /**
+   * Serialize text requests per OpenAI-compatible profile so single-slot local
+   * servers (like Strata) never get concurrent overlapping turns while still
+   * honoring cancellation while queued.
+   */
+  async #withProfileSlot<T>(snapshot: ProviderOperationSnapshot, signal: AbortSignal | undefined, run: () => Promise<T>): Promise<T> {
+    if (snapshot.role !== "text" || snapshot.profile.adapter !== "openai-compatible-text") {
+      return run();
+    }
+    if (signal?.aborted) {
+      throw providerError("Provider request was cancelled.", "provider.cancelled");
+    }
+    const key = snapshot.profile.id;
+    const previous = this.#profileQueues.get(key) ?? Promise.resolve();
+    let releaseSlot!: () => void;
+    const slot = new Promise<void>((resolve) => { releaseSlot = resolve; });
+    const tail = previous.then(() => slot, () => slot);
+    this.#profileQueues.set(key, tail);
+
     try {
-      if (!request.response.ok) throw await request.requestError("Provider request failed");
-      if (!request.response.body) throw providerError(`Provider request failed with HTTP ${request.response.status}.`, "provider.request.failed");
-      let replyChars = 0;
-      const streamResult = await request.readSse((data) => {
-        replyChars += providerStreamReplyCharacterCount(data);
-        onData(data);
-      });
-      request.finish({ outputBytes: streamResult.bytes, replyChars });
-    } catch (error) {
-      request.finish({ outcome: providerOutcome(error), errorCode: providerErrorCode(error) });
-      throw error;
-    } finally { await request.release(); }
+      await waitForQueueTurn(previous, signal);
+      if (signal?.aborted) {
+        throw providerError("Provider request was cancelled.", "provider.cancelled");
+      }
+      return await run();
+    } finally {
+      releaseSlot();
+      if (this.#profileQueues.get(key) === tail) {
+        this.#profileQueues.delete(key);
+      }
+    }
   }
 
   async transcribe(snapshot: ProviderOperationSnapshot, audio: Uint8Array, mimeType: string, signal?: AbortSignal): Promise<string> {
@@ -301,6 +346,24 @@ function providerStreamReplyCharacterCount(data: string): number {
 
 function byteLength(value: string): number { return new TextEncoder().encode(value).byteLength; }
 function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === "object" && value !== null && !Array.isArray(value); }
+
+function waitForQueueTurn(previous: Promise<void>, signal?: AbortSignal): Promise<void> {
+  if (!signal) return previous.catch(() => undefined);
+  if (signal.aborted) return Promise.reject(providerError("Provider request was cancelled.", "provider.cancelled"));
+  return new Promise<void>((resolve, reject) => {
+    let settled = false;
+    const onAbort = (): void => {
+      if (settled) return;
+      settled = true;
+      reject(providerError("Provider request was cancelled.", "provider.cancelled"));
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    previous.then(
+      () => { if (!settled) { settled = true; signal.removeEventListener("abort", onAbort); resolve(); } },
+      () => { if (!settled) { settled = true; signal.removeEventListener("abort", onAbort); resolve(); } },
+    );
+  });
+}
 
 export async function deleteProviderCredentialForProfile(
   secretsStore: { delete(owner: string, key: string): Promise<void> },

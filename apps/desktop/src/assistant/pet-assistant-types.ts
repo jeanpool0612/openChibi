@@ -82,12 +82,18 @@ export type PetAssistantTextModelResponse =
   | { readonly type: "text"; readonly text: string }
   | { readonly type: "tool-calls"; readonly text?: string; readonly toolCalls: readonly PetAssistantToolCall[] };
 
+export type PetAssistantTextModelGenerateOptions = {
+  /** Optional incremental text delta callback for SSE streaming providers. */
+  readonly onTextDelta?: (delta: string) => void;
+};
+
 export interface PetAssistantTextModel {
   /** Optional operation snapshot; the host uses one model operation for a whole turn. */
   beginOperation?(): PetAssistantTextModel | Promise<PetAssistantTextModel>;
   generate(
     request: PetAssistantTextModelRequest,
     signal: AbortSignal,
+    options?: PetAssistantTextModelGenerateOptions,
   ): PetAssistantTextModelResponse | Promise<PetAssistantTextModelResponse>;
 }
 
@@ -174,6 +180,13 @@ export type PetAssistantEvent =
       readonly message: PetAssistantMessage;
     }
   | {
+      readonly type: "transcript-delta";
+      readonly sequence: number;
+      readonly conversationId: string;
+      readonly turnId: string;
+      readonly delta: string;
+    }
+  | {
       readonly type: "terminal";
       readonly sequence: number;
       readonly result: PetAssistantTurnResult;
@@ -187,7 +200,7 @@ export const PET_ASSISTANT_HOST_RULES = [
 ].join(" ");
 
 export const DEFAULT_PET_ASSISTANT_LIMITS: PetAssistantLimits = Object.freeze({
-  maxConversationTurns: 20,
+  maxConversationTurns: 5,
   maxSteps: 8,
   maxToolCalls: 16,
   maxRepeatedIdenticalCalls: 2,

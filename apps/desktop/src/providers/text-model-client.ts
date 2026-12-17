@@ -5,12 +5,14 @@ import type {
   AssistantJsonObject,
   PetAssistantMessage,
   PetAssistantTextModel,
+  PetAssistantTextModelGenerateOptions,
   PetAssistantTextModelRequest,
   PetAssistantTextModelResponse,
   PetAssistantToolCall,
 } from "../assistant/pet-assistant-types.js";
+import type { ProviderReasoningEffort } from "./provider-contract.js";
 
-export const TEXT_MODEL_DEFAULT_TIMEOUT_MS = 30_000;
+export const TEXT_MODEL_DEFAULT_TIMEOUT_MS = 180_000;
 export const TEXT_MODEL_MAX_REQUEST_BYTES = 256 * 1024;
 export const TEXT_MODEL_MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 
@@ -37,7 +39,11 @@ export class TextModelClient implements PetAssistantTextModel {
     this.#maxResponseBytes = positiveInteger(options.maxResponseBytes ?? TEXT_MODEL_MAX_RESPONSE_BYTES, "text model response limit");
   }
 
-  async generate(request: PetAssistantTextModelRequest, signal: AbortSignal): Promise<PetAssistantTextModelResponse> {
+  async generate(
+    request: PetAssistantTextModelRequest,
+    signal: AbortSignal,
+    options?: PetAssistantTextModelGenerateOptions,
+  ): Promise<PetAssistantTextModelResponse> {
     validateRequest(request);
     const snapshot = this.#snapshotPromise ??= this.#provider.snapshot("text");
     const provider = await snapshot;
@@ -47,8 +53,118 @@ export class TextModelClient implements PetAssistantTextModel {
       const body = encodeAnthropicRequest(request, model);
       return decodeAnthropicResponse(await this.#request(provider, "/v1/messages", body, signal));
     }
-    const body = encodeOpenAiRequest(request, model);
+    const reasoningEffort = provider.profile.adapter === "openai-compatible-text"
+      ? provider.profile.reasoningEffort
+      : undefined;
+    const body = encodeOpenAiRequest(request, model, reasoningEffort);
+    if (provider.profile.adapter === "openai-compatible-text" && options?.onTextDelta) {
+      return this.#streamOpenAi(provider, "/chat/completions", body, signal, options.onTextDelta);
+    }
     return decodeOpenAiResponse(await this.#request(provider, "/chat/completions", body, signal));
+  }
+
+  async #streamOpenAi(
+    snapshot: ProviderOperationSnapshot,
+    path: string,
+    body: AssistantJsonObject,
+    signal: AbortSignal,
+    onTextDelta: (delta: string) => void,
+  ): Promise<PetAssistantTextModelResponse> {
+    let serialized: string;
+    try { serialized = JSON.stringify(body); } catch { throw new Error("Text model request is not JSON-compatible."); }
+    if (byteLength(serialized) > this.#maxRequestBytes) throw new Error("Text model request is too large.");
+
+    let fullText = "";
+    let nonStreamingResponse: unknown | undefined;
+    const streamedToolCalls = new Map<number, { id: string; name: string; arguments: string }>();
+    let totalBytes = 0;
+
+    try {
+      await this.#provider.stream(
+        snapshot,
+        path,
+        body,
+        (raw) => {
+          const trimmed = raw.trim();
+          if (!trimmed || trimmed === "[DONE]") return;
+          let parsed: unknown;
+          try { parsed = JSON.parse(trimmed); } catch { return; }
+          if (!isPlainObject(parsed) || !Array.isArray(parsed.choices) || parsed.choices.length === 0) return;
+          const choice = parsed.choices[0];
+          if (!isPlainObject(choice)) return;
+
+          // Fallback if server ignored `stream: true` and returned a complete non-streaming JSON message.
+          if (isPlainObject(choice.message)) {
+            nonStreamingResponse = parsed;
+            return;
+          }
+
+          const delta = isPlainObject(choice.delta) ? choice.delta : null;
+          if (!delta) return;
+
+          // Intentionally ignore `delta.reasoning_content` so private chain-of-thought
+          // never leaks into visible assistant output; keep waiting until real `content` arrives.
+          if (typeof delta.content === "string" && delta.content.length > 0) {
+            totalBytes += byteLength(delta.content);
+            if (totalBytes > this.#maxResponseBytes) {
+              throw new Error("Text model response is too large.");
+            }
+            fullText += delta.content;
+            onTextDelta(delta.content);
+          }
+
+          if (Array.isArray(delta.tool_calls)) {
+            for (const entry of delta.tool_calls) {
+              if (!isPlainObject(entry)) continue;
+              const index = typeof entry.index === "number" && Number.isInteger(entry.index) && entry.index >= 0
+                ? entry.index
+                : streamedToolCalls.size;
+              const current = streamedToolCalls.get(index) ?? { id: "", name: "", arguments: "" };
+              if (typeof entry.id === "string" && entry.id.length > 0) current.id = entry.id;
+              if (isPlainObject(entry.function)) {
+                if (typeof entry.function.name === "string" && entry.function.name.length > 0) {
+                  current.name += entry.function.name;
+                }
+                if (typeof entry.function.arguments === "string" && entry.function.arguments.length > 0) {
+                  current.arguments += entry.function.arguments;
+                }
+              }
+              streamedToolCalls.set(index, current);
+            }
+          }
+        },
+        signal,
+      );
+    } catch (error) {
+      const code = error && typeof error === "object" && "code" in error ? (error as { code?: unknown }).code : undefined;
+      if (code === "provider.cancelled") throw new Error("Text model request was cancelled.");
+      if (code === "provider.timeout") throw new Error("Text model request timed out.");
+      throw error;
+    }
+
+    if (nonStreamingResponse !== undefined) {
+      const decoded = decodeOpenAiResponse(nonStreamingResponse);
+      if (decoded.type === "text" && decoded.text.length > 0) onTextDelta(decoded.text);
+      return decoded;
+    }
+
+    if (streamedToolCalls.size > 0) {
+      const ordered = [...streamedToolCalls.entries()]
+        .sort(([a], [b]) => a - b)
+        .map(([, call]) => ({
+          id: call.id,
+          type: "function",
+          function: { name: call.name, arguments: call.arguments },
+        }));
+      return {
+        type: "tool-calls",
+        ...(fullText === "" ? {} : { text: fullText }),
+        toolCalls: decodeOpenAiToolCalls(ordered),
+      };
+    }
+
+    if (fullText.trim() === "") throw new Error("Text model returned no assistant text.");
+    return { type: "text", text: fullText };
   }
 
   async #request(snapshot: ProviderOperationSnapshot, path: string, body: AssistantJsonObject, signal: AbortSignal): Promise<unknown> {
@@ -77,11 +193,18 @@ export function createTextModelClient(secrets: PluginSecretsStore, options?: Tex
   return new TextModelClient(secrets, options);
 }
 
-function encodeOpenAiRequest(request: PetAssistantTextModelRequest, model: string): AssistantJsonObject {
+function encodeOpenAiRequest(
+  request: PetAssistantTextModelRequest,
+  model: string,
+  reasoningEffort?: ProviderReasoningEffort,
+): AssistantJsonObject {
   const payload: AssistantJsonObject = {
     model,
     messages: request.messages.map((message) => encodeOpenAiMessage(message)),
   };
+  if (reasoningEffort !== undefined) {
+    payload.reasoning_effort = reasoningEffort;
+  }
   if (request.tools.length > 0) {
     payload.tools = request.tools.map((tool) => ({
       type: "function",

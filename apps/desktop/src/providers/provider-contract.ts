@@ -18,6 +18,8 @@ export type ProviderAdapter =
 
 export type ProviderCredentialPolicy = "required" | "optional" | "none";
 export type ProviderAuth = { readonly headerName: string; readonly strategy: "bearer" | "raw" };
+export type ProviderReasoningEffort = "none" | "low" | "medium" | "high";
+export const providerReasoningEffortOptions: readonly ProviderReasoningEffort[] = Object.freeze(["none", "low", "medium", "high"]);
 
 export type ProviderHeader = { readonly name: string; readonly value: string };
 export type ProviderHeaderPatch =
@@ -37,6 +39,7 @@ type ProviderProfileBase = {
 
 export type OpenAiCompatibleTextProfile = ProviderProfileBase & {
   readonly adapter: "openai-compatible-text";
+  readonly reasoningEffort?: ProviderReasoningEffort;
   readonly voice?: never;
 };
 
@@ -135,6 +138,7 @@ export type ProviderPreset = {
   readonly model: string;
   readonly baseUrl?: string;
   readonly realtimeModel?: string;
+  readonly reasoningEffort?: ProviderReasoningEffort;
   readonly voice?: string;
   /** Setup hint; runtime readiness is controlled by providerCatalog. */
   readonly credentialMode: ProviderPresetCredentialMode;
@@ -142,6 +146,7 @@ export type ProviderPreset = {
 };
 
 export const providerPresets: readonly ProviderPreset[] = Object.freeze([
+  { id: "strata", label: "Strata (IA local)", adapter: "openai-compatible-text", model: "inkling-2-mini-sq-15", baseUrl: "http://192.168.1.50:8080/v1", reasoningEffort: "low", credentialMode: "required" },
   { id: "openrouter", label: "OpenRouter", adapter: "openai-compatible-text", model: "openai/gpt-4o-mini", baseUrl: "https://openrouter.ai/api/v1", credentialMode: "required", suggestedHeaders: [{ name: "HTTP-Referer", value: "https://openpets.dev" }, { name: "X-Title", value: "OpenPets Desktop" }] },
   { id: "openai", label: "OpenAI", adapter: "openai-realtime", model: "gpt-4o-mini", realtimeModel: "gpt-realtime-2.1", baseUrl: "https://api.openai.com/v1", credentialMode: "required" },
   { id: "anthropic", label: "Anthropic", adapter: "anthropic-text", model: "claude-haiku-4-5-20251001", baseUrl: "https://api.anthropic.com", credentialMode: "required" },

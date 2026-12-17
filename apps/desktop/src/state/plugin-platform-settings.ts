@@ -6,6 +6,7 @@ import {
   providerCatalog,
   providerDefinition,
   providerPresets,
+  providerReasoningEffortOptions,
   providerSupportsRole,
   type ProviderAdapter,
   type ProviderAuth,
@@ -14,6 +15,7 @@ import {
   type ProviderHeaderPatch,
   type ProviderPresetCredentialMode,
   type ProviderProfile,
+  type ProviderReasoningEffort,
   type ProviderRole,
 } from "../providers/provider-contract.js";
 
@@ -21,6 +23,7 @@ export {
   defaultProviderAuth,
   providerCatalog,
   providerPresets,
+  providerReasoningEffortOptions,
   type ProviderAdapter,
   type ProviderAuth,
   type ProviderCredentialPolicy,
@@ -28,6 +31,7 @@ export {
   type ProviderHeaderPatch,
   type ProviderPresetCredentialMode,
   type ProviderProfile,
+  type ProviderReasoningEffort,
   type ProviderRole,
 } from "../providers/provider-contract.js";
 
@@ -55,6 +59,7 @@ export type ProviderProfilePatch = {
   readonly adapter?: ProviderAdapter;
   readonly model?: string;
   readonly realtimeModel?: string | null;
+  readonly reasoningEffort?: ProviderReasoningEffort | null;
   readonly voice?: string | null;
   readonly headers?: readonly ProviderHeader[];
   readonly baseUrl?: string | null;
@@ -236,6 +241,7 @@ export function validateProviderProfile(input: unknown): ProviderProfile {
   const adapter = input.adapter;
   if (!isAdapter(adapter)) throw new Error("Provider profile adapter is invalid.");
   const allowedFields = new Set(["id", "label", "adapter", "model", "baseUrl", "secretRef", "auth", "headers"]);
+  if (adapter === "openai-compatible-text") allowedFields.add("reasoningEffort");
   if (adapter === "openai-realtime") allowedFields.add("realtimeModel");
   if (adapter === "system-tts" || adapter === "minimax-tts" || adapter === "elevenlabs-tts" || adapter === "openai-compatible-speech") allowedFields.add("voice");
   for (const key of Object.keys(input)) if (!allowedFields.has(key)) throw new Error(`Provider profile field ${key} is not supported for ${adapter}.`);
@@ -264,18 +270,20 @@ export function validateProviderProfile(input: unknown): ProviderProfile {
     const voice = boundedString(input.voice, "Provider voice", MAX_MODEL_BYTES);
     return Object.freeze({ id, label, adapter, model, voice, baseUrl: baseUrl!, ...(secretRef ? { secretRef } : {}), ...(auth ? { auth } : {}), ...(headers.length > 0 ? { headers: Object.freeze(headers) } : {}) }) as ProviderProfile;
   }
-  return Object.freeze({ id, label, adapter, model, baseUrl: baseUrl!, ...(secretRef ? { secretRef } : {}), ...(auth ? { auth } : {}), ...(headers.length > 0 ? { headers: Object.freeze(headers) } : {}) }) as ProviderProfile;
+  const reasoningEffort = adapter === "openai-compatible-text" ? validateReasoningEffort(input.reasoningEffort) : undefined;
+  return Object.freeze({ id, label, adapter, model, baseUrl: baseUrl!, ...(reasoningEffort ? { reasoningEffort } : {}), ...(secretRef ? { secretRef } : {}), ...(auth ? { auth } : {}), ...(headers.length > 0 ? { headers: Object.freeze(headers) } : {}) }) as ProviderProfile;
 }
 
 export function validateProviderProfilePatch(value: unknown): ProviderProfilePatch {
   if (!isRecord(value)) throw new Error("Provider profile patch must be an object.");
-  const allowed = new Set(["id", "label", "adapter", "model", "realtimeModel", "voice", "baseUrl", "secretRef", "auth", "headers", "headerPatch"]);
+  const allowed = new Set(["id", "label", "adapter", "model", "realtimeModel", "reasoningEffort", "voice", "baseUrl", "secretRef", "auth", "headers", "headerPatch"]);
   for (const key of Object.keys(value)) if (!allowed.has(key)) throw new Error(`Provider profile patch field ${key} is not supported.`);
   if (value.id !== undefined) assertProfileId(value.id);
   if (value.label !== undefined) boundedString(value.label, "Provider profile label", MAX_LABEL_BYTES);
   if (value.adapter !== undefined && !isAdapter(value.adapter)) throw new Error("Provider profile adapter is invalid.");
   if (value.model !== undefined) boundedString(value.model, "Provider profile model", MAX_MODEL_BYTES, true);
   if (value.realtimeModel !== undefined && value.realtimeModel !== null) boundedString(value.realtimeModel, "Provider realtime model", MAX_MODEL_BYTES);
+  if (value.reasoningEffort !== undefined && value.reasoningEffort !== null) validateReasoningEffort(value.reasoningEffort);
   if (value.voice !== undefined && value.voice !== null) boundedString(value.voice, "Provider voice", MAX_MODEL_BYTES);
   if (value.baseUrl !== undefined && value.baseUrl !== null) validateProviderBaseUrl(value.baseUrl);
   if (value.secretRef !== undefined && value.secretRef !== null) boundedString(value.secretRef, "Provider secret reference", MAX_SECRET_REF_BYTES);
@@ -589,6 +597,13 @@ function isRecord(value: unknown): value is Record<string, unknown> { return typ
 function boundedString(value: unknown, label: string, maxBytes: number, allowEmpty = false): string { if (typeof value !== "string" || (!allowEmpty && value.trim() === "") || Buffer.byteLength(value, "utf8") > maxBytes || /[\x00-\x1f\x7f]/.test(value)) throw new Error(`${label} is invalid.`); return value.trim(); }
 function assertProfileId(value: unknown): asserts value is string { if (typeof value !== "string" || !PROVIDER_PROFILE_ID.test(value)) throw new Error("Provider profile id is invalid."); }
 function isAdapter(value: unknown): value is ProviderAdapter { return ["openai-compatible-text", "openai-realtime", "anthropic-text", "openai-compatible-transcription", "elevenlabs-transcription", "system-tts", "minimax-tts", "elevenlabs-tts", "openai-compatible-speech"].includes(String(value)); }
+function validateReasoningEffort(value: unknown): ProviderReasoningEffort | undefined {
+  if (value === undefined || value === "") return undefined;
+  if (typeof value === "string" && (providerReasoningEffortOptions as readonly string[]).includes(value)) {
+    return value as ProviderReasoningEffort;
+  }
+  throw new Error("Provider reasoning effort is invalid.");
+}
 function isRole(value: unknown): value is ProviderRole { return ["text", "stt", "tts"].includes(String(value)); }
 function validTime(value: unknown): value is string { return typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value); }
 function selection(value: unknown): string | null { return typeof value === "string" && PROVIDER_PROFILE_ID.test(value) ? value : null; }
