@@ -5,7 +5,7 @@ body { -webkit-app-region: no-drag; pointer-events: none; }
 .stage.has-pinned { --bubble-scale: var(--pet-pinned-bubble-scale); }
 .stage .bubble.has-media { --bubble-scale: var(--pet-media-bubble-scale); }
 .stage.has-pinned .bubble.has-media { --bubble-scale: var(--pet-pinned-media-bubble-scale); }
-.openpets-pet-buttons { position: absolute; top: 4px; z-index: 5; display: flex; flex-direction: column; gap: 4px; pointer-events: auto; -webkit-app-region: no-drag; }
+.openpets-pet-buttons { position: absolute; bottom: 16px; z-index: 12; display: flex; flex-direction: column; gap: 4px; pointer-events: auto; -webkit-app-region: no-drag; }
 .openpets-companion-launcher { width: var(--pet-button-size); height: var(--pet-button-size); padding: 0; border: 1px solid rgba(255, 255, 255, 0.92); border-radius: 50%; background: linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(239, 246, 255, 0.94) 100%); color: #2563eb; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14), 0 1px 2px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95); display: flex; align-items: center; justify-content: center; cursor: pointer; pointer-events: auto; -webkit-app-region: no-drag; transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 140ms ease, color 140ms ease, background 140ms ease; }
 .openpets-companion-launcher svg { width: var(--pet-button-icon-size); height: var(--pet-button-icon-size); }
 .openpets-companion-launcher:hover { transform: scale(1.1); background: #ffffff; color: #1d4ed8; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28), 0 1px 3px rgba(15, 23, 42, 0.12), inset 0 1px 0 #ffffff; }
@@ -82,12 +82,9 @@ body { -webkit-app-region: no-drag; pointer-events: none; }
 .openpets-check-in-badge.is-visible {
   display: flex;
 }
-/* Hide the assistant buttons while a transient bubble or the chat UI is
-   showing. A pinned plugin HUD is NOT in this list: it never expires, so
-   hiding on has-pinned would remove the buttons permanently. */
-.stage:has(.bubble:not(.is-pinned)) .openpets-pet-buttons,
-.stage.has-bubble .openpets-pet-buttons,
-.bubble:not(.is-pinned) ~ .pet-hitbox .openpets-pet-buttons,
+/* Hide the assistant buttons only while the chat/composer/check-in UI itself
+   is open. Plugin bubbles and pet speech bubbles stay above Chibi's head so
+   the Chat button beside Chibi remains permanently clickable. */
 html[data-compact-composer-open="true"] .openpets-pet-buttons,
 html[data-chat-expanded="true"] .openpets-pet-buttons,
 html[data-check-in-expanded="true"] .openpets-pet-buttons {

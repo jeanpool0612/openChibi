@@ -76,12 +76,14 @@ const {
 
 try {
   initializeAppState();
-  // The default pet is the installed Motion Hoodie Cat; give the render real files.
+  // Seed both bundled Motion pets (Chibi + Hoodie Cat) so the render has real files.
+  cpSync(new URL("../../../assets/chibi-cat", import.meta.url), join(userDataPath, "pets", "chibi-cat-motion"), { recursive: true });
   cpSync(new URL("../../../assets/built-in-pet", import.meta.url), join(userDataPath, "pets", "hoodie-cat-motion"), { recursive: true });
   updatePreferences({ showChatButton: true, showTalkButton: true, speechBubblesEnabled: true });
 
   const bubbleEnabledRender = await createDefaultPetRender(false, { message: "Bubble setting is on" }, null);
-  assert.ok(bubbleEnabledRender.bodyHtml.includes("Bubble setting is on"), "built-in speech bubble is rendered while enabled");
+  assert.ok(bubbleEnabledRender.bodyHtml.includes('class="bubble'), "built-in speech bubble or Chibi cloud is rendered while enabled");
+  assert.ok(bubbleEnabledRender.bodyHtml.includes("data-openpets-companion-launcher"), "chat button stays visible alongside built-in bubble");
 
   updatePreferences({ speechBubblesEnabled: false, showTalkButton: false });
   const bubbleDisabledRender = await createDefaultPetRender(false, { message: "This should be hidden" }, null);
@@ -95,6 +97,7 @@ try {
   };
   const pluginBubbleRender = await createDefaultPetRender(false, { message: "Hidden built-in text" }, null, undefined, { transient: pluginBubble, pinned: null });
   assert.ok(pluginBubbleRender.bodyHtml.includes("Plugin prompt remains visible"), "plugin bubble remains visible while built-in speech bubbles are disabled");
+  assert.ok(pluginBubbleRender.bodyHtml.includes("data-openpets-companion-launcher"), "chat button stays clickable alongside transient plugin bubble");
   assert.ok(!pluginBubbleRender.bodyHtml.includes("Hidden built-in text"), "plugin bubble takes precedence over the hidden built-in speech");
 
   updatePreferences({ showTalkButton: true, speechBubblesEnabled: true });
@@ -114,7 +117,7 @@ try {
   assert.ok(activeSubmitRender.bodyHtml.includes("is-active"), "active talk button with canSubmitRecording must have is-active class");
   assert.ok(!activeSubmitRender.bodyHtml.includes("is-processing"), "recording talk button must not have is-processing class");
   assert.ok(!activeSubmitRender.bodyHtml.includes("disabled"), "recording talk button must not be disabled");
-  assert.ok(!activeSubmitRender.bodyHtml.includes("bubble"), "voice activity must not render detached text bubbles");
+  assert.ok(!activeSubmitRender.bodyHtml.includes("bubble-text"), "voice activity must not render detached text bubbles");
 
   // 2b. Submitting/STT/Brain processing and speaking (canSubmitRecording is false or omitted):
   // visually subdued and disabled (is-processing), not active
@@ -125,13 +128,13 @@ try {
   assert.ok(!activeProcessingRender.bodyHtml.includes("is-active"), "processing/speaking talk button must NOT have is-active class");
   assert.ok(activeProcessingRender.bodyHtml.includes("disabled"), "processing talk button must be disabled");
   assert.ok(activeProcessingRender.bodyHtml.includes('aria-disabled="true"'), "processing talk button must have aria-disabled='true'");
-  assert.ok(!activeProcessingRender.bodyHtml.includes("bubble"), "processing voice must not render detached text bubbles");
+  assert.ok(!activeProcessingRender.bodyHtml.includes("bubble-text"), "processing voice must not render detached text bubbles");
 
-  // 3. External transient bubble suppresses launcher buttons as normal
+  // 3. External transient bubble keeps launcher buttons accessible beside the pet
   const displayWithExternalMessage = { message: "Hello from human or plugin", reaction: "working" as const, suppressReactionMessage: true };
   const messageRender = await createDefaultPetRender(false, displayWithExternalMessage, null);
   assert.ok(messageRender.bodyHtml.includes("bubble"), "external message bubble is rendered");
-  assert.ok(!messageRender.bodyHtml.includes("openpets-pet-buttons"), "assistant buttons are omitted while external message bubble is visible");
+  assert.ok(messageRender.bodyHtml.includes("openpets-pet-buttons"), "assistant buttons remain accessible while external message bubble is visible");
 
   // 4. Pinned plugin HUD does not hide active Talk button
   const pinnedBubble = {

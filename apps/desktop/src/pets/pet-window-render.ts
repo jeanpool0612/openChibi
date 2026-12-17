@@ -281,13 +281,10 @@ export function createPetBodyMarkup(
 ): string {
   const launcherSvg = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
   const talkSvg = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><line x1="12" y1="19" x2="12" y2="22"/></svg>';
-  // Only a transient bubble (which expires) suppresses the assistant buttons.
-  // A pinned plugin HUD is persistent — suppressing on it would remove the
-  // buttons for as long as the HUD plugin is enabled.
   const hasMessageOrBubble = Boolean(bubble.trim());
   const preferences = getAppStateSnapshot().preferences;
   const chatButton = preferences.showChatButton
-    ? `<button type="button" class="openpets-companion-launcher" data-openpets-companion-launcher aria-label="Open companion chat" title="Open companion chat">${launcherSvg}</button>`
+    ? `<button type="button" class="openpets-companion-launcher" data-openpets-companion-launcher aria-label="Abrir chat con Chibi" title="Abrir chat con Chibi">${launcherSvg}</button>`
     : "";
   let talkAriaLabel = "Talk to companion";
   let talkTitle = "Talk to companion";
@@ -309,7 +306,9 @@ export function createPetBodyMarkup(
   const talkButton = showTalk
     ? `<button type="button" class="${talkClass}" data-openpets-talk-button aria-label="${talkAriaLabel}" title="${talkTitle}"${talkDisabled}>${talkSvg}</button>`
     : "";
-  const assistantButtons = (petRole === "default" && !hasMessageOrBubble && (chatButton || talkButton))
+  // Keep assistant launcher buttons independent of transient/plugin bubbles so the
+  // user can always click Chat beside Chibi without waiting for bubbles to expire.
+  const assistantButtons = (petRole === "default" && (chatButton || talkButton))
     ? `<div class="openpets-pet-buttons">${chatButton}${talkButton}</div>`
     : "";
   return `<div class="stage${hasPinned ? " has-pinned" : ""}${hasMessageOrBubble ? " has-bubble" : ""}" aria-label="${stageLabel}" data-pet-role="${petRole}">
