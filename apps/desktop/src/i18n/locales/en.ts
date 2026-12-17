@@ -416,6 +416,7 @@ export const en = {
   "cc.nav.subtitle": "Chibi Games",
   "cc.nav.main": "Main",
   "cc.nav.more": "More",
+  "cc.nav.dashboard": "Dashboard",
   "cc.nav.companions": "My pets",
   "cc.nav.feed": "Feed",
   "cc.nav.getPets": "Get pets",

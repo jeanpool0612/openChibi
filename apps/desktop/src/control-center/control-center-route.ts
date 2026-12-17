@@ -1,4 +1,5 @@
 export type ControlCenterRoute =
+  | "dashboard"
   | "pets"
   | "feed"
   | "assistant"
@@ -11,7 +12,7 @@ export type ControlCenterRoute =
   | "whats-new"
   | "feedback";
 
-export type ControlCenterAssistantTab = "providers";
+export type ControlCenterAssistantTab = "providers" | "history";
 export type ControlCenterFeedFilter = "all" | "updates";
 export type ControlCenterFeedbackCategory = "all" | "pet" | "plugin" | "feature" | "bug";
 
@@ -37,6 +38,7 @@ export type ControlCenterRouteTarget =
   | { readonly route: Exclude<ControlCenterRoute, "assistant" | "pets" | "feed" | "feedback">; readonly assistantTab?: never; readonly petId?: never };
 
 const controlCenterRoutes = new Set<ControlCenterRoute>([
+  "dashboard",
   "pets",
   "feed",
   "assistant",
@@ -55,7 +57,7 @@ export function isControlCenterRoute(value: unknown): value is ControlCenterRout
 }
 
 export function normalizeControlCenterRoute(route: unknown): ControlCenterRoute {
-  return isControlCenterRoute(route) ? route : "pets";
+  return isControlCenterRoute(route) ? route : "dashboard";
 }
 
 export function normalizeControlCenterRouteTarget(target: unknown): ControlCenterRouteTarget {
@@ -66,7 +68,7 @@ export function normalizeControlCenterRouteTarget(target: unknown): ControlCente
     }
     return { route: normalized };
   }
-  if (!target || typeof target !== "object") return { route: "pets" };
+  if (!target || typeof target !== "object") return { route: "dashboard" };
 
   const candidate = target as {
     readonly route?: unknown;
@@ -92,8 +94,8 @@ export function normalizeControlCenterRouteTarget(target: unknown): ControlCente
       ...(feedCompose ? { feedCompose } : {}),
     };
   }
-  if (route === "assistant" && candidate.assistantTab === "providers") {
-    return { route, assistantTab: "providers" };
+  if (route === "assistant" && (candidate.assistantTab === "providers" || candidate.assistantTab === "history")) {
+    return { route, assistantTab: candidate.assistantTab };
   }
   if (route === "pets" && typeof candidate.petId === "string" && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(candidate.petId)) {
     return { route, petId: candidate.petId };

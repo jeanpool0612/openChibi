@@ -717,7 +717,7 @@ if (!gotSingleInstanceLock) {
     } else if (devRoute?.kind === "target") {
       openControlCenterWindowTarget(devRoute.target);
     } else if (getV5DomainOrigin() === "fresh" && !isOnboardingCompleted()) {
-      openControlCenterWindow("pets");
+      openControlCenterWindow("dashboard");
       completeOnboarding();
     }
     console.log("Chibi Desk desktop shell ready.");

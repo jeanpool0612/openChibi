@@ -11,6 +11,7 @@ import type { usePetsCatalogStore } from "../pets/usePetsCatalogStore.js";
 import type { useControlCenterRouter } from "./useControlCenterRouter.js";
 import type { usePromoDialogs } from "./usePromoDialogs.js";
 
+const PanelPage = lazy(() => import("../panel/PanelPage.js").then((m) => ({ default: m.PanelPage })));
 const PetDetailPage = lazy(() => import("../pets/PetDetailPage.js").then((m) => ({ default: m.PetDetailPage })));
 const CompanionsPage = lazy(() => import("../pets/CompanionsPage.js").then((m) => ({ default: m.CompanionsPage })));
 const GetPetsPage = lazy(() => import("../pets/GetPetsPage.js").then((m) => ({ default: m.GetPetsPage })));
@@ -154,6 +155,16 @@ export function ControlCenterRoutes(options: {
   }
 
   function renderPage(): React.ReactNode {
+    if (router.currentRoute === "dashboard") {
+      return (
+        <PanelPage
+          api={api}
+          onNavigate={router.navigateToRoute}
+          onOpenAssistantProviders={router.openAssistantProviders}
+          onOpenAssistantHistory={router.openAssistantHistory}
+        />
+      );
+    }
     if (router.petsRouteActive) return renderPetsPage();
     if (router.currentRoute === "assistant") {
       return <AssistantPage api={api} initialTab={router.assistantTab ?? "chat"} />;

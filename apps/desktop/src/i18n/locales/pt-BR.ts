@@ -386,6 +386,7 @@ export const ptBR: Messages = {
   "cc.nav.subtitle": "Central de controle",
   "cc.nav.main": "Principal",
   "cc.nav.more": "Mais",
+  "cc.nav.dashboard": "Painel",
   "cc.nav.companions": "Meus pets",
   "cc.nav.feed": "Feed",
   "cc.nav.getPets": "Obter pets",

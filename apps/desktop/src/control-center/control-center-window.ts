@@ -194,7 +194,7 @@ function withControlCenterRoute(rawUrl: string, target: ControlCenterRouteTarget
   return url.toString();
 }
 
-export function openControlCenterWindow(route: ControlCenterRoute = "pets"): void {
+export function openControlCenterWindow(route: ControlCenterRoute = "dashboard"): void {
   openControlCenterWindowTarget({ route: normalizeControlCenterRoute(route) });
 }
 

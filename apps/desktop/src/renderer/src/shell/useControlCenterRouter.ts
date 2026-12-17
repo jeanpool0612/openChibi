@@ -30,7 +30,7 @@ function initialControlCenterRoute(): ControlCenterRouteTarget {
       feedbackPostId: params.get("feedbackPostId"),
     });
   } catch {
-    return { route: "pets" };
+    return { route: "dashboard" };
   }
 }
 
@@ -48,7 +48,7 @@ export function useControlCenterRouter(options: {
   const [currentRoute, setCurrentRoute] = useState<ShellRoute>(() => (
     initialTarget.route === "whats-new" ? "feed" : initialTarget.route
   ));
-  const [assistantTab, setAssistantTab] = useState<"providers" | undefined>(initialTarget.assistantTab);
+  const [assistantTab, setAssistantTab] = useState<"providers" | "history" | undefined>(initialTarget.assistantTab);
   const [selectedId, setSelectedId] = useState(initialTarget.route === "pets" ? initialTarget.petId ?? "" : "");
   const [pluginsDeepLink, setPluginsDeepLink] = useState<PluginsDeepLink | null>(null);
   const [feedbackDeepLink, setFeedbackDeepLink] = useState<FeedbackDeepLink | null>(() => (
@@ -89,6 +89,15 @@ export function useControlCenterRouter(options: {
     setPluginsDeepLink(null);
     setCurrentRoute("assistant");
     setAssistantTab("providers");
+    setSelectedId("");
+  }, []);
+
+  const openAssistantHistory = useCallback((): void => {
+    petDeepLinkGenRef.current += 1;
+    pendingDeepLinkPetIdRef.current = null;
+    setPluginsDeepLink(null);
+    setCurrentRoute("assistant");
+    setAssistantTab("history");
     setSelectedId("");
   }, []);
 
@@ -176,6 +185,7 @@ export function useControlCenterRouter(options: {
     pendingDeepLinkPetIdRef,
     navigateToRoute,
     openAssistantProviders,
+    openAssistantHistory,
     closePetDetail,
     openPluginsDeepLink,
     openFeedUpdatesDeepLink,

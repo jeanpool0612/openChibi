@@ -386,6 +386,7 @@ export const fr: Messages = {
   "cc.nav.subtitle": "Centre de contrôle",
   "cc.nav.main": "Principal",
   "cc.nav.more": "Plus",
+  "cc.nav.dashboard": "Tableau de bord",
   "cc.nav.companions": "Mes mascottes",
   "cc.nav.feed": "Fil",
   "cc.nav.getPets": "Trouver des mascottes",

@@ -171,6 +171,26 @@ export type ControlCenterInstalledPet = InstalledPetState & {
   readonly edition?: string;
 };
 
+export type ControlCenterPanelSummary = {
+  readonly appVersion: string;
+  readonly activity: {
+    readonly messagesSent: number;
+    readonly reactionsSent: number;
+    readonly reactionCounts: Readonly<Record<string, number>>;
+    readonly perPetActivityCounts: Readonly<Record<string, number>>;
+    readonly lastActivityAt?: number;
+  };
+  readonly brain: {
+    readonly configured: boolean;
+    readonly label: string;
+    readonly model?: string;
+    readonly baseUrl?: string;
+    readonly connected: boolean;
+    readonly latencyMs?: number;
+    readonly error?: string;
+  };
+};
+
 export type ControlCenterPetsStateSnapshot = {
   readonly preferences: {
     readonly defaultPetId: string;
@@ -1678,6 +1698,10 @@ export interface ControlCenterInvokeMap {
     readonly args: readonly [clientId: string];
     readonly result: { readonly revoked: boolean };
   };
+  "openpets:get-panel-summary": {
+    readonly args: readonly [];
+    readonly result: ControlCenterPanelSummary;
+  };
   "openpets:guardian-snapshot": {
     readonly args: readonly [];
     readonly result: GuardianSnapshot;
@@ -2013,6 +2037,7 @@ export interface ControlCenterApi {
   readonly pairRemoteClient: InvokeMethod<"openpets:remote-pair-client">;
   readonly rotateRemoteClient: InvokeMethod<"openpets:remote-rotate-client">;
   readonly revokeRemoteClient: InvokeMethod<"openpets:remote-revoke-client">;
+  readonly getPanelSummary: InvokeMethod<"openpets:get-panel-summary">;
   readonly getGuardianSnapshot: InvokeMethod<"openpets:guardian-snapshot">;
   readonly updateGuardianSettings: InvokeMethod<"openpets:guardian-update-settings">;
   readonly runGuardianScan: InvokeMethod<"openpets:guardian-scan">;

@@ -1,0 +1,595 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  IconActivity,
+  IconArrowRight,
+  IconBolt,
+  IconCpu,
+  IconHeart,
+  IconHistory,
+  IconMessageCircle,
+  IconPaw,
+  IconPuzzle,
+  IconRefresh,
+  IconShieldCheck,
+  IconStar,
+} from "@tabler/icons-react";
+
+import logoUrl from "../../../../assets/openpets-logo.webp";
+import type { GuardianSnapshot } from "../../../guardian/guardian-contract.js";
+import type {
+  ControlCenterApi,
+  ControlCenterArchivedMessage,
+  ControlCenterPanelSummary,
+  ControlCenterPetsStateSnapshot,
+  ControlCenterPluginSnapshot,
+} from "../../../ipc/control-center-ipc-contract.js";
+import type { CompanionSnapshot } from "../../../state/companion-state.js";
+import { Button } from "../components/ui/Button.js";
+import { useI18n } from "../i18n.js";
+import type { ShellRoute } from "../shell/AppShell.js";
+import { PageHeader, PageNotice } from "../shell/page-kit.js";
+import {
+  buildCompanionActivityList,
+  buildReactionMix,
+  resolveLatestActivityTimestamp,
+  resolveMostActiveCompanion,
+  summarizeRecentConversations,
+  type ReactionMixEntry,
+} from "./panel-helpers.js";
+import "./panel-page.css";
+
+export type PanelPageApi = Pick<
+  ControlCenterApi,
+  | "getPanelSummary"
+  | "getCompanions"
+  | "getPetsState"
+  | "getConversationHistory"
+  | "getGuardianSnapshot"
+  | "getPluginsSnapshot"
+  | "onDashboardRefresh"
+  | "onCompanionsRefresh"
+  | "onProvidersRefresh"
+  | "onPluginsRefresh"
+  | "onGuardianSnapshotChanged"
+>;
+
+function formatDateTime(timestamp: number, locale: string): string {
+  return new Date(timestamp).toLocaleString(locale, {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function ReactionDonut({
+  entries,
+  total,
+}: {
+  readonly entries: readonly ReactionMixEntry[];
+  readonly total: number;
+}) {
+  const radius = 32;
+  const circumference = 2 * Math.PI * radius;
+  let offset = 0;
+
+  return (
+    <svg className="panel-donut-svg" viewBox="0 0 84 84" aria-hidden="true">
+      <circle
+        cx="42"
+        cy="42"
+        r={radius}
+        fill="none"
+        stroke="var(--cc-line)"
+        strokeWidth="9"
+      />
+      {entries.map((entry) => {
+        const dash = Math.max(2, entry.share * circumference);
+        const currentOffset = offset;
+        offset += entry.share * circumference;
+        return (
+          <circle
+            key={entry.key}
+            cx="42"
+            cy="42"
+            r={radius}
+            fill="none"
+            stroke={entry.color}
+            strokeWidth="9"
+            strokeDasharray={`${dash} ${circumference}`}
+            strokeDashoffset={-currentOffset}
+            transform="rotate(-90 42 42)"
+          />
+        );
+      })}
+      <text
+        x="42"
+        y="40"
+        textAnchor="middle"
+        fill="var(--cc-ink)"
+        fontSize="16"
+        fontWeight="800"
+      >
+        {total}
+      </text>
+      <text
+        x="42"
+        y="53"
+        textAnchor="middle"
+        fill="var(--cc-muted)"
+        fontSize="8"
+        fontWeight="700"
+      >
+        REACCIONES
+      </text>
+    </svg>
+  );
+}
+
+/**
+ * Chibi Desk home Panel inspired by OpenPets 4: hero companion banner,
+ * stat cards, activity breakdown, recent assistant conversations, and
+ * live system status (Strata, PC Guardian, active plugins).
+ */
+export function PanelPage({
+  api,
+  onNavigate,
+  onOpenAssistantProviders,
+  onOpenAssistantHistory,
+}: {
+  readonly api: PanelPageApi;
+  readonly onNavigate: (route: ShellRoute) => void;
+  readonly onOpenAssistantProviders: () => void;
+  readonly onOpenAssistantHistory: () => void;
+}) {
+  const { locale } = useI18n();
+  const [summary, setSummary] = useState<ControlCenterPanelSummary | null>(null);
+  const [companions, setCompanions] = useState<CompanionSnapshot | null>(null);
+  const [petsState, setPetsState] = useState<ControlCenterPetsStateSnapshot | null>(null);
+  const [history, setHistory] = useState<readonly ControlCenterArchivedMessage[]>([]);
+  const [guardian, setGuardian] = useState<GuardianSnapshot | null>(null);
+  const [pluginsSnapshot, setPluginsSnapshot] = useState<ControlCenterPluginSnapshot | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+
+  const loadAll = useCallback(async (isManual = false) => {
+    if (isManual) setRefreshing(true);
+    try {
+      const [nextSummary, nextCompanions, nextPets, nextHistory, nextGuardian, nextPlugins] = await Promise.all([
+        api.getPanelSummary(),
+        api.getCompanions(),
+        api.getPetsState(),
+        api.getConversationHistory().catch(() => [] as readonly ControlCenterArchivedMessage[]),
+        api.getGuardianSnapshot().catch(() => null),
+        api.getPluginsSnapshot().catch(() => null),
+      ]);
+      setSummary(nextSummary);
+      setCompanions(nextCompanions);
+      setPetsState(nextPets);
+      setHistory(nextHistory);
+      setGuardian(nextGuardian);
+      setPluginsSnapshot(nextPlugins);
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [api]);
+
+  useEffect(() => {
+    void loadAll(false);
+  }, [loadAll]);
+
+  useEffect(() => {
+    const refresh = () => { void loadAll(false); };
+    const unsubDashboard = api.onDashboardRefresh?.(refresh);
+    const unsubCompanions = api.onCompanionsRefresh?.(refresh);
+    const unsubProviders = api.onProvidersRefresh?.(refresh);
+    const unsubPlugins = api.onPluginsRefresh?.(refresh);
+    const unsubGuardian = api.onGuardianSnapshotChanged?.((snapshot) => setGuardian(snapshot));
+    return () => {
+      unsubDashboard?.();
+      unsubCompanions?.();
+      unsubProviders?.();
+      unsubPlugins?.();
+      unsubGuardian?.();
+    };
+  }, [api, loadAll]);
+
+  const primaryCompanion = useMemo(
+    () => companions?.companions.find((c) => c.id === companions.primaryCompanionId) ?? companions?.companions[0] ?? null,
+    [companions],
+  );
+
+  const petNamesById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const pet of petsState?.pets.installed ?? []) {
+      map.set(pet.id, pet.displayName);
+    }
+    for (const companion of companions?.companions ?? []) {
+      if (companion.petId) map.set(companion.petId, companion.displayName);
+      map.set(companion.id, companion.displayName);
+    }
+    return map;
+  }, [petsState, companions]);
+
+  const primaryName = primaryCompanion?.displayName || "Chibi";
+  const primaryPetId = primaryCompanion?.petId || petsState?.preferences.defaultPetId || "chibi-cat-motion";
+
+  const reactionMix = useMemo(
+    () => buildReactionMix(summary?.activity.reactionCounts ?? {}),
+    [summary],
+  );
+  const companionBars = useMemo(
+    () => buildCompanionActivityList(
+      summary?.activity.perPetActivityCounts ?? {},
+      petNamesById,
+      { id: primaryPetId, name: primaryName },
+    ),
+    [summary, petNamesById, primaryPetId, primaryName],
+  );
+  const mostActive = useMemo(
+    () => resolveMostActiveCompanion(summary?.activity.perPetActivityCounts ?? {}, petNamesById, primaryName),
+    [summary, petNamesById, primaryName],
+  );
+  const recentConversations = useMemo(
+    () => summarizeRecentConversations(history, 4),
+    [history],
+  );
+  const latestActivityAt = useMemo(
+    () => resolveLatestActivityTimestamp(summary, recentConversations),
+    [summary, recentConversations],
+  );
+
+  const activePlugins = useMemo(
+    () => (pluginsSnapshot?.plugins ?? []).filter((plugin) => plugin.enabled && !plugin.brokenReason),
+    [pluginsSnapshot],
+  );
+  const totalPlugins = pluginsSnapshot?.plugins.length ?? 0;
+  const installedPetsCount = petsState?.pets.installed.length ?? companions?.companions.length ?? 0;
+
+  const brain = summary?.brain;
+  const brainStatusClass = !brain?.configured ? "warn" : brain.connected ? "ok" : "off";
+  const brainStatusLabel = !brain?.configured
+    ? "Sin configurar"
+    : brain.connected
+      ? `Conectado${brain.latencyMs ? ` · ${brain.latencyMs} ms` : ""}`
+      : "Desconectado";
+
+  const lastScan = guardian?.lastReport;
+  const activeQuarantineCount = (guardian?.quarantineItems ?? []).filter((item) => item.status === "quarantined").length;
+  const guardianStatusClass = guardian?.scanning ? "warn" : lastScan ? "ok" : "warn";
+  const guardianStatusLabel = guardian?.scanning
+    ? "Escaneando…"
+    : lastScan
+      ? `${lastScan.totalFilesScanned.toLocaleString(locale)} archivos`
+      : "Sin escaneos";
+  const guardianDetail = lastScan
+    ? `Último escaneo: ${formatDateTime(lastScan.scannedAt, locale)} · ${activeQuarantineCount} en cuarentena`
+    : "Lanza tu primer escaneo para revisar Descargas y Escritorio";
+
+  const activePluginPreview = activePlugins.length > 0
+    ? activePlugins.slice(0, 3).map((p) => p.name).join(", ") + (activePlugins.length > 3 ? ` +${activePlugins.length - 3}` : "")
+    : "Ningún plugin activo";
+
+  return (
+    <div className="panel-page">
+      <PageHeader
+        title="Panel"
+        description="Resumen de Chibi, tu actividad reciente y el estado de Strata, Guardián del PC y plugins."
+        actions={(
+          <Button
+            variant="secondary"
+            size="compact"
+            disabled={refreshing}
+            onClick={() => void loadAll(true)}
+          >
+            <IconRefresh size={14} />
+            {refreshing ? "Actualizando…" : "Actualizar"}
+          </Button>
+        )}
+      />
+
+      {error && <PageNotice tone="error">{error}</PageNotice>}
+
+      <section className="panel-hero" aria-label="Compañero principal">
+        <div className="panel-hero-copy">
+          <span className="panel-hero-eyebrow">Compañero principal</span>
+          <h2 className="panel-hero-title">{primaryName}</h2>
+          <p className="panel-hero-subtitle">
+            Listo para ayudarte en tu escritorio con Strata y el Guardián del PC.
+          </p>
+          <div className="panel-hero-actions">
+            <button
+              type="button"
+              className="panel-hero-btn primary"
+              onClick={() => onNavigate("pets")}
+            >
+              Cambiar mascota
+            </button>
+            <button
+              type="button"
+              className="panel-hero-btn"
+              onClick={() => onNavigate("assistant")}
+            >
+              Abrir Asistente
+            </button>
+          </div>
+        </div>
+        <div className="panel-hero-avatar">
+          <img src={logoUrl} alt={primaryName} />
+        </div>
+      </section>
+
+      <section className="panel-stats-grid" aria-label="Estadísticas">
+        <article className="panel-stat-card">
+          <div className="panel-stat-head">
+            <span className="panel-stat-icon"><IconMessageCircle /></span>
+            <span>Mensajes del asistente</span>
+          </div>
+          <div className="panel-stat-value">{loading ? "—" : history.length}</div>
+          <div className="panel-stat-sub">
+            {recentConversations.length > 0
+              ? `${recentConversations.length} conversación(es) reciente(s) con ${primaryName}`
+              : `Globos enviados: ${summary?.activity.messagesSent ?? 0}`}
+          </div>
+        </article>
+
+        <article className="panel-stat-card">
+          <div className="panel-stat-head">
+            <span className="panel-stat-icon"><IconHeart /></span>
+            <span>Reacciones y animaciones</span>
+          </div>
+          <div className="panel-stat-value">{loading ? "—" : (summary?.activity.reactionsSent ?? 0)}</div>
+          <div className="panel-stat-sub">Total de animaciones y gestos activados</div>
+        </article>
+
+        <article className="panel-stat-card">
+          <div className="panel-stat-head">
+            <span className="panel-stat-icon"><IconStar /></span>
+            <span>Mascota más activa</span>
+          </div>
+          <div className="panel-stat-value">{loading ? "—" : mostActive.name}</div>
+          <div className="panel-stat-sub">
+            {mostActive.count > 0
+              ? `${mostActive.count} actividad(es) registrada(s)`
+              : "Compañero principal en el escritorio"}
+          </div>
+        </article>
+      </section>
+
+      <div className="panel-main-grid">
+        <div className="panel-col">
+          <section className="panel-card" aria-label="Resumen de actividad">
+            <div className="panel-card-head">
+              <div className="panel-card-title">
+                <IconActivity />
+                <span>Resumen de actividad</span>
+              </div>
+            </div>
+
+            <div>
+              <div className="panel-section-label">Reacciones principales</div>
+              {reactionMix.length === 0 ? (
+                <div className="panel-empty">
+                  Todavía no hay reacciones registradas. Interactúa o chatea con {primaryName} para ver el resumen aquí.
+                </div>
+              ) : (
+                <div className="panel-chip-row">
+                  {reactionMix.map((entry) => (
+                    <span key={entry.key} className="panel-chip">
+                      <strong>{entry.count}</strong>
+                      <span>{entry.label}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="panel-activity-split">
+              <div className="panel-subcard">
+                <div className="panel-subcard-head">
+                  <span>Mezcla de reacciones</span>
+                  <span>{summary?.activity.reactionsSent ?? 0} en total</span>
+                </div>
+                <div className="panel-donut-wrap">
+                  <ReactionDonut
+                    entries={reactionMix}
+                    total={summary?.activity.reactionsSent ?? 0}
+                  />
+                  <div className="panel-donut-legend">
+                    {reactionMix.length === 0 ? (
+                      <span className="panel-empty">Sin datos aún</span>
+                    ) : (
+                      reactionMix.slice(0, 4).map((entry) => (
+                        <div key={entry.key} className="panel-legend-row">
+                          <span className="panel-legend-label">
+                            <span
+                              className="panel-legend-dot"
+                              style={{ background: entry.color }}
+                            />
+                            {entry.label}
+                          </span>
+                          <strong>{entry.count}</strong>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="panel-subcard">
+                <div className="panel-subcard-head">
+                  <span>Compañeros principales</span>
+                  <span>Más activos</span>
+                </div>
+                <div className="panel-bars">
+                  {companionBars.map((item) => (
+                    <div key={item.petId} className="panel-bar-item">
+                      <div className="panel-bar-head">
+                        <span>{item.name}</span>
+                        <strong>{item.count}</strong>
+                      </div>
+                      <div className="panel-bar-track">
+                        <div
+                          className="panel-bar-fill"
+                          style={{ width: `${item.percent}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="panel-last-activity">
+              <span>Última actividad:</span>
+              <strong>
+                {latestActivityAt ? formatDateTime(latestActivityAt, locale) : "Sin actividad reciente"}
+              </strong>
+            </div>
+          </section>
+
+          <section className="panel-card" aria-label="Conversaciones recientes">
+            <div className="panel-card-head">
+              <div className="panel-card-title">
+                <IconHistory />
+                <span>Conversaciones recientes</span>
+              </div>
+              <button
+                type="button"
+                className="panel-link-btn"
+                onClick={onOpenAssistantHistory}
+              >
+                Ver historial completo
+                <IconArrowRight size={14} />
+              </button>
+            </div>
+
+            {recentConversations.length === 0 ? (
+              <div className="panel-empty">
+                Aún no hay conversaciones guardadas con {primaryName}. Haz clic en el botón de chat junto a {primaryName} para empezar una.
+              </div>
+            ) : (
+              <div className="panel-conv-list">
+                {recentConversations.map((conv) => (
+                  <button
+                    key={conv.conversationId}
+                    type="button"
+                    className="panel-conv-item"
+                    onClick={onOpenAssistantHistory}
+                  >
+                    <div className="panel-conv-top">
+                      <span>{formatDateTime(conv.updatedAt, locale)}</span>
+                      <span>{conv.messageCount} mensajes</span>
+                    </div>
+                    <div className="panel-conv-user">Tú: {conv.userPreview}</div>
+                    <div className="panel-conv-reply">{primaryName}: {conv.assistantPreview}</div>
+                    <div className="panel-conv-footer">
+                      <span>Abrir conversación completa en Historial</span>
+                      <IconArrowRight size={13} />
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+
+        <div className="panel-col">
+          <section className="panel-card" aria-label="Estado del sistema">
+            <div className="panel-card-head">
+              <div className="panel-card-title">
+                <IconBolt />
+                <span>Estado del sistema</span>
+              </div>
+            </div>
+
+            <div className="panel-status-list">
+              <button
+                type="button"
+                className="panel-status-row"
+                onClick={onOpenAssistantProviders}
+              >
+                <div className="panel-status-left">
+                  <span className="panel-status-icon"><IconCpu /></span>
+                  <div className="panel-status-copy">
+                    <span className="panel-status-name">{brain?.label || "Strata (IA local)"}</span>
+                    <span className="panel-status-detail">
+                      {brain?.model || brain?.baseUrl || "Configura tu servidor en Asistente > Proveedores"}
+                    </span>
+                  </div>
+                </div>
+                <span className={`panel-pill ${brainStatusClass}`}>
+                  <span className="panel-pill-dot" />
+                  {brainStatusLabel}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="panel-status-row"
+                onClick={() => onNavigate("guardian")}
+              >
+                <div className="panel-status-left">
+                  <span className="panel-status-icon"><IconShieldCheck /></span>
+                  <div className="panel-status-copy">
+                    <span className="panel-status-name">Guardián del PC</span>
+                    <span className="panel-status-detail">{guardianDetail}</span>
+                  </div>
+                </div>
+                <span className={`panel-pill ${guardianStatusClass}`}>
+                  <span className="panel-pill-dot" />
+                  {guardianStatusLabel}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="panel-status-row"
+                onClick={() => onNavigate("plugins")}
+              >
+                <div className="panel-status-left">
+                  <span className="panel-status-icon"><IconPuzzle /></span>
+                  <div className="panel-status-copy">
+                    <span className="panel-status-name">Plugins activos</span>
+                    <span className="panel-status-detail">{activePluginPreview}</span>
+                  </div>
+                </div>
+                <span className={`panel-pill ${activePlugins.length > 0 ? "ok" : ""}`}>
+                  {activePlugins.length}/{totalPlugins} activos
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="panel-status-row"
+                onClick={() => onNavigate("pets")}
+              >
+                <div className="panel-status-left">
+                  <span className="panel-status-icon"><IconPaw /></span>
+                  <div className="panel-status-copy">
+                    <span className="panel-status-name">Mascotas</span>
+                    <span className="panel-status-detail">Principal: {primaryName}</span>
+                  </div>
+                </div>
+                <span className="panel-pill">
+                  {installedPetsCount} instalada(s)
+                </span>
+              </button>
+            </div>
+
+            <div className="panel-version-foot">
+              <span>VERSIÓN</span>
+              <strong>Chibi Desk v{summary?.appVersion ?? "5.0.0"}</strong>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

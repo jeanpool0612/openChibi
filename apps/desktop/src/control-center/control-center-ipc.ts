@@ -56,6 +56,7 @@ import {
 import type { OpenPetsStateV1 } from "../state/app-state-types.js";
 import { getFeedbackDisplayName, getInstalledPetCatalogMeta, getMotionLocalProgress, getOrCreateInsightsDeviceId, incrementMotionFetchRounds, recordUnlockedMotionRecords, setFeedbackDisplayName, setInstalledPetCatalogMeta } from "../state/motion-progress-state.js";
 import { getLastSeenWhatsNewVersion, markWhatsNewSeen, setPetFavorite as persistPetFavorite, setPetPoolOrder } from "../state/preferences-state.js";
+import { getPluginPlatformSettings } from "../state/plugin-platform-settings.js";
 import { getAppStateSnapshot } from "../state/state-store.js";
 import {
   configureMotionUnlocksService,
@@ -95,6 +96,7 @@ import { installControlCenterCompanionsIpcHandlers } from "./control-center-comp
 import { installControlCenterFeedIpcHandlers, type ControlCenterFeedIpcController } from "./control-center-feed-ipc.js";
 import { getPcGuardianService } from "../guardian/guardian-runtime.js";
 import { installControlCenterGuardianIpcHandlers } from "./control-center-guardian-ipc.js";
+import { installControlCenterPanelIpcHandlers } from "./control-center-panel-ipc.js";
 import { installControlCenterFeedbackIpcHandlers } from "./control-center-feedback-ipc.js";
 import { installControlCenterHistoryIpcHandlers } from "./control-center-history-ipc.js";
 import { installControlCenterPetActivitiesIpcHandlers } from "./control-center-pet-activities-ipc.js";
@@ -724,6 +726,13 @@ export function installInternalUiHandlers(): void {
     getAiSetupPrompt,
     getAiSetupSkill,
     clearAgentProvisioningActivity,
+  });
+
+  installControlCenterPanelIpcHandlers({
+    registerHandle,
+    getAppVersion: getCurrentAppVersion,
+    getActivity: () => getAppStateSnapshot().activity,
+    getPlatformSettings: getPluginPlatformSettings,
   });
 
   installControlCenterGuardianIpcHandlers({

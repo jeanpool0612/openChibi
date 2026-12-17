@@ -386,6 +386,7 @@ export const ru: Messages = {
   "cc.nav.subtitle": "Центр управления",
   "cc.nav.main": "Основное",
   "cc.nav.more": "Ещё",
+  "cc.nav.dashboard": "Панель",
   "cc.nav.companions": "Мои питомцы",
   "cc.nav.feed": "Лента",
   "cc.nav.getPets": "Найти питомцев",

@@ -386,6 +386,7 @@ export const ko: Messages = {
   "cc.nav.subtitle": "컨트롤 센터",
   "cc.nav.main": "메인",
   "cc.nav.more": "더보기",
+  "cc.nav.dashboard": "대시보드",
   "cc.nav.companions": "내 펫",
   "cc.nav.feed": "피드",
   "cc.nav.getPets": "펫 찾기",

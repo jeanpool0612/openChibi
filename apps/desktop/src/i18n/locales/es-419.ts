@@ -386,6 +386,7 @@ export const es419: Messages = {
   "cc.nav.subtitle": "Chibi Games",
   "cc.nav.main": "Principal",
   "cc.nav.more": "Más",
+  "cc.nav.dashboard": "Panel",
   "cc.nav.companions": "Mis mascotas",
   "cc.nav.feed": "Feed",
   "cc.nav.getPets": "Obtener mascotas",

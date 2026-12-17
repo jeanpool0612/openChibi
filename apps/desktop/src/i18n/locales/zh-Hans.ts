@@ -386,6 +386,7 @@ export const zhHans: Messages = {
   "cc.nav.subtitle": "控制中心",
   "cc.nav.main": "主要",
   "cc.nav.more": "更多",
+  "cc.nav.dashboard": "仪表盘",
   "cc.nav.companions": "我的宠物",
   "cc.nav.feed": "动态",
   "cc.nav.getPets": "获取宠物",

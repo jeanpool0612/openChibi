@@ -217,6 +217,7 @@ const api: ControlCenterApi = {
   pairRemoteClient: (input) => invoke("openpets:remote-pair-client", input),
   rotateRemoteClient: (clientId) => invoke("openpets:remote-rotate-client", clientId),
   revokeRemoteClient: (clientId) => invoke("openpets:remote-revoke-client", clientId),
+  getPanelSummary: () => invoke("openpets:get-panel-summary"),
   getGuardianSnapshot: () => invoke("openpets:guardian-snapshot"),
   updateGuardianSettings: (patch) => invoke("openpets:guardian-update-settings", patch),
   runGuardianScan: () => invoke("openpets:guardian-scan"),

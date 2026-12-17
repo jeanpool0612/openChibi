@@ -386,6 +386,7 @@ export const ja: Messages = {
   "cc.nav.subtitle": "コントロールセンター",
   "cc.nav.main": "メイン",
   "cc.nav.more": "その他",
+  "cc.nav.dashboard": "ダッシュボード",
   "cc.nav.companions": "マイペット",
   "cc.nav.feed": "フィード",
   "cc.nav.getPets": "ペットを入手",
