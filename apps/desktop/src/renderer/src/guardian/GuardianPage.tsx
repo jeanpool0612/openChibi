@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   IconArchive,
+  IconChevronDown,
+  IconChevronRight,
   IconExternalLink,
   IconHistory,
   IconRefresh,
@@ -26,6 +28,23 @@ import { GuardianSettingsTab } from "./GuardianSettingsTab.js";
 import "./guardian-page.css";
 
 type GuardianTab = "scan" | "quarantine" | "history" | "settings";
+type ScanSectionId = "duplicates" | "unused" | "large" | "startup" | "processes";
+
+const ALL_SECTIONS_CLOSED: Readonly<Record<ScanSectionId, boolean>> = {
+  duplicates: false,
+  unused: false,
+  large: false,
+  startup: false,
+  processes: false,
+};
+
+const ALL_SECTIONS_OPEN: Readonly<Record<ScanSectionId, boolean>> = {
+  duplicates: true,
+  unused: true,
+  large: true,
+  startup: true,
+  processes: true,
+};
 
 type PendingConfirmation =
   | {
@@ -83,6 +102,20 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
   const [doubleConfirmChecked, setDoubleConfirmChecked] = useState(false);
   const [explaining, setExplaining] = useState(false);
   const [explanation, setExplanation] = useState<GuardianExplainResult | null>(null);
+  const [openSections, setOpenSections] = useState<Readonly<Record<ScanSectionId, boolean>>>(ALL_SECTIONS_CLOSED);
+
+  function toggleSection(section: ScanSectionId) {
+    setOpenSections((prev) => ({ ...prev, [section]: !prev[section] }));
+  }
+
+  function focusSection(section: ScanSectionId) {
+    setOpenSections((prev) => ({ ...prev, [section]: true }));
+    requestAnimationFrame(() => {
+      document.getElementById(`guardian-sec-${section}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+
+  const anySectionOpen = Object.values(openSections).some(Boolean);
 
   useEffect(() => {
     let active = true;
@@ -226,6 +259,7 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
   const report = snapshot?.lastReport ?? null;
   const isTrialMode = settings?.trialMode ?? true;
   const isScanning = snapshot?.scanning ?? false;
+  const quarantineDestShort = snapshot?.activeQuarantineKind === "smb" ? "cuarentena SMB (servidor)" : "cuarentena local";
 
   return (
     <div className="cc-page guardian-page">
@@ -376,48 +410,85 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
           ) : (
             <>
               <div className="guardian-summary-grid">
-                <div className="guardian-stat-card">
+                <button
+                  type="button"
+                  className={`guardian-stat-card ${openSections.duplicates ? "is-open" : ""}`}
+                  onClick={() => focusSection("duplicates")}
+                >
                   <span className="guardian-stat-label">Duplicados</span>
                   <span className="guardian-stat-value">{report.summary.duplicateGroups}</span>
                   <span className="guardian-stat-sub">Recuperable: {formatBytes(report.summary.duplicateRecoverableBytes)}</span>
-                </div>
-                <div className="guardian-stat-card">
+                </button>
+                <button
+                  type="button"
+                  className={`guardian-stat-card ${openSections.unused ? "is-open" : ""}`}
+                  onClick={() => focusSection("unused")}
+                >
                   <span className="guardian-stat-label">Sin usar (&gt; {settings?.unusedMonths ?? 6} meses)</span>
                   <span className="guardian-stat-value">{report.summary.unusedCount}</span>
                   <span className="guardian-stat-sub">{formatBytes(report.summary.unusedTotalBytes)}</span>
-                </div>
-                <div className="guardian-stat-card">
+                </button>
+                <button
+                  type="button"
+                  className={`guardian-stat-card ${openSections.large ? "is-open" : ""}`}
+                  onClick={() => focusSection("large")}
+                >
                   <span className="guardian-stat-label">Archivos grandes</span>
                   <span className="guardian-stat-value">{report.summary.largeCount}</span>
                   <span className="guardian-stat-sub">{formatBytes(report.summary.largeTotalBytes)}</span>
-                </div>
-                <div className="guardian-stat-card">
+                </button>
+                <button
+                  type="button"
+                  className={`guardian-stat-card ${openSections.startup ? "is-open" : ""}`}
+                  onClick={() => focusSection("startup")}
+                >
                   <span className="guardian-stat-label">Inicio Windows</span>
                   <span className="guardian-stat-value">{report.summary.startupCount}</span>
                   <span className="guardian-stat-sub">Entradas activas</span>
-                </div>
-                <div className="guardian-stat-card">
+                </button>
+                <button
+                  type="button"
+                  className={`guardian-stat-card ${openSections.processes ? "is-open" : ""}`}
+                  onClick={() => focusSection("processes")}
+                >
                   <span className="guardian-stat-label">Procesos a revisar</span>
                   <span className="guardian-stat-value">{report.summary.suspiciousProcessCount}</span>
                   <span className="guardian-stat-sub">Solo informativo</span>
-                </div>
+                </button>
               </div>
 
-              <div className="guardian-row-meta">
-                Último escaneo: {formatDate(report.scannedAt)} · {report.totalFilesScanned} archivos analizados · {report.skippedProtectedCount} elementos protegidos/proyectos omitidos automáticamente.
+              <div className="guardian-toolbar-row">
+                <div className="guardian-row-meta">
+                  Último escaneo: {formatDate(report.scannedAt)} · {report.totalFilesScanned} archivos analizados · {report.skippedProtectedCount} elementos protegidos/proyectos omitidos. Haz clic en una tarjeta o sección para desplegarla.
+                </div>
+                <button
+                  type="button"
+                  className="cc-btn"
+                  onClick={() => setOpenSections(anySectionOpen ? ALL_SECTIONS_CLOSED : ALL_SECTIONS_OPEN)}
+                >
+                  {anySectionOpen ? "Plegar todo" : "Expandir todo"}
+                </button>
               </div>
 
               {/* Duplicados */}
-              <section className="guardian-section">
+              <section id="guardian-sec-duplicates" className="guardian-section">
                 <div className="guardian-section-header">
-                  <div>
-                    <h3>Duplicados exactos (SHA-256)</h3>
-                    <p className="guardian-section-sub">
-                      El Guardián te sugiere qué copia conservar, pero tú siempre eliges y confirmas antes de mover nada.
-                    </p>
-                  </div>
+                  <button
+                    type="button"
+                    className="guardian-section-toggle"
+                    aria-expanded={openSections.duplicates}
+                    onClick={() => toggleSection("duplicates")}
+                  >
+                    {openSections.duplicates ? <IconChevronDown size={18} /> : <IconChevronRight size={18} />}
+                    <div>
+                      <h3>Duplicados exactos (SHA-256) · {report.duplicates.length}</h3>
+                      <p className="guardian-section-sub">
+                        No mueve ni borra nada solo. La copia marcada con &quot;Se queda en tu PC&quot; no se toca; las demás solo irán a tu <strong>{quarantineDestShort}</strong> ({snapshot?.activeQuarantineTarget}) cuando pulses el botón y confirmes (restaurables con 1 clic durante {settings?.quarantineRetentionDays ?? 30} días).
+                      </p>
+                    </div>
+                  </button>
                 </div>
-                {report.duplicates.length === 0 ? (
+                {openSections.duplicates && (report.duplicates.length === 0 ? (
                   <div className="guardian-empty">No se encontraron archivos duplicados en las carpetas activas.</div>
                 ) : (
                   <div className="guardian-list">
@@ -439,12 +510,12 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
                                 disabled={busy || toMove.length === 0}
                                 onClick={() => setPendingConfirm({
                                   kind: "quarantine",
-                                  title: `Mover ${toMove.length} copia(s) duplicada(s) a cuarentena`,
-                                  reason: `Duplicado de ${group.files[0]?.name ?? "archivo"} (conservando ${keepPath})`,
+                                  title: `Mover ${toMove.length} copia(s) duplicada(s) a ${quarantineDestShort}`,
+                                  reason: `Duplicado de ${group.files[0]?.name ?? "archivo"} (se queda en tu PC: ${keepPath})`,
                                   files: toMove,
                                 })}
                               >
-                                Mover {toMove.length} copia(s) a cuarentena…
+                                Enviar {toMove.length} a {quarantineDestShort}…
                               </button>
                             )}
                           </div>
@@ -461,9 +532,15 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
                                 />
                                 <div className="guardian-row-main">
                                   <div className="guardian-row-title">
-                                    <span>{isKept ? "Conservar" : "Copia sobrante"}</span>
+                                    <span className={`guardian-badge ${isKept ? "is-good" : "is-warn"}`}>
+                                      {isKept
+                                        ? "✓ Se queda en tu PC (no se toca)"
+                                        : isTrialMode
+                                          ? `→ Se movería a ${quarantineDestShort}`
+                                          : `→ Irá a ${quarantineDestShort}`}
+                                    </span>
                                     {isSuggested && (
-                                      <span className="guardian-badge is-good">Sugerida: {group.suggestedKeepReason}</span>
+                                      <span className="guardian-badge">Sugerida: {group.suggestedKeepReason}</span>
                                     )}
                                   </div>
                                   <span className="guardian-row-path">{file.path}</span>
@@ -483,16 +560,24 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
                       );
                     })}
                   </div>
-                )}
+                ))}
               </section>
 
               {/* Archivos sin usar */}
-              <section className="guardian-section">
+              <section id="guardian-sec-unused" className="guardian-section">
                 <div className="guardian-section-header">
-                  <div>
-                    <h3>Archivos sin usar (&gt; {settings?.unusedMonths ?? 6} meses)</h3>
-                    <p className="guardian-section-sub">Ordenados por tamaño usando la fecha más reciente entre modificación y acceso.</p>
-                  </div>
+                  <button
+                    type="button"
+                    className="guardian-section-toggle"
+                    aria-expanded={openSections.unused}
+                    onClick={() => toggleSection("unused")}
+                  >
+                    {openSections.unused ? <IconChevronDown size={18} /> : <IconChevronRight size={18} />}
+                    <div>
+                      <h3>Archivos sin usar (&gt; {settings?.unusedMonths ?? 6} meses) · {report.unusedFiles.length}</h3>
+                      <p className="guardian-section-sub">Ordenados por tamaño usando la fecha más reciente entre modificación y acceso.</p>
+                    </div>
+                  </button>
                   {!isTrialMode && selectedUnused.size > 0 && (
                     <button
                       type="button"
@@ -500,7 +585,7 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
                       disabled={busy}
                       onClick={() => setPendingConfirm({
                         kind: "quarantine",
-                        title: `Mover ${selectedUnused.size} archivo(s) sin usar a cuarentena`,
+                        title: `Mover ${selectedUnused.size} archivo(s) sin usar a ${quarantineDestShort}`,
                         reason: `Archivo sin usar durante más de ${settings?.unusedMonths ?? 6} meses`,
                         files: [...selectedUnused],
                       })}
@@ -509,7 +594,7 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
                     </button>
                   )}
                 </div>
-                {report.unusedFiles.length === 0 ? (
+                {openSections.unused && (report.unusedFiles.length === 0 ? (
                   <div className="guardian-empty">No se encontraron archivos sin usar más antiguos de {settings?.unusedMonths ?? 6} meses.</div>
                 ) : (
                   <div className="guardian-list">
@@ -557,16 +642,24 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
                       </div>
                     ))}
                   </div>
-                )}
+                ))}
               </section>
 
               {/* Archivos grandes */}
-              <section className="guardian-section">
+              <section id="guardian-sec-large" className="guardian-section">
                 <div className="guardian-section-header">
-                  <div>
-                    <h3>Archivos grandes (&ge; {settings?.largeFileMinMb ?? 100} MB)</h3>
-                    <p className="guardian-section-sub">Los archivos que más espacio ocupan en tus carpetas escaneadas.</p>
-                  </div>
+                  <button
+                    type="button"
+                    className="guardian-section-toggle"
+                    aria-expanded={openSections.large}
+                    onClick={() => toggleSection("large")}
+                  >
+                    {openSections.large ? <IconChevronDown size={18} /> : <IconChevronRight size={18} />}
+                    <div>
+                      <h3>Archivos grandes (&ge; {settings?.largeFileMinMb ?? 100} MB) · {report.largeFiles.length}</h3>
+                      <p className="guardian-section-sub">Los archivos que más espacio ocupan en tus carpetas escaneadas.</p>
+                    </div>
+                  </button>
                   {!isTrialMode && selectedLarge.size > 0 && (
                     <button
                       type="button"
@@ -574,7 +667,7 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
                       disabled={busy}
                       onClick={() => setPendingConfirm({
                         kind: "quarantine",
-                        title: `Mover ${selectedLarge.size} archivo(s) grande(s) a cuarentena`,
+                        title: `Mover ${selectedLarge.size} archivo(s) grande(s) a ${quarantineDestShort}`,
                         reason: "Archivo grande seleccionado por el usuario",
                         files: [...selectedLarge],
                       })}
@@ -583,7 +676,7 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
                     </button>
                   )}
                 </div>
-                {report.largeFiles.length === 0 ? (
+                {openSections.large && (report.largeFiles.length === 0 ? (
                   <div className="guardian-empty">No hay archivos por encima de {settings?.largeFileMinMb ?? 100} MB.</div>
                 ) : (
                   <div className="guardian-list">
@@ -617,18 +710,26 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
                       </div>
                     ))}
                   </div>
-                )}
+                ))}
               </section>
 
               {/* Programas de inicio */}
-              <section className="guardian-section">
+              <section id="guardian-sec-startup" className="guardian-section">
                 <div className="guardian-section-header">
-                  <div>
-                    <h3>Programas de inicio de Windows</h3>
-                    <p className="guardian-section-sub">Entradas de Registro Run/RunOnce, carpeta Inicio y tareas al iniciar sesión.</p>
-                  </div>
+                  <button
+                    type="button"
+                    className="guardian-section-toggle"
+                    aria-expanded={openSections.startup}
+                    onClick={() => toggleSection("startup")}
+                  >
+                    {openSections.startup ? <IconChevronDown size={18} /> : <IconChevronRight size={18} />}
+                    <div>
+                      <h3>Programas de inicio de Windows · {report.startupItems.length}</h3>
+                      <p className="guardian-section-sub">Entradas de Registro Run/RunOnce, carpeta Inicio y tareas al iniciar sesión.</p>
+                    </div>
+                  </button>
                 </div>
-                {report.startupItems.length === 0 ? (
+                {openSections.startup && (report.startupItems.length === 0 ? (
                   <div className="guardian-empty">No se detectaron programas de inicio de usuario o terceros.</div>
                 ) : (
                   <div className="guardian-list">
@@ -675,18 +776,26 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
                       </div>
                     ))}
                   </div>
-                )}
+                ))}
               </section>
 
               {/* Procesos en segundo plano */}
-              <section className="guardian-section">
+              <section id="guardian-sec-processes" className="guardian-section">
                 <div className="guardian-section-header">
-                  <div>
-                    <h3>Procesos en segundo plano a revisar</h3>
-                    <p className="guardian-section-sub">Solo informativo: nunca mata procesos ni toca servicios de Windows.</p>
-                  </div>
+                  <button
+                    type="button"
+                    className="guardian-section-toggle"
+                    aria-expanded={openSections.processes}
+                    onClick={() => toggleSection("processes")}
+                  >
+                    {openSections.processes ? <IconChevronDown size={18} /> : <IconChevronRight size={18} />}
+                    <div>
+                      <h3>Procesos en segundo plano a revisar · {report.suspiciousProcesses.length}</h3>
+                      <p className="guardian-section-sub">Solo informativo: nunca mata procesos ni toca servicios de Windows.</p>
+                    </div>
+                  </button>
                 </div>
-                {report.suspiciousProcesses.length === 0 ? (
+                {openSections.processes && (report.suspiciousProcesses.length === 0 ? (
                   <div className="guardian-empty">No se detectaron procesos inusuales ni sin firma en rutas temporales/AppData.</div>
                 ) : (
                   <div className="guardian-list">
@@ -725,7 +834,7 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
                       </div>
                     ))}
                   </div>
-                )}
+                ))}
               </section>
             </>
           )}
