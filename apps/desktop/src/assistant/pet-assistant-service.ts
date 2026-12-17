@@ -345,9 +345,18 @@ export class PetAssistantService {
           tools: toolSet.tools,
         });
         if (jsonByteLength(request) > this.#limits.maxContextBytes) return finish(this.#failed(conversationId, turnId, "Assistant context is too large."));
+        let stepStreamedText = false;
+        const onTextDelta = (delta: string): void => {
+          if (!delta || active.terminal.value || signal.aborted) return;
+          if (!stepStreamedText) {
+            stepStreamedText = true;
+            this.#emitActivity(conversationId, turnId, "responding");
+          }
+          this.#emit({ type: "transcript-delta", sequence: 0, conversationId, turnId, delta });
+        };
         let generated: PetAssistantTextModelResponse;
         try {
-          generated = await waitFor(active.model.generate(request, signal), signal);
+          generated = await waitFor(active.model.generate(request, signal, { onTextDelta }), signal);
         } catch (error) {
           if (active.terminal.value) return active.terminal.value;
           if (signal.aborted || error === cancelledError) return finish({ conversationId, turnId, status: "cancelled", error: cancelledError.message });
@@ -362,7 +371,9 @@ export class PetAssistantService {
           const toolOutcomes = collectCapabilityOutcomes(turnMessages);
           const guardedText = summarizeCapabilityOutcomes(toolOutcomes) ?? generated.text;
           const assistant: PetAssistantMessage = deepFreeze({ role: "assistant", content: guardedText });
-          this.#emitActivity(conversationId, turnId, "responding");
+          if (!stepStreamedText) {
+            this.#emitActivity(conversationId, turnId, "responding");
+          }
           this.#emitTranscript(conversationId, turnId, assistant);
           messages = [...messages, assistant];
           turnMessages.push(assistant);

@@ -56,6 +56,7 @@ import type {
   ProviderHeaderPatch,
   ProviderPreset,
   ProviderProfile,
+  ProviderReasoningEffort,
   ProviderRole,
 } from "../providers/provider-contract.js";
 import type {
@@ -671,6 +672,7 @@ export type ControlCenterPluginInspectorState = {
 
 export type ControlCenterProviderProfileSummary = Omit<ProviderProfile, "headers" | "secretRef"> & {
   readonly realtimeModel?: string;
+  readonly reasoningEffort?: ProviderReasoningEffort;
   readonly voice?: string;
   readonly baseUrl?: string;
   readonly headerNames: readonly string[];
@@ -730,6 +732,7 @@ export type ControlCenterProviderProfilePatch = {
   readonly adapter?: ProviderAdapter;
   readonly model?: string;
   readonly realtimeModel?: string | null;
+  readonly reasoningEffort?: ProviderReasoningEffort | null;
   readonly voice?: string | null;
   readonly headers?: readonly ProviderHeader[];
   readonly baseUrl?: string | null;

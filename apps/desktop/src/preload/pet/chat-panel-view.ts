@@ -82,8 +82,11 @@ export function installDefaultPetChat(options: {
   let voiceOrder: TalkSnapshotOrder = { sessionId: -1, sequence: -1 };
   let draftState: ChatDraftState = { draft: "", expanded: false, compactOpen: false };
   let errorToastTimer: ReturnType<typeof setTimeout> | null = null;
+  let lastShownErrorTurnId: string | null = null;
   let userScrolledUp = false;
   let latestPanelStateSequence = -1;
+
+  const isActivityBusy = (act: string): boolean => act === "thinking" || act === "acting" || act === "responding";
 
   const updateDraftState = (transition: ChatDraftTransition): void => {
     draftState = transitionChatDraft(draftState, transition);
@@ -149,7 +152,7 @@ export function installDefaultPetChat(options: {
 
   const updateSendButtonState = (): void => {
     const text = panel.input.value.trim();
-    const isBusy = conversationSnapshot.activity !== "idle";
+    const isBusy = isActivityBusy(conversationSnapshot.activity);
     panel.sendBtn.disabled = text.length === 0 || isBusy;
     panel.sendBtn.style.display = isBusy ? "none" : "flex";
     panel.cancelTurnBtn.style.display = isBusy ? "flex" : "none";
@@ -157,7 +160,7 @@ export function installDefaultPetChat(options: {
 
   const updateCompactSendButtonState = (): void => {
     const text = compact.compactInput.value.trim();
-    const isBusy = conversationSnapshot.activity !== "idle";
+    const isBusy = isActivityBusy(conversationSnapshot.activity);
     compact.compactSendBtn.disabled = text.length === 0 || isBusy;
     compact.compactSendBtn.style.display = isBusy ? "none" : "flex";
     compact.compactCancelBtn.style.display = isBusy ? "flex" : "none";
@@ -181,7 +184,7 @@ export function installDefaultPetChat(options: {
 
   const renderStatus = (): void => {
     const act = conversationSnapshot.activity;
-    const isBusy = act !== "idle";
+    const isBusy = isActivityBusy(act);
     const activeAction = (conversationSnapshot.items || []).find((item) => (
       item.kind === "action"
       && item.toolName === conversationSnapshot.activeToolName
@@ -311,6 +314,12 @@ export function installDefaultPetChat(options: {
     if (!shouldAcceptConversationSnapshot(conversationOrder, snapshot)) return false;
     conversationOrder = order;
     conversationSnapshot = snapshot;
+    if (isActivityBusy(snapshot.activity)) {
+      showErrorToast(null);
+    } else if (snapshot.terminal?.status === "failed" && snapshot.terminal.turnId !== lastShownErrorTurnId) {
+      lastShownErrorTurnId = snapshot.terminal.turnId;
+      showErrorToast(snapshot.terminal.error || "No pude completar la respuesta esta vez.");
+    }
     renderAll();
     return true;
   };

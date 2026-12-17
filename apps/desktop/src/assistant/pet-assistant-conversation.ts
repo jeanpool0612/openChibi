@@ -162,13 +162,22 @@ export class PetAssistantConversationProjection {
     } else if (event.type === "transcript") {
       const result = projectTranscript(items, event.conversationId, event.turnId, event.message, event.sequence);
       items = result.items;
+    } else if (event.type === "transcript-delta") {
+      items = projectTranscriptDelta(items, event.conversationId, event.turnId, event.delta);
     } else {
       if (event.result.conversationId !== this.#snapshot.conversationId || event.result.turnId.trim() === "") return false;
       terminal = {
         turnId: event.result.turnId,
         status: event.result.status,
-        ...(event.result.status === "failed" ? { error: "Pet Assistant turn failed." } : {}),
+        ...(event.result.status === "failed" ? { error: friendlyAssistantError(event.result.error) } : {}),
       };
+      if (event.result.status === "cancelled" || event.result.status === "failed") {
+        items = items.map((item) => item.kind === "message"
+          && item.turnId === event.result.turnId
+          && item.partial === true
+          ? { kind: "message", id: item.id, turnId: item.turnId, role: item.role, source: item.source, text: item.text }
+          : item);
+      }
       if (event.result.status === "cancelled") {
         const reason = displaySafeToolResultReason("indeterminate");
         items = items.map((item) => item.kind === "action"
@@ -321,16 +330,17 @@ function projectTranscript(
   const items = [...currentItems];
   if (message.role === "user" || message.role === "assistant") {
     if (typeof message.content === "string" && message.content.trim() !== "") {
-      const existingVoice = findVoiceTranscriptIndex(items, turnId, message.role);
+      const existingIndex = findVoiceTranscriptIndex(items, turnId, message.role);
+      const existing = existingIndex >= 0 ? items[existingIndex] as ConversationMessageItem : undefined;
       const nextMessage: ConversationMessageItem = {
         kind: "message",
-        id: `message:${turnId}:${sequence}`,
+        id: existing ? existing.id : `message:${turnId}:${sequence}`,
         turnId,
         role: message.role,
-        source: existingVoice >= 0 ? "voice" : "typed",
+        source: existing?.source === "voice" ? "voice" : "typed",
         text: safeDisplayText(message.content),
       };
-      if (existingVoice >= 0) items[existingVoice] = { ...nextMessage, id: (items[existingVoice] as ConversationMessageItem).id };
+      if (existingIndex >= 0) items[existingIndex] = nextMessage;
       else items.push(nextMessage);
     }
     for (const call of message.role === "assistant" ? message.toolCalls ?? [] : []) {
@@ -388,9 +398,41 @@ function findVoiceTranscriptIndex(items: readonly ConversationItem[], turnId: st
   return items.findIndex((item) => item.kind === "message" && item.turnId === turnId && item.role === role);
 }
 
+function projectTranscriptDelta(
+  currentItems: readonly ConversationItem[],
+  conversationId: string,
+  turnId: string,
+  delta: string,
+): ConversationItem[] {
+  if (conversationId.trim() === "" || turnId.trim() === "" || typeof delta !== "string" || delta.length === 0) {
+    return [...currentItems];
+  }
+  const items = [...currentItems];
+  const existingIndex = findVoiceTranscriptIndex(items, turnId, "assistant");
+  if (existingIndex >= 0) {
+    const existing = items[existingIndex] as ConversationMessageItem;
+    items[existingIndex] = {
+      ...existing,
+      text: safeDisplayText(`${existing.text}${delta}`),
+      partial: true,
+    };
+  } else {
+    items.push({
+      kind: "message",
+      id: `stream:${turnId}`,
+      turnId,
+      role: "assistant",
+      source: "typed",
+      text: safeDisplayText(delta),
+      partial: true,
+    });
+  }
+  return items;
+}
+
 function isAssistantEventForConversation(event: PetAssistantEvent, conversationId: string): boolean {
   if (!event || typeof event !== "object" || !Number.isSafeInteger(event.sequence) || event.sequence < 1) return false;
-  if (event.type === "transcript" || event.type === "activity") return event.conversationId === conversationId;
+  if (event.type === "transcript" || event.type === "transcript-delta" || event.type === "activity") return event.conversationId === conversationId;
   if (event.type === "lifecycle") return event.conversationId === undefined || event.conversationId === conversationId;
   return event.type === "terminal" && event.result.conversationId === conversationId;
 }
@@ -437,12 +479,54 @@ function retainRecentItems(items: readonly ConversationItem[]): ConversationItem
   return items.length > MAX_CONVERSATION_ITEMS ? items.slice(-MAX_CONVERSATION_ITEMS) : [...items];
 }
 
+export function friendlyAssistantError(rawError?: string): string {
+  const normalized = typeof rawError === "string" ? rawError.toLowerCase() : "";
+  if (
+    normalized.includes("timed out")
+    || normalized.includes("timeout")
+    || normalized.includes("provider.timeout")
+  ) {
+    return "El servidor de IA tardó demasiado en responder. Inténtalo de nuevo.";
+  }
+  if (
+    normalized.includes("fetch failed")
+    || normalized.includes("econnrefused")
+    || normalized.includes("enotfound")
+    || normalized.includes("ehostunreach")
+    || normalized.includes("enetunreach")
+    || normalized.includes("econnreset")
+    || normalized.includes("no se pudo conectar")
+    || normalized.includes("network")
+    || normalized.includes("socket")
+  ) {
+    return "No puedo conectar con el servidor de IA ahora mismo. Comprueba que Strata esté encendido.";
+  }
+  if (
+    normalized.includes("http 401")
+    || normalized.includes("http 403")
+    || normalized.includes("unauthorized")
+    || normalized.includes("forbidden")
+    || normalized.includes("credential")
+    || normalized.includes("api key")
+  ) {
+    return "Falta la clave de API o no es válida. Revísala en Control Center > Asistente.";
+  }
+  if (
+    normalized.includes("disabled")
+    || normalized.includes("not configured")
+    || normalized.includes("no active")
+  ) {
+    return "No hay ningún proveedor de IA activo. Configura Strata en Control Center > Asistente.";
+  }
+  return "No pude completar la respuesta esta vez.";
+}
+
 function sanitizeTurnResult(result: PetAssistantTurnResult): PetAssistantConversationTurnResult {
   return {
     conversationId: result.conversationId,
     turnId: result.turnId,
     status: result.status,
-    ...(result.status === "failed" ? { error: "Pet Assistant turn failed." } : {}),
+    ...(result.status === "failed" ? { error: friendlyAssistantError(result.error) } : {}),
   };
 }
 

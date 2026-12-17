@@ -10,6 +10,7 @@ import {
   type ProviderProfileInput,
   type ProviderProfilePatch,
   type ProviderProfileSummary,
+  type ProviderReasoningEffort,
   type ProviderRole,
 } from "./types.js";
 import {
@@ -65,6 +66,7 @@ export interface ProviderFormState {
   readonly adapter: ProviderAdapter;
   readonly model: string;
   readonly realtimeModel: string;
+  readonly reasoningEffort: ProviderReasoningEffort | "";
   readonly voice: string;
   readonly baseUrl: string;
   readonly inlineKey: string;
@@ -83,6 +85,7 @@ export type ProviderFormAction =
   | { readonly type: "setAdapter"; readonly value: ProviderAdapter }
   | { readonly type: "setModel"; readonly value: string }
   | { readonly type: "setRealtimeModel"; readonly value: string }
+  | { readonly type: "setReasoningEffort"; readonly value: ProviderReasoningEffort | "" }
   | { readonly type: "setVoice"; readonly value: string }
   | { readonly type: "setBaseUrl"; readonly value: string }
   | { readonly type: "setInlineKey"; readonly value: string }
@@ -97,6 +100,7 @@ export function initialProviderFormState(selectedPresetId: string = CUSTOM_TEMPL
     adapter: "openai-compatible-text",
     model: "",
     realtimeModel: "",
+    reasoningEffort: "",
     voice: "",
     baseUrl: "",
     inlineKey: "",
@@ -115,6 +119,7 @@ export function createProfileFormState(profile: ProviderProfileSummary): Provide
     adapter: profile.adapter,
     model: profile.model,
     realtimeModel: profile.realtimeModel ?? (profile.adapter === "openai-realtime" ? "gpt-realtime-2.1" : ""),
+    reasoningEffort: profile.adapter === "openai-compatible-text" ? profile.reasoningEffort ?? "" : "",
     voice: profile.voice ?? (isTtsAdapter(profile.adapter) ? getDefaultVoiceForAdapter(profile.adapter) : ""),
     baseUrl: profile.baseUrl ?? "",
     inlineKey: "",
@@ -139,6 +144,7 @@ export function createPresetFormState(preset: ProviderPreset, profileId?: string
     adapter: preset.adapter,
     model: preset.model,
     realtimeModel: preset.realtimeModel ?? (preset.adapter === "openai-realtime" ? "gpt-realtime-2.1" : ""),
+    reasoningEffort: preset.adapter === "openai-compatible-text" ? preset.reasoningEffort ?? "" : "",
     voice: preset.voice ?? (isTtsAdapter(preset.adapter) ? getDefaultVoiceForAdapter(preset.adapter) : ""),
     baseUrl: preset.baseUrl ?? "",
     inlineKey: "",
@@ -168,6 +174,7 @@ function applyAdapterChange(state: ProviderFormState, nextAdapter: ProviderAdapt
       adapter: nextAdapter,
       model: "",
       realtimeModel: "",
+      reasoningEffort: "",
       voice: "",
       baseUrl: "",
       customAuth: null,
@@ -184,6 +191,7 @@ function applyAdapterChange(state: ProviderFormState, nextAdapter: ProviderAdapt
     ...state,
     adapter: nextAdapter,
     realtimeModel,
+    reasoningEffort: nextAdapter === "openai-compatible-text" ? state.reasoningEffort : "",
     voice: shouldUpdateVoice ? getDefaultVoiceForAdapter(nextAdapter) : state.voice,
   };
 }
@@ -209,6 +217,8 @@ export function providerFormReducer(
       return { ...state, model: action.value };
     case "setRealtimeModel":
       return { ...state, realtimeModel: action.value };
+    case "setReasoningEffort":
+      return { ...state, reasoningEffort: action.value };
     case "setVoice":
       return { ...state, voice: action.value };
     case "setBaseUrl":
@@ -284,6 +294,8 @@ export function buildProviderConfigurationInput(
         model: isSystem ? "" : trimmedModel,
         realtimeModel:
           state.adapter === "openai-realtime" ? trimmedRealtimeModel || null : null,
+        reasoningEffort:
+          state.adapter === "openai-compatible-text" ? state.reasoningEffort || null : null,
         voice: isTtsAdapter(state.adapter) ? trimmedVoice || null : null,
         baseUrl: isSystem ? null : trimmedBaseUrl || null,
         auth: isSystem ? null : state.authEdited ? state.customAuth : undefined,
@@ -300,6 +312,9 @@ export function buildProviderConfigurationInput(
         model: isSystem ? "" : trimmedModel,
         ...(state.adapter === "openai-realtime" && trimmedRealtimeModel
           ? { realtimeModel: trimmedRealtimeModel }
+          : {}),
+        ...(state.adapter === "openai-compatible-text" && state.reasoningEffort
+          ? { reasoningEffort: state.reasoningEffort }
           : {}),
         ...(isTtsAdapter(state.adapter) && trimmedVoice ? { voice: trimmedVoice } : {}),
         ...(isSystem

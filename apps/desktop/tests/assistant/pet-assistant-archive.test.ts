@@ -219,10 +219,10 @@ function messageContent(message: PetAssistantTextModelRequest["messages"][number
     } }, emptyRuntime, { getArchive: () => archive, limits: { maxContextBytes: 512 * 1024 } });
     await service.startTurn(PET_ASSISTANT_CONVERSATION_ID, "current message", new AbortController().signal, { turnId: "old-turn-0" });
     const firstPrompt = requests[0]!;
-    assert.equal(firstPrompt.messages.some((message) => messageContent(message) === "count-context-0"), false, "oldest archive entries are excluded after the 24-message context limit");
+    assert.equal(firstPrompt.messages.some((message) => messageContent(message) === "count-context-0"), false, "oldest archive entries are excluded after the 10-message context limit");
     assert.equal(firstPrompt.messages.some((message) => messageContent(message) === "count-context-1"), false);
     assert.equal(firstPrompt.messages.some((message) => messageContent(message) === "count-context-25"), true, "newest archive entries remain in context");
-    assert.equal(firstPrompt.messages.filter((message) => messageContent(message)?.startsWith("count-context-")).length, 24);
+    assert.equal(firstPrompt.messages.filter((message) => messageContent(message)?.startsWith("count-context-")).length, 10);
 
     const byteArchive = new LocalPetAssistantConversationArchive({ conversationId: PET_ASSISTANT_CONVERSATION_ID, archivePath: join(root, "prompt-bytes.json"), now: () => 4_500_000 });
     byteArchive.append([

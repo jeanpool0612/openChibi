@@ -4,7 +4,7 @@ import {
   type TalkSnapshot,
 } from "../../pets/pet-chat-view-state.js";
 
-export type ConversationActivity = "idle" | "thinking" | "acting" | "responding";
+export type ConversationActivity = "idle" | "thinking" | "acting" | "responding" | "cancelled" | "failed";
 
 export type VoiceStatus = "idle" | "active" | "paused" | "ending" | "ended";
 
@@ -26,11 +26,18 @@ export interface ConversationActionItem {
 
 export type ConversationItem = ConversationMessageItem | ConversationActionItem;
 
+export interface ConversationTerminalState {
+  readonly turnId: string;
+  readonly status: "completed" | "cancelled" | "failed" | string;
+  readonly error?: string;
+}
+
 export interface ConversationSnapshot {
   readonly conversationId: string;
   readonly items: readonly ConversationItem[];
   readonly activity: ConversationActivity;
   readonly activeToolName?: string;
+  readonly terminal?: ConversationTerminalState;
   readonly lastSequence: number;
   readonly revision: number;
 }

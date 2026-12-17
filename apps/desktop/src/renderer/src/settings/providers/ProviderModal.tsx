@@ -34,6 +34,7 @@ import {
   type ProviderConfigurationTestResult,
   type ProviderPreset,
   type ProviderProfileSummary,
+  type ProviderReasoningEffort,
 } from "./types.js";
 import { useProviderTestSession } from "./useProviderTestSession.js";
 import { VoiceControl } from "./VoiceControl.js";
@@ -103,7 +104,12 @@ export function ProviderModal({
     }
   }, [editingProfile, isOpen, initialPresetId]);
 
-  const credentialPolicy = getProfileCredentialPolicy({ adapter: form.adapter, baseUrl: form.baseUrl });
+  const selectedPreset = !isEditing ? getPresetById(form.selectedPresetId, presets) : undefined;
+  const credentialPolicy = getProfileCredentialPolicy({
+    adapter: form.adapter,
+    baseUrl: form.baseUrl,
+    credentialMode: selectedPreset?.credentialMode,
+  });
   const isSystem = form.adapter === "system-tts";
 
   function buildConfigurationInput(shouldActivateRoles: boolean): ProviderConfigurationSaveInput | null {
@@ -299,6 +305,30 @@ export function ProviderModal({
         onRealtimeModelChange={(value) => dispatch({ type: "setRealtimeModel", value })}
         disabled={isBusy}
       />
+
+      {form.adapter === "openai-compatible-text" && (
+        <div>
+          <span className="block text-xs font-bold text-navy dark:text-slate-100 mb-1">
+            {t("settings.providers.field.reasoningEffort")}
+          </span>
+          <Select
+            label={t("settings.providers.field.reasoningEffort")}
+            value={form.reasoningEffort}
+            disabled={isBusy}
+            options={[
+              { value: "", label: t("settings.providers.field.reasoningEffortDefault") },
+              { value: "none", label: t("settings.providers.field.reasoningEffort.none") },
+              { value: "low", label: t("settings.providers.field.reasoningEffort.low") },
+              { value: "medium", label: t("settings.providers.field.reasoningEffort.medium") },
+              { value: "high", label: t("settings.providers.field.reasoningEffort.high") },
+            ]}
+            onChange={(value) => dispatch({ type: "setReasoningEffort", value: value as ProviderReasoningEffort | "" })}
+          />
+          <p className="text-[11px] text-slatecopy mt-1 m-0">
+            {t("settings.providers.field.reasoningEffortHint")}
+          </p>
+        </div>
+      )}
 
       {isTtsAdapter(form.adapter) && (
         <VoiceControl

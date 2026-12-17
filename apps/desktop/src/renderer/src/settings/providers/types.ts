@@ -1,6 +1,7 @@
 import {
   defaultProviderAuth,
   providerDefinition,
+  providerReasoningEffortOptions,
   providerSupportsRole,
   type ProviderAdapter,
   type ProviderAuth,
@@ -9,12 +10,14 @@ import {
   type ProviderHeaderPatch,
   type ProviderPreset,
   type ProviderProfile,
+  type ProviderReasoningEffort,
   type ProviderRole,
 } from "../../../../providers/provider-contract.js";
 
 export {
   defaultProviderAuth,
   providerDefinition,
+  providerReasoningEffortOptions,
   providerSupportsRole,
   type ProviderAdapter,
   type ProviderAuth,
@@ -23,6 +26,7 @@ export {
   type ProviderHeaderPatch,
   type ProviderPreset,
   type ProviderProfile,
+  type ProviderReasoningEffort,
   type ProviderRole,
 } from "../../../../providers/provider-contract.js";
 
