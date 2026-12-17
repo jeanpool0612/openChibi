@@ -20,7 +20,12 @@
     ${else}
       StrCpy $1 ""
     ${endif}
-    ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" "$1"
+    SetOutPath "$INSTDIR"
+    ${StdUtils.ExecShellAsUser} $0 "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "open" "$1"
+    ${if} $0 != "ok"
+    ${andIf} $0 != "fallback"
+      Exec '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" $1'
+    ${endif}
   FunctionEnd
 
   Function ChibiOpenGitHubProfile

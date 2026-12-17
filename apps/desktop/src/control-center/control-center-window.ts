@@ -109,6 +109,12 @@ function bringControlCenterToFront(window: BrowserWindow): void {
   window.show();
   if (process.platform === "darwin") {
     app.focus({ steal: true });
+  } else if (process.platform === "win32") {
+    // Briefly toggle alwaysOnTop to break Windows focus-stealing lock on second-instance / tray click.
+    if (!window.isAlwaysOnTop()) {
+      window.setAlwaysOnTop(true);
+      window.setAlwaysOnTop(false);
+    }
   }
   window.focus();
   window.moveTop();
@@ -284,16 +290,24 @@ export function openControlCenterWindowTarget(target: ControlCenterRouteTarget):
     debug("ui", "control center blurred", { focusedWindowId: BrowserWindow.getFocusedWindow()?.id ?? null });
     setPetWindowOverlaySuppressed(false);
   });
-  window.once("ready-to-show", () => {
+  let shownOnInitialLoad = false;
+  const showInitialWindow = () => {
+    if (shownOnInitialLoad || window.isDestroyed()) return;
+    shownOnInitialLoad = true;
     setPetWindowOverlaySuppressed(true);
     bringControlCenterToFront(window);
-  });
+  };
+  const showFallbackTimer = setTimeout(showInitialWindow, 1_200);
+  showFallbackTimer.unref?.();
+  window.once("closed", () => clearTimeout(showFallbackTimer));
+  window.once("ready-to-show", showInitialWindow);
   pendingControlCenterRouteTarget = safeTarget;
   window.webContents.on("did-finish-load", () => {
     // Chromium remembers per-host zoom, which can override the initial
     // webPreferences value after reloads; pin it on every load.
     window.webContents.setZoomFactor(controlCenterZoomFactor);
     flushPendingControlCenterRoute(window);
+    showInitialWindow();
   });
 
   const devUrl = getSafeControlCenterDevUrl();

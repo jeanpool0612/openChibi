@@ -10,12 +10,12 @@ type Handler = (event: ControlCenterIpcSenderEvent, ...args: unknown[]) => unkno
 const event: ControlCenterIpcSenderEvent = { sender: { id: 3 } };
 const entries: readonly WhatsNewEntry[] = [{
   version: "4.1.0",
-  headlineKey: "whatsNew.v4_1_0.headline",
-  summaryKey: "whatsNew.v4_1_0.summary",
+  headlineKey: "whatsNew.eyebrow",
+  summaryKey: "whatsNew.dismiss",
   items: [],
   links: [{
     id: "release-notes",
-    labelKey: "whatsNew.releaseNotes",
+    labelKey: "whatsNew.dismiss",
     url: "https://github.com/OpenPetsHQ/openpets/releases/tag/v4.1.0",
     emphasis: "secondary",
   }],

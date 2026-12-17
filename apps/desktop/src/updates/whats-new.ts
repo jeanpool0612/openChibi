@@ -54,47 +54,9 @@ export interface PendingWhatsNew {
 
 export const whatsNewPreviewEnvVar = "OPENPETS_WHATS_NEW_PREVIEW";
 
-export const whatsNewEntries: readonly WhatsNewEntry[] = [
-  {
-    version: "4.1.0",
-    headlineKey: "whatsNew.v4_1_0.headline",
-    summaryKey: "whatsNew.v4_1_0.summary",
-    items: [
-      {
-        titleKey: "whatsNew.v4_1_0.contextMenu.title",
-        bodyKey: "whatsNew.v4_1_0.contextMenu.body",
-      },
-      {
-        titleKey: "whatsNew.v4_1_0.wardrobe.title",
-        bodyKey: "whatsNew.v4_1_0.wardrobe.body",
-      },
-    ],
-    chipKeys: [
-      "whatsNew.v4_1_0.chip.pajamas",
-      "whatsNew.v4_1_0.chip.weekend",
-      "whatsNew.v4_1_0.chip.halloween",
-      "whatsNew.v4_1_0.chip.winterHolidays",
-      "whatsNew.v4_1_0.chip.summer",
-    ],
-    showcase: "built-in-pet",
-    art: "4.1.0-wardrobe.webp",
-    artAltKey: "whatsNew.v4_1_0.artAlt",
-    links: [
-      {
-        id: "hoodie-cat-wardrobe",
-        labelKey: "whatsNew.v4_1_0.cta.hoodieCat",
-        url: "https://openpets.dev/pets/hoodie-cat-openpets",
-        emphasis: "primary",
-      },
-      {
-        id: "release-notes",
-        labelKey: "whatsNew.releaseNotes",
-        url: "https://github.com/OpenPetsHQ/openpets/releases/tag/v4.1.0",
-        emphasis: "secondary",
-      },
-    ],
-  },
-];
+// Chibi Desk v0.1.0 ships with no legacy OpenPets "What's New" entries (outfits/wardrobe).
+// Future Chibi Desk releases can append Chibi-specific release notes here.
+export const whatsNewEntries: readonly WhatsNewEntry[] = [];
 
 export interface WhatsNewSelectionInput {
   readonly entries: readonly WhatsNewEntry[];

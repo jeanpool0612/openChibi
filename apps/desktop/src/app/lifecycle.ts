@@ -17,7 +17,12 @@ import { shutdownPluginVoice } from "../plugins/plugin-voice.js";
 import { parseTeamEnrollmentLink, type TeamEnrollmentLink } from "../teams/team-protocol.js";
 import { findPetInstallLink, parsePetInstallLink, type PetInstallLinkParseResult } from "../pets/pet-install-link-protocol.js";
 import { findStudioAuthLink, parseStudioAuthLink, type StudioAuthLinkParseResult } from "../studio/studio-auth-link-protocol.js";
-import { focusOpenTaskWindows } from "../control-center/control-center-window.js";
+import {
+  focusOpenTaskWindows,
+  getControlCenterWindow,
+  openControlCenterWindow,
+} from "../control-center/control-center-window.js";
+import { isHiddenLaunchArgv } from "./startup-window-policy.js";
 import { shutdownAllGlobalShortcuts } from "./global-shortcut-service.js";
 import { stopUpdateCoordinator } from "../updates/update-coordinator.js";
 
@@ -62,23 +67,33 @@ export function installAppLifecycle(options: AppLifecycleOptions = {}): void {
   });
   app.on("second-instance", (_event, commandLine) => {
     info("app", "second instance requested");
-    console.log("Second OpenPets launch requested; keeping existing instance.");
-    focusOpenTaskWindows();
+    console.log("Second Chibi Desk launch requested; focusing or opening Control Center.");
     const value = commandLine
       .map((item) => parseTeamEnrollmentLink(item))
       .find((item): item is TeamEnrollmentLink => Boolean(item));
     if (value) {
+      focusOpenTaskWindows();
       options.onTeamEnrollmentLink?.(value);
       return;
     }
     const petInstallLink = findPetInstallLink(commandLine);
     if (petInstallLink) {
+      focusOpenTaskWindows();
       options.onPetInstallLink?.(petInstallLink);
       return;
     }
     const studioAuthLink = findStudioAuthLink(commandLine);
     if (studioAuthLink) {
+      focusOpenTaskWindows();
       options.onStudioAuthLink?.(studioAuthLink);
+      return;
+    }
+    if (!isHiddenLaunchArgv(commandLine)) {
+      if (getControlCenterWindow()) {
+        focusOpenTaskWindows();
+      } else {
+        openControlCenterWindow("dashboard");
+      }
     }
   });
 

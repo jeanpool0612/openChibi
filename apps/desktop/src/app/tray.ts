@@ -11,7 +11,11 @@ import { shellState, togglePaused } from "./state.js";
 import { downloadAvailableAppUpdate, getUpdateStatus, openUpdateReleasePage, restartToInstallAppUpdate } from "../updates/update-checker.js";
 import { getPluginVoiceOperation, subscribePluginVoiceOperation } from "../plugins/plugin-voice.js";
 import { createVoiceAssistantTalkMenuLabel, createVoiceMenuItems } from "./tray-voice-menu.js";
-import { openControlCenterWindow } from "../control-center/control-center-window.js";
+import {
+  focusOpenTaskWindows,
+  getControlCenterWindow,
+  openControlCenterWindow,
+} from "../control-center/control-center-window.js";
 import { getVoiceAssistantSnapshot, onVoiceAssistantEvent, toggleVoiceAssistant } from "../voice/voice-assistant-host.js";
 import { openExternalUrl } from "../platform/external-url-opener.js";
 import { loadMenuIcons, type MenuIconName } from "./menu-icons.js";
@@ -28,6 +32,15 @@ export function createAppTray(): Tray {
 
   tray = new Tray(createTrayIcon());
   tray.setToolTip("Chibi Desk");
+  if (process.platform === "win32" || process.platform === "linux") {
+    tray.on("click", () => {
+      if (getControlCenterWindow()) {
+        focusOpenTaskWindows();
+      } else {
+        openControlCenterWindow("dashboard");
+      }
+    });
+  }
   if (!voiceOperationSubscriptionInstalled) {
     voiceOperationSubscriptionInstalled = true;
     subscribePluginVoiceOperation(() => refreshTrayMenu());

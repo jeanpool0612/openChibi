@@ -13,8 +13,8 @@ import {
 function entry(version: string): WhatsNewEntry {
   return {
     version,
-    headlineKey: "whatsNew.v4_1_0.headline",
-    summaryKey: "whatsNew.v4_1_0.summary",
+    headlineKey: "whatsNew.eyebrow",
+    summaryKey: "whatsNew.dismiss",
     items: [],
     links: [],
   };
@@ -25,25 +25,31 @@ function pendingVersions(input: Parameters<typeof selectPendingWhatsNew>[0]): re
   return pending ? pending.entries.map((candidate) => candidate.version) : null;
 }
 
+const sampleEntries: readonly WhatsNewEntry[] = [entry("4.1.0")];
+
+// Chibi Desk ships no legacy OpenPets 4.1.0 outfits/wardrobe changelog entries.
+assert.equal(whatsNewEntries.length, 0);
+assert.equal(pendingVersions({ entries: whatsNewEntries, currentVersion: "5.0.0", lastSeenVersion: undefined, preview: false }), null);
+
 // Fresh install: the running version is recorded as seen, so nothing is pending.
 {
   const lastSeenVersion = resolveStartupLastSeenWhatsNewVersion({ storedVersion: undefined, isFreshInstall: true, currentVersion: "4.1.0" });
   assert.equal(lastSeenVersion, "4.1.0");
-  assert.equal(pendingVersions({ entries: whatsNewEntries, currentVersion: "4.1.0", lastSeenVersion, preview: false }), null);
+  assert.equal(pendingVersions({ entries: sampleEntries, currentVersion: "4.1.0", lastSeenVersion, preview: false }), null);
 }
 
-// Upgrade from a version without the field: the 4.1.0 entry is pending once 4.1.0 runs.
+// Upgrade from a version without the field: an entry up to currentVersion is pending.
 {
   const lastSeenVersion = resolveStartupLastSeenWhatsNewVersion({ storedVersion: undefined, isFreshInstall: false, currentVersion: "4.1.0" });
   assert.equal(lastSeenVersion, undefined);
-  assert.deepEqual(pendingVersions({ entries: whatsNewEntries, currentVersion: "4.1.0", lastSeenVersion, preview: false }), ["4.1.0"]);
+  assert.deepEqual(pendingVersions({ entries: sampleEntries, currentVersion: "4.1.0", lastSeenVersion, preview: false }), ["4.1.0"]);
 }
 
 // An existing stored value always wins over the fresh-install default.
 assert.equal(resolveStartupLastSeenWhatsNewVersion({ storedVersion: "4.0.1", isFreshInstall: true, currentVersion: "4.1.0" }), "4.0.1");
 
-// A build older than an entry (e.g. a 4.0.1 dev build) never shows the next release's notes.
-assert.equal(pendingVersions({ entries: whatsNewEntries, currentVersion: "4.0.1", lastSeenVersion: undefined, preview: false }), null);
+// A build older than an entry never shows the next release's notes.
+assert.equal(pendingVersions({ entries: sampleEntries, currentVersion: "4.0.1", lastSeenVersion: undefined, preview: false }), null);
 
 // Multiple unseen entries come back newest first; future entries stay hidden.
 assert.deepEqual(
@@ -57,11 +63,11 @@ assert.deepEqual(
 );
 
 // Already seen: nothing pending, including after skipping straight past releases.
-assert.equal(pendingVersions({ entries: whatsNewEntries, currentVersion: "4.1.0", lastSeenVersion: "4.1.0", preview: false }), null);
-assert.equal(pendingVersions({ entries: whatsNewEntries, currentVersion: "4.2.0", lastSeenVersion: "4.1.5", preview: false }), null);
+assert.equal(pendingVersions({ entries: sampleEntries, currentVersion: "4.1.0", lastSeenVersion: "4.1.0", preview: false }), null);
+assert.equal(pendingVersions({ entries: sampleEntries, currentVersion: "4.2.0", lastSeenVersion: "4.1.5", preview: false }), null);
 
 // Preview shows every entry regardless of the running or seen version.
-assert.deepEqual(pendingVersions({ entries: whatsNewEntries, currentVersion: "4.0.1", lastSeenVersion: "9.0.0", preview: true }), ["4.1.0"]);
+assert.deepEqual(pendingVersions({ entries: sampleEntries, currentVersion: "4.0.1", lastSeenVersion: "9.0.0", preview: true }), ["4.1.0"]);
 assert.equal(isWhatsNewPreviewEnabled({ OPENPETS_WHATS_NEW_PREVIEW: "1" }), true);
 assert.equal(isWhatsNewPreviewEnabled({ OPENPETS_WHATS_NEW_PREVIEW: "true" }), false);
 assert.equal(isWhatsNewPreviewEnabled({}), false);

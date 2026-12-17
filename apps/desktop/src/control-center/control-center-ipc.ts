@@ -482,7 +482,11 @@ export function installInternalUiHandlers(): void {
     getLaunchAtLoginState,
     setLaunchAtLoginEnabled: (enabled) => {
       if (!isLaunchAtLoginSupported()) return getLaunchAtLoginState();
-      app.setLoginItemSettings({ openAtLogin: enabled, openAsHidden: true });
+      app.setLoginItemSettings({
+        openAtLogin: enabled,
+        openAsHidden: true,
+        ...(process.platform === "win32" ? { args: ["--hidden"] } : {}),
+      });
       return getLaunchAtLoginState();
     },
     isDefaultPetAwayForLan,

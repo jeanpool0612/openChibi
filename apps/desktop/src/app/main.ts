@@ -3,7 +3,7 @@ import { builtInPet, bundledOptionalPets } from "../pets/built-in-pet.js";
 import { existsSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
 
-import { isOnboardingCompleted, updatePreferences } from "../state/preferences-state.js";
+import { updatePreferences } from "../state/preferences-state.js";
 import { getAppStateSnapshot, getV5DomainOrigin, getV5DomainRootPath, initializeAppState, releaseStartupInstallLock } from "../state/state-store.js";
 import { getCompanionSnapshot, subscribeCompanions } from "../state/companions-state.js";
 import { installPetState, installTeamPetState, refreshInstalledPetAvailability, removeTeamPetState, upsertPetState } from "../state/installed-pets-state.js";
@@ -18,6 +18,7 @@ import { startPetFullscreenHiding, stopPetFullscreenHiding } from "../pets/pet-f
 import { subscribeFullscreenStatus } from "../platform/window-tracker.js";
 import { shutdownPetFetch } from "../pets/pet-fetch.js";
 import { setLocaleFromPreference } from "../i18n/index.js";
+import { shouldOpenControlCenterOnStartup, type StartupLoginItemState } from "./startup-window-policy.js";
 import { installAppLifecycle } from "./lifecycle.js";
 import { initializeLanController, isDefaultPetAwayForLan, startLanController } from "../lan/lan-controller.js";
 import { debug, error as logError, getLogFilePath, info, initializeLogger, warn } from "../shared/logger.js";
@@ -612,6 +613,7 @@ if (!gotSingleInstanceLock) {
       void managerCheckInService?.syncNow().catch(() => undefined);
     });
     const startupTeamLink = findTeamEnrollmentLink(process.argv);
+    const hadPendingTeamEnrollmentLink = Boolean(pendingTeamEnrollmentLink);
     if (startupTeamLink) {
       teamService.handleDeepLink(
         `openpets://teams/enroll?intent=${encodeURIComponent(startupTeamLink.intentId)}`,
@@ -716,7 +718,7 @@ if (!gotSingleInstanceLock) {
       openControlCenterWindow(devRoute.route);
     } else if (devRoute?.kind === "target") {
       openControlCenterWindowTarget(devRoute.target);
-    } else if (getV5DomainOrigin() === "fresh" && !isOnboardingCompleted()) {
+    } else if (shouldOpenControlCenterOnStartup(process.argv, readStartupLoginItemState(), Boolean(startupTeamLink || hadPendingTeamEnrollmentLink))) {
       openControlCenterWindow("dashboard");
     }
     console.log("Chibi Desk desktop shell ready.");
@@ -751,6 +753,21 @@ if (!gotSingleInstanceLock) {
     }
     app.quit();
   });
+}
+
+function readStartupLoginItemState(): StartupLoginItemState {
+  if (process.platform !== "darwin" && process.platform !== "win32") {
+    return {};
+  }
+  try {
+    const settings = app.getLoginItemSettings();
+    return {
+      wasOpenedAtLogin: settings.wasOpenedAtLogin,
+      wasOpenedAsHidden: settings.wasOpenedAsHidden,
+    };
+  } catch {
+    return {};
+  }
 }
 
 function parseDevPluginEnv(value: string | undefined): string[] {
