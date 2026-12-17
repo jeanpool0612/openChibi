@@ -42,6 +42,7 @@ export function ControlCenterRoutes(options: {
     slot: AnnouncementActionSlot,
   ) => Promise<void>;
   readonly onTokenHandoff: (result: RemotePairingResult, endpoint: string | null) => void;
+  readonly onOpenLocalAiSetup: () => void;
 }) {
   const {
     api,
@@ -53,6 +54,7 @@ export function ControlCenterRoutes(options: {
     openDeepLinkedPet,
     onAnnouncementAction,
     onTokenHandoff,
+    onOpenLocalAiSetup,
   } = options;
 
   function renderPetsPage(): React.ReactNode {
@@ -162,6 +164,7 @@ export function ControlCenterRoutes(options: {
           onNavigate={router.navigateToRoute}
           onOpenAssistantProviders={router.openAssistantProviders}
           onOpenAssistantHistory={router.openAssistantHistory}
+          onOpenLocalAiSetup={onOpenLocalAiSetup}
         />
       );
     }
@@ -173,7 +176,7 @@ export function ControlCenterRoutes(options: {
       return <GuardianPage api={api} />;
     }
     if (router.currentRoute === "settings") {
-      return <SettingsPage updateStatus={promo.updateStatus} />;
+      return <SettingsPage updateStatus={promo.updateStatus} onOpenLocalAiSetup={onOpenLocalAiSetup} />;
     }
     if (router.currentRoute === "plugins") {
       return (

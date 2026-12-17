@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { IconSparkles, IconX } from "@tabler/icons-react";
 import type { ControlCenterApi } from "../../ipc/control-center-ipc-contract.js";
@@ -13,6 +13,7 @@ import { controlCenterApi } from "./control-center-api.js";
 import { useI18n } from "./i18n";
 import type { RemotePairingResult } from "./integrations/connections-types.js";
 import { RemoteTokenHandoffModal, type RemoteTokenHandoffState } from "./integrations/RemoteTokenHandoffModal.js";
+import { LocalAiSetupModal } from "./local-ai-setup/LocalAiSetupModal.js";
 import { useMotionUnlocks } from "./pets/useMotionUnlocks.js";
 import { usePetsCatalogStore } from "./pets/usePetsCatalogStore.js";
 import { AppSettingsProvider } from "./settings/AppSettingsContext.js";
@@ -42,6 +43,19 @@ const RefreshIcon = () => (
 function ControlCenter() {
   const { t } = useI18n();
   const [remoteTokenHandoff, setRemoteTokenHandoff] = useState<RemoteTokenHandoffState>(null);
+  const [localAiSetupOpen, setLocalAiSetupOpen] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void api.probeLocalAiSetup()
+      .then((result) => {
+        if (!cancelled && !result.onboardingCompleted && !result.hasConfiguredBrain) {
+          setLocalAiSetupOpen(true);
+        }
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
 
   const promo = usePromoDialogs(api);
   const router = useControlCenterRouter({ api });
@@ -190,6 +204,7 @@ function ControlCenter() {
         openDeepLinkedPet={openDeepLinkedPet}
         onAnnouncementAction={handleAnnouncementAction}
         onTokenHandoff={handleTokenHandoff}
+        onOpenLocalAiSetup={() => setLocalAiSetupOpen(true)}
       />
 
       <WhatsNewHost api={api} onShown={promo.claimAutoModal} onSettled={promo.handleWhatsNewSettled} />
@@ -215,6 +230,11 @@ function ControlCenter() {
         onSnapshotChange={promo.setAnnouncementSnapshot}
       />
       <RemoteTokenHandoffModal handoff={remoteTokenHandoff} onDismiss={() => setRemoteTokenHandoff(null)} />
+      <LocalAiSetupModal
+        api={api}
+        open={localAiSetupOpen}
+        onClose={() => setLocalAiSetupOpen(false)}
+      />
     </AppShell>
   );
 }

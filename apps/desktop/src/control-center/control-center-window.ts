@@ -9,6 +9,7 @@ import type {
 } from "../ipc/control-center-ipc-contract.js";
 import type { AgentProvisioningActivityItem } from "../integrations/agent-provisioning-service.js";
 import type { GuardianSnapshot } from "../guardian/guardian-contract.js";
+import type { LocalAiSetupProgress } from "../local-ai-setup/local-ai-setup-contract.js";
 import type { PetInstallProgress } from "../pets/pet-installation.js";
 import { subscribeRenderedOutfits } from "../pets/pet-wardrobe-render-state.js";
 import { subscribePetWardrobeChanges } from "../pets/pet-wardrobe.js";
@@ -395,4 +396,9 @@ export function broadcastPetInstallProgress(progress: PetInstallProgress | null)
 /** Push live PC Guardian snapshots to Control Center while open. */
 export function broadcastGuardianSnapshot(snapshot: GuardianSnapshot): void {
   sendControlCenterEvent("openpets:guardian-snapshot-changed", snapshot);
+}
+
+/** Push live Local AI first-launch wizard progress to Control Center while open. */
+export function broadcastLocalAiSetupProgress(progress: LocalAiSetupProgress): void {
+  sendControlCenterEvent("openpets:local-ai-setup-progress", progress);
 }

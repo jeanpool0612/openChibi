@@ -3,7 +3,7 @@ import { builtInPet, bundledOptionalPets } from "../pets/built-in-pet.js";
 import { existsSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
 
-import { completeOnboarding, isOnboardingCompleted, updatePreferences } from "../state/preferences-state.js";
+import { isOnboardingCompleted, updatePreferences } from "../state/preferences-state.js";
 import { getAppStateSnapshot, getV5DomainOrigin, getV5DomainRootPath, initializeAppState, releaseStartupInstallLock } from "../state/state-store.js";
 import { getCompanionSnapshot, subscribeCompanions } from "../state/companions-state.js";
 import { installPetState, installTeamPetState, refreshInstalledPetAvailability, removeTeamPetState, upsertPetState } from "../state/installed-pets-state.js";
@@ -718,7 +718,6 @@ if (!gotSingleInstanceLock) {
       openControlCenterWindowTarget(devRoute.target);
     } else if (getV5DomainOrigin() === "fresh" && !isOnboardingCompleted()) {
       openControlCenterWindow("dashboard");
-      completeOnboarding();
     }
     console.log("Chibi Desk desktop shell ready.");
   }).catch(async (error: unknown) => {

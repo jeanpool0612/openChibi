@@ -1,0 +1,698 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  IconAlertTriangle,
+  IconCheck,
+  IconCpu,
+  IconDownload,
+  IconPlayerPause,
+  IconPlayerPlay,
+  IconPlugConnected,
+  IconRefresh,
+  IconServer,
+  IconSparkles,
+  IconX,
+} from "@tabler/icons-react";
+
+import logoUrl from "../../../../assets/openpets-logo.webp";
+import type { ControlCenterApi } from "../../../ipc/control-center-ipc-contract.js";
+import {
+  checkDiskSpaceForDownload,
+  type DetectedLocalService,
+  type LocalAiSetupProbeResult,
+  type LocalAiSetupProgress,
+  type RecommendedModelOption,
+} from "../../../local-ai-setup/local-ai-setup-contract.js";
+import { Button } from "../components/ui/Button.js";
+import "./local-ai-setup.css";
+
+type WizardStep = "detect" | "choose" | "install" | "result";
+type ChooseMode = "local" | "server";
+
+export type LocalAiSetupModalApi = Pick<
+  ControlCenterApi,
+  | "probeLocalAiSetup"
+  | "testLocalAiServer"
+  | "connectLocalAiProvider"
+  | "startLocalAiInstall"
+  | "pauseLocalAiInstall"
+  | "cancelLocalAiInstall"
+  | "dismissLocalAiSetup"
+  | "onLocalAiSetupProgress"
+>;
+
+function formatBytesGb(bytes?: number): string {
+  if (!bytes || bytes <= 0) return "";
+  const gb = bytes / (1024 ** 3);
+  if (gb >= 1) return `${gb.toFixed(2)} GB`;
+  return `${Math.round(bytes / (1024 ** 2))} MB`;
+}
+
+export function LocalAiSetupModal({
+  api,
+  open,
+  onClose,
+  onCompleted,
+}: {
+  readonly api: LocalAiSetupModalApi;
+  readonly open: boolean;
+  readonly onClose: () => void;
+  readonly onCompleted?: () => void;
+}) {
+  const [step, setStep] = useState<WizardStep>("detect");
+  const [probe, setProbe] = useState<LocalAiSetupProbeResult | null>(null);
+  const [probing, setProbing] = useState(false);
+  const [chooseMode, setChooseMode] = useState<ChooseMode>("local");
+  const [selectedModelId, setSelectedModelId] = useState<string>("");
+  const [detectedModelChoice, setDetectedModelChoice] = useState<Record<string, string>>({});
+
+  // Custom server form state
+  const [serverUrl, setServerUrl] = useState("http://192.168.1.50:8080/v1");
+  const [serverKey, setServerKey] = useState("");
+  const [serverModel, setServerModel] = useState("");
+  const [serverModels, setServerModels] = useState<readonly string[]>([]);
+  const [serverTesting, setServerTesting] = useState(false);
+  const [serverError, setServerError] = useState("");
+  const [connecting, setConnecting] = useState(false);
+
+  // Install / download progress state
+  const [progress, setProgress] = useState<LocalAiSetupProgress>({
+    phase: "idle",
+    percent: null,
+    message: "",
+  });
+  const [lastInstallOption, setLastInstallOption] = useState<RecommendedModelOption | null>(null);
+
+  const runProbe = useCallback(async () => {
+    setProbing(true);
+    try {
+      const result = await api.probeLocalAiSetup();
+      setProbe(result);
+      setSelectedModelId(result.recommendation.recommendedModelId);
+      const defaults: Record<string, string> = {};
+      for (const svc of result.detectedServices) {
+        if (svc.models[0]) defaults[svc.engine] = svc.models[0];
+      }
+      setDetectedModelChoice(defaults);
+    } finally {
+      setProbing(false);
+    }
+  }, [api]);
+
+  useEffect(() => {
+    if (!open) return;
+    setStep("detect");
+    setChooseMode("local");
+    setServerError("");
+    setProgress({ phase: "idle", percent: null, message: "" });
+    void runProbe();
+  }, [open, runProbe]);
+
+  useEffect(() => {
+    if (!open) return;
+    return api.onLocalAiSetupProgress((next) => {
+      setProgress(next);
+      if (next.phase === "done" || next.phase === "error") {
+        setStep("result");
+      }
+    });
+  }, [api, open]);
+
+  const selectedOption = useMemo<RecommendedModelOption | null>(() => {
+    if (!probe) return null;
+    return probe.recommendation.options.find((opt) => opt.id === selectedModelId)
+      ?? probe.recommendation.options[0]
+      ?? null;
+  }, [probe, selectedModelId]);
+
+  const diskCheck = useMemo(() => {
+    if (!probe || !selectedOption) return null;
+    return checkDiskSpaceForDownload(probe.hardware.freeDiskGb, selectedOption.sizeGb);
+  }, [probe, selectedOption]);
+
+  if (!open) return null;
+
+  async function handleConnectDetected(service: DetectedLocalService): Promise<void> {
+    const model = detectedModelChoice[service.engine] || service.models[0] || "";
+    if (!model) {
+      setChooseMode("server");
+      setServerUrl(service.baseUrl);
+      setStep("choose");
+      return;
+    }
+    setConnecting(true);
+    try {
+      await api.connectLocalAiProvider({
+        label: service.label,
+        baseUrl: service.baseUrl,
+        model,
+        engine: service.engine,
+      });
+      setProgress({
+        phase: "done",
+        modelLabel: `${service.label} · ${model}`,
+        percent: 100,
+        message: `¡Listo! Chibi ya está conectado a ${service.label} (${model}).`,
+      });
+      setStep("result");
+      onCompleted?.();
+    } catch (err) {
+      setProgress({
+        phase: "error",
+        percent: null,
+        message: "No se pudo guardar el proveedor detectado.",
+        error: err instanceof Error ? err.message : String(err),
+      });
+      setStep("result");
+    } finally {
+      setConnecting(false);
+    }
+  }
+
+  async function handleTestServer(): Promise<void> {
+    setServerTesting(true);
+    setServerError("");
+    try {
+      const result = await api.testLocalAiServer(serverUrl, serverKey || undefined);
+      if (!result.ok) {
+        setServerModels([]);
+        setServerError(result.error || "No se pudo conectar al servidor.");
+        return;
+      }
+      setServerModels(result.models);
+      if (result.models[0] && !serverModel) {
+        setServerModel(result.models[0]);
+      }
+    } finally {
+      setServerTesting(false);
+    }
+  }
+
+  async function handleConnectServer(): Promise<void> {
+    const chosenModel = serverModel.trim() || serverModels[0] || "";
+    if (!serverUrl.trim() || !chosenModel) {
+      setServerError("Introduce la URL del servidor y el nombre del modelo.");
+      return;
+    }
+    setConnecting(true);
+    setServerError("");
+    try {
+      await api.connectLocalAiProvider({
+        label: "Servidor IA local",
+        baseUrl: serverUrl.trim(),
+        model: chosenModel,
+        ...(serverKey.trim() ? { apiKey: serverKey.trim() } : {}),
+        engine: "custom",
+      });
+      setProgress({
+        phase: "done",
+        modelLabel: chosenModel,
+        percent: 100,
+        message: `¡Listo! Chibi ya está conectado a tu servidor (${chosenModel}).`,
+      });
+      setStep("result");
+      onCompleted?.();
+    } catch (err) {
+      setServerError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setConnecting(false);
+    }
+  }
+
+  async function handleStartInstall(option: RecommendedModelOption): Promise<void> {
+    setLastInstallOption(option);
+    setStep("install");
+    setProgress({
+      phase: "checking-space",
+      engine: option.engine,
+      modelLabel: option.label,
+      percent: null,
+      message: "Preparando instalación…",
+    });
+    const finalProgress = await api.startLocalAiInstall({
+      engine: option.engine,
+      modelTag: option.modelTag,
+      ...(option.strataModel ? { strataModel: option.strataModel } : {}),
+      expectedSizeGb: option.sizeGb,
+    });
+    setProgress(finalProgress);
+    if (finalProgress.phase === "done") {
+      setStep("result");
+      onCompleted?.();
+    } else if (finalProgress.phase === "error") {
+      setStep("result");
+    }
+  }
+
+  async function handleSkipNow(failedReason?: string): Promise<void> {
+    await api.dismissLocalAiSetup(failedReason);
+    onClose();
+  }
+
+  const isInstalling = progress.phase === "checking-space"
+    || progress.phase === "installing-engine"
+    || progress.phase === "starting-engine"
+    || progress.phase === "downloading-model"
+    || progress.phase === "configuring";
+
+  const stepIndex = step === "detect" ? 0 : step === "choose" ? 1 : step === "install" ? 2 : 3;
+
+  return (
+    <div className="local-ai-backdrop" role="dialog" aria-modal="true" aria-label="Asistente de IA local">
+      <div className="local-ai-modal">
+        <header className="local-ai-header">
+          <div className="local-ai-brand">
+            <img src={logoUrl} alt="Chibi Desk" />
+            <div>
+              <h2>Configura la IA local de Chibi</h2>
+              <p>Todo corre en tu PC o servidor local. Nada se instala sin tu confirmación.</p>
+            </div>
+          </div>
+          {!isInstalling && (
+            <button
+              type="button"
+              className="cc-icon-button"
+              aria-label="Cerrar asistente"
+              onClick={() => void handleSkipNow(progress.phase === "error" ? progress.error : undefined)}
+            >
+              <IconX size={16} />
+            </button>
+          )}
+        </header>
+
+        <div className="local-ai-steps" aria-hidden="true">
+          <span className={`local-ai-step-pill ${stepIndex === 0 ? "active" : stepIndex > 0 ? "done" : ""}`}>1. Detección</span>
+          <span className={`local-ai-step-pill ${stepIndex === 1 ? "active" : stepIndex > 1 ? "done" : ""}`}>2. Elegir IA</span>
+          <span className={`local-ai-step-pill ${stepIndex === 2 ? "active" : stepIndex > 2 ? "done" : ""}`}>3. Instalación</span>
+          <span className={`local-ai-step-pill ${stepIndex === 3 ? "active" : ""}`}>4. Listo</span>
+        </div>
+
+        <div className="local-ai-body">
+          {step === "detect" && (
+            <>
+              {probing || !probe ? (
+                <div className="local-ai-card">
+                  <div className="local-ai-card-title">
+                    <IconSparkles size={16} />
+                    Analizando tu equipo y buscando IA local activa…
+                  </div>
+                  <div className="local-ai-progress-track">
+                    <div className="local-ai-progress-fill indeterminate" />
+                  </div>
+                  <p className="local-ai-model-desc">
+                    Comprobando Strata (:8080/health), Ollama (:11434), LM Studio (:1234), GPU, RAM y espacio libre.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {probe.detectedServices.length > 0 && (
+                    <div className="local-ai-card highlight">
+                      <div className="local-ai-card-head">
+                        <span className="local-ai-card-title">
+                          <IconPlugConnected size={16} />
+                          IA local detectada en este equipo
+                        </span>
+                        <span className="local-ai-badge ok">Lista para usar</span>
+                      </div>
+                      {probe.detectedServices.map((svc) => (
+                        <div key={svc.engine} className="local-ai-model-option">
+                          <div className="local-ai-model-copy">
+                            <div className="local-ai-model-title">{svc.label}</div>
+                            <div className="local-ai-model-desc">
+                              {svc.models.length > 0
+                                ? `${svc.models.length} modelo(s) disponible(s)`
+                                : "Servicio activo, sin modelos descargados todavía."}
+                            </div>
+                            {svc.models.length > 1 && (
+                              <select
+                                className="local-ai-input"
+                                value={detectedModelChoice[svc.engine] ?? svc.models[0]}
+                                onChange={(e) => setDetectedModelChoice((prev) => ({ ...prev, [svc.engine]: e.target.value }))}
+                              >
+                                {svc.models.map((m) => (
+                                  <option key={m} value={m}>{m}</option>
+                                ))}
+                              </select>
+                            )}
+                          </div>
+                          <Button
+                            variant="primary"
+                            size="compact"
+                            disabled={connecting}
+                            onClick={() => void handleConnectDetected(svc)}
+                          >
+                            {svc.models.length > 0 ? "Conectar directamente" : "Configurar"}
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="local-ai-hw-grid">
+                    <div className="local-ai-hw-card">
+                      <span className="local-ai-hw-label">GPU / VRAM</span>
+                      <span className="local-ai-hw-value" title={probe.hardware.gpuName}>
+                        {probe.hardware.gpuName}
+                      </span>
+                      <span className="local-ai-hw-sub">
+                        {probe.hardware.vramGb ? `${probe.hardware.vramGb} GB VRAM` : "VRAM compartida"}
+                      </span>
+                    </div>
+                    <div className="local-ai-hw-card">
+                      <span className="local-ai-hw-label">Memoria RAM</span>
+                      <span className="local-ai-hw-value">{probe.hardware.ramGb} GB</span>
+                      <span className="local-ai-hw-sub">
+                        {probe.hardware.ramGb >= 24 ? "Apta para Strata" : probe.hardware.ramGb >= 12 ? "Portátil estándar" : "Portátil ligero"}
+                      </span>
+                    </div>
+                    <div className="local-ai-hw-card">
+                      <span className="local-ai-hw-label">Espacio libre ({probe.hardware.targetDrive})</span>
+                      <span className="local-ai-hw-value">{probe.hardware.freeDiskGb} GB</span>
+                      <span className="local-ai-hw-sub">Comprobado para descargas</span>
+                    </div>
+                  </div>
+
+                  <div className="local-ai-card">
+                    <div className="local-ai-card-head">
+                      <span className="local-ai-card-title">
+                        <IconCpu size={16} />
+                        Recomendación para tu equipo
+                      </span>
+                      <span className="local-ai-badge">
+                        {probe.recommendation.recommendedEngine === "strata" ? "Strata" : "Ollama"}
+                      </span>
+                    </div>
+                    <p className="local-ai-model-desc" style={{ margin: 0 }}>
+                      {probe.recommendation.reason}
+                    </p>
+                  </div>
+                </>
+              )}
+            </>
+          )}
+
+          {step === "choose" && probe && (
+            <>
+              <div className="local-ai-inline-row">
+                <Button
+                  variant={chooseMode === "local" ? "primary" : "secondary"}
+                  size="compact"
+                  onClick={() => setChooseMode("local")}
+                >
+                  <IconDownload size={14} />
+                  Instalar IA local en este PC
+                </Button>
+                <Button
+                  variant={chooseMode === "server" ? "primary" : "secondary"}
+                  size="compact"
+                  onClick={() => setChooseMode("server")}
+                >
+                  <IconServer size={14} />
+                  Conectar a un servidor
+                </Button>
+              </div>
+
+              {chooseMode === "local" ? (
+                <>
+                  <div className="local-ai-model-list">
+                    {probe.recommendation.options.map((option) => {
+                      const isRec = option.id === probe.recommendation.recommendedModelId;
+                      const isSel = option.id === selectedOption?.id;
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          className={`local-ai-model-option ${isSel ? "selected" : ""}`}
+                          onClick={() => setSelectedModelId(option.id)}
+                        >
+                          <div className="local-ai-model-copy">
+                            <div className="local-ai-model-title">
+                              <span>{option.label}</span>
+                              {isRec && <span className="local-ai-badge">Recomendado</span>}
+                              {option.badge && !isRec && <span className="local-ai-badge subtle">{option.badge}</span>}
+                            </div>
+                            <div className="local-ai-model-desc">{option.description}</div>
+                            <div className="local-ai-model-desc">
+                              Velocidad estimada: <strong>{option.estimatedSpeed}</strong>
+                            </div>
+                          </div>
+                          <div className="local-ai-model-meta">
+                            <span className="local-ai-model-size">~{option.sizeGb} GB</span>
+                            <span>{option.engine === "strata" ? "Strata" : "Ollama"}</span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {selectedOption && diskCheck && (
+                    <div className={`local-ai-notice ${diskCheck.ok ? "ok" : "error"}`}>
+                      {diskCheck.ok
+                        ? `Espacio suficiente en ${probe.hardware.targetDrive}: tienes ${probe.hardware.freeDiskGb} GB libres (descarga prevista ~${selectedOption.sizeGb} GB, recomendado ${diskCheck.requiredWithMarginGb} GB con margen).`
+                        : `Falta espacio en ${probe.hardware.targetDrive}: necesitas ~${diskCheck.requiredWithMarginGb} GB libres y solo hay ${probe.hardware.freeDiskGb} GB (faltan ${diskCheck.missingGb} GB). Elige un modelo más ligero o libera espacio.`}
+                    </div>
+                  )}
+
+                  {selectedOption?.engine === "strata" && (
+                    <div className="local-ai-notice warn">
+                      Strata se instalará con <code>winget install --id Niko1221.Strata</code> (comprobaremos <code>strata --version</code> tras instalar) y arrancará con <code>strata launch --family inkling-2-mini --model {selectedOption.strataModel} --save-preset Chibi</code>.
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="local-ai-card">
+                  <div className="local-ai-form-row">
+                    <label htmlFor="local-ai-server-url">URL base del servidor (compatible OpenAI)</label>
+                    <div className="local-ai-inline-row">
+                      <input
+                        id="local-ai-server-url"
+                        className="local-ai-input"
+                        value={serverUrl}
+                        placeholder="http://192.168.1.50:8080/v1"
+                        onChange={(e) => setServerUrl(e.target.value)}
+                      />
+                      <Button
+                        variant="secondary"
+                        size="compact"
+                        disabled={serverTesting}
+                        onClick={() => void handleTestServer()}
+                      >
+                        {serverTesting ? "Probando…" : "Probar"}
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="local-ai-form-row">
+                    <label htmlFor="local-ai-server-key">API key (opcional)</label>
+                    <input
+                      id="local-ai-server-key"
+                      type="password"
+                      className="local-ai-input"
+                      value={serverKey}
+                      placeholder="Déjalo vacío si tu servidor local no requiere clave"
+                      onChange={(e) => setServerKey(e.target.value)}
+                    />
+                  </div>
+                  <div className="local-ai-form-row">
+                    <label htmlFor="local-ai-server-model">Modelo</label>
+                    {serverModels.length > 0 ? (
+                      <select
+                        id="local-ai-server-model"
+                        className="local-ai-input"
+                        value={serverModel || serverModels[0]}
+                        onChange={(e) => setServerModel(e.target.value)}
+                      >
+                        {serverModels.map((m) => (
+                          <option key={m} value={m}>{m}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        id="local-ai-server-model"
+                        className="local-ai-input"
+                        value={serverModel}
+                        placeholder="Ej. inkling-2-mini-sq-15 o ministral-3:3b"
+                        onChange={(e) => setServerModel(e.target.value)}
+                      />
+                    )}
+                  </div>
+                  {serverError && <div className="local-ai-notice error">{serverError}</div>}
+                </div>
+              )}
+            </>
+          )}
+
+          {step === "install" && (
+            <div className="local-ai-card">
+              <div className="local-ai-card-head">
+                <span className="local-ai-card-title">
+                  <IconDownload size={16} />
+                  {progress.modelLabel || lastInstallOption?.label || "Instalando IA local"}
+                </span>
+                <span className="local-ai-badge subtle">
+                  {progress.phase === "paused" ? "En pausa" : progress.percent !== null ? `${progress.percent}%` : "En curso…"}
+                </span>
+              </div>
+
+              <div className="local-ai-progress-track">
+                <div
+                  className={`local-ai-progress-fill ${progress.percent === null && isInstalling ? "indeterminate" : ""}`}
+                  style={progress.percent !== null ? { width: `${progress.percent}%` } : undefined}
+                />
+              </div>
+
+              <div className="local-ai-progress-meta">
+                <span>{progress.message}</span>
+                <span>
+                  {progress.downloadedBytes && progress.totalBytes
+                    ? `${formatBytesGb(progress.downloadedBytes)} / ${formatBytesGb(progress.totalBytes)}`
+                    : lastInstallOption
+                      ? `Tamaño previsto: ~${lastInstallOption.sizeGb} GB`
+                      : ""}
+                </span>
+              </div>
+
+              {progress.detail && <div className="local-ai-detail-line">{progress.detail}</div>}
+              {progress.strataVersionWarning && (
+                <div className="local-ai-notice warn">{progress.strataVersionWarning}</div>
+              )}
+            </div>
+          )}
+
+          {step === "result" && (
+            <div className="local-ai-card">
+              {progress.phase === "done" ? (
+                <>
+                  <div className="local-ai-card-title" style={{ color: "var(--cc-ok)" }}>
+                    <IconCheck size={18} />
+                    ¡IA local configurada correctamente!
+                  </div>
+                  <div className="local-ai-notice ok">{progress.message}</div>
+                  {progress.strataVersionWarning && (
+                    <div className="local-ai-notice warn">{progress.strataVersionWarning}</div>
+                  )}
+                  {progress.nextLaunchHint && (
+                    <div className="local-ai-detail-line">{progress.nextLaunchHint}</div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className="local-ai-card-title" style={{ color: "var(--cc-danger)" }}>
+                    <IconAlertTriangle size={18} />
+                    No se pudo completar la configuración de IA
+                  </div>
+                  <div className="local-ai-notice error">
+                    {progress.error || progress.message}
+                  </div>
+                  <p className="local-ai-model-desc" style={{ margin: 0 }}>
+                    Chibi Desk seguirá funcionando con normalidad sin IA (Panel, Guardián del PC, plugins y animaciones). Chibi mostrará su nubecita ✕ con el aviso, y podrás repetir este asistente en cualquier momento desde <strong>Configuración</strong>.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+
+        <footer className="local-ai-footer">
+          <div>
+            {step === "detect" && (
+              <Button variant="secondary" size="compact" disabled={probing} onClick={() => void runProbe()}>
+                <IconRefresh size={14} />
+                Volver a detectar
+              </Button>
+            )}
+            {step === "choose" && (
+              <Button variant="secondary" size="compact" onClick={() => setStep("detect")}>
+                Atrás
+              </Button>
+            )}
+            {step === "install" && (
+              <Button
+                variant="secondary"
+                size="compact"
+                onClick={async () => {
+                  await api.cancelLocalAiInstall();
+                  setStep("choose");
+                }}
+              >
+                Cancelar
+              </Button>
+            )}
+          </div>
+
+          <div className="local-ai-footer-right">
+            {(step === "detect" || step === "choose") && (
+              <Button variant="secondary" size="compact" onClick={() => void handleSkipNow()}>
+                Ahora no
+              </Button>
+            )}
+
+            {step === "detect" && (
+              <Button variant="primary" size="compact" disabled={probing || !probe} onClick={() => setStep("choose")}>
+                Elegir modelo o servidor
+              </Button>
+            )}
+
+            {step === "choose" && chooseMode === "local" && (
+              <Button
+                variant="primary"
+                size="compact"
+                disabled={!selectedOption || !diskCheck?.ok}
+                onClick={() => selectedOption && void handleStartInstall(selectedOption)}
+              >
+                <IconDownload size={14} />
+                Confirmar e instalar (~{selectedOption?.sizeGb ?? 0} GB)
+              </Button>
+            )}
+
+            {step === "choose" && chooseMode === "server" && (
+              <Button
+                variant="primary"
+                size="compact"
+                disabled={connecting || !serverUrl.trim()}
+                onClick={() => void handleConnectServer()}
+              >
+                {connecting ? "Conectando…" : "Guardar y conectar"}
+              </Button>
+            )}
+
+            {step === "install" && isInstalling && (
+              <Button variant="secondary" size="compact" onClick={() => void api.pauseLocalAiInstall()}>
+                <IconPlayerPause size={14} />
+                Pausar
+              </Button>
+            )}
+
+            {step === "install" && progress.phase === "paused" && lastInstallOption && (
+              <Button variant="primary" size="compact" onClick={() => void handleStartInstall(lastInstallOption)}>
+                <IconPlayerPlay size={14} />
+                Reanudar descarga
+              </Button>
+            )}
+
+            {step === "result" && progress.phase === "error" && (
+              <>
+                <Button variant="secondary" size="compact" onClick={() => setStep("choose")}>
+                  Cambiar opción
+                </Button>
+                {lastInstallOption && (
+                  <Button variant="secondary" size="compact" onClick={() => void handleStartInstall(lastInstallOption)}>
+                    <IconRefresh size={14} />
+                    Reintentar
+                  </Button>
+                )}
+                <Button variant="primary" size="compact" onClick={() => void handleSkipNow(progress.error)}>
+                  Continuar sin IA
+                </Button>
+              </>
+            )}
+
+            {step === "result" && progress.phase === "done" && (
+              <Button variant="primary" size="compact" onClick={onClose}>
+                Empezar con Chibi Desk
+              </Button>
+            )}
+          </div>
+        </footer>
+      </div>
+    </div>
+  );
+}

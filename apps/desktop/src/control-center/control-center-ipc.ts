@@ -95,7 +95,9 @@ import { installControlCenterAppLauncherIpcHandlers } from "./control-center-app
 import { installControlCenterCompanionsIpcHandlers } from "./control-center-companions-ipc.js";
 import { installControlCenterFeedIpcHandlers, type ControlCenterFeedIpcController } from "./control-center-feed-ipc.js";
 import { getPcGuardianService } from "../guardian/guardian-runtime.js";
+import { LocalAiSetupService } from "../local-ai-setup/local-ai-setup-service.js";
 import { installControlCenterGuardianIpcHandlers } from "./control-center-guardian-ipc.js";
+import { installControlCenterLocalAiSetupIpcHandlers } from "./control-center-local-ai-setup-ipc.js";
 import { installControlCenterPanelIpcHandlers } from "./control-center-panel-ipc.js";
 import { installControlCenterFeedbackIpcHandlers } from "./control-center-feedback-ipc.js";
 import { installControlCenterHistoryIpcHandlers } from "./control-center-history-ipc.js";
@@ -118,6 +120,7 @@ import {
   broadcastAiSetupActivity,
   broadcastCompanionsRefresh,
   broadcastDashboardRefresh,
+  broadcastLocalAiSetupProgress,
   broadcastMotionUnlocksChanged,
   broadcastPluginRecordsRefresh,
   broadcastProvidersRefresh,
@@ -138,6 +141,7 @@ let controlCenterProviderIpc: ControlCenterProviderIpcLifecycle | null = null;
 let controlCenterFeedIpc: ControlCenterFeedIpcController | null = null;
 let studioSessionStore: ElectronStudioSessionStore | null = null;
 let announcementsService: AnnouncementsService | null = null;
+let localAiSetupService: LocalAiSetupService | null = null;
 
 function celebratePrimaryCompanionForUnlock(): void {
   const snapshot = getCompanionSnapshot();
@@ -726,6 +730,23 @@ export function installInternalUiHandlers(): void {
     getAiSetupPrompt,
     getAiSetupSkill,
     clearAgentProvisioningActivity,
+  });
+
+  installControlCenterLocalAiSetupIpcHandlers({
+    registerHandle,
+    getService: () => {
+      localAiSetupService ??= new LocalAiSetupService({
+        onProgress: broadcastLocalAiSetupProgress,
+        onProviderConfigured: () => {
+          broadcastProvidersRefresh();
+          broadcastDashboardRefresh();
+        },
+        onNotifyErrorCloud: (message) => {
+          applyExternalPetSay(message, "error");
+        },
+      });
+      return localAiSetupService;
+    },
   });
 
   installControlCenterPanelIpcHandlers({

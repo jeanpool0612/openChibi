@@ -137,11 +137,13 @@ export function PanelPage({
   onNavigate,
   onOpenAssistantProviders,
   onOpenAssistantHistory,
+  onOpenLocalAiSetup,
 }: {
   readonly api: PanelPageApi;
   readonly onNavigate: (route: ShellRoute) => void;
   readonly onOpenAssistantProviders: () => void;
   readonly onOpenAssistantHistory: () => void;
+  readonly onOpenLocalAiSetup?: () => void;
 }) {
   const { locale } = useI18n();
   const [summary, setSummary] = useState<ControlCenterPanelSummary | null>(null);
@@ -507,6 +509,15 @@ export function PanelPage({
                 <IconBolt />
                 <span>Estado del sistema</span>
               </div>
+              {onOpenLocalAiSetup && (
+                <button
+                  type="button"
+                  className="panel-link-btn"
+                  onClick={onOpenLocalAiSetup}
+                >
+                  Asistente IA
+                </button>
+              )}
             </div>
 
             <div className="panel-status-list">

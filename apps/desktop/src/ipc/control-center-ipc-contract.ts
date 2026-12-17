@@ -24,6 +24,13 @@ import type {
   GuardianSnapshot,
 } from "../guardian/guardian-contract.js";
 import type {
+  LocalAiConnectInput,
+  LocalAiInstallInput,
+  LocalAiServerTestResult,
+  LocalAiSetupProbeResult,
+  LocalAiSetupProgress,
+} from "../local-ai-setup/local-ai-setup-contract.js";
+import type {
   Locale,
   LocalePreference,
   Messages,
@@ -1702,6 +1709,34 @@ export interface ControlCenterInvokeMap {
     readonly args: readonly [];
     readonly result: ControlCenterPanelSummary;
   };
+  "openpets:local-ai-setup-probe": {
+    readonly args: readonly [];
+    readonly result: LocalAiSetupProbeResult;
+  };
+  "openpets:local-ai-setup-test-server": {
+    readonly args: readonly [baseUrl: string, apiKey?: string];
+    readonly result: LocalAiServerTestResult;
+  };
+  "openpets:local-ai-setup-connect": {
+    readonly args: readonly [input: LocalAiConnectInput];
+    readonly result: { readonly ok: true; readonly profileId: string };
+  };
+  "openpets:local-ai-setup-install": {
+    readonly args: readonly [input: LocalAiInstallInput];
+    readonly result: LocalAiSetupProgress;
+  };
+  "openpets:local-ai-setup-pause": {
+    readonly args: readonly [];
+    readonly result: { readonly paused: true };
+  };
+  "openpets:local-ai-setup-cancel": {
+    readonly args: readonly [];
+    readonly result: { readonly cancelled: true };
+  };
+  "openpets:local-ai-setup-dismiss": {
+    readonly args: readonly [failedReason?: string];
+    readonly result: { readonly ok: true };
+  };
   "openpets:guardian-snapshot": {
     readonly args: readonly [];
     readonly result: GuardianSnapshot;
@@ -1795,6 +1830,7 @@ export interface ControlCenterEventMap {
   "openpets:ai-setup-activity": readonly [items: readonly AgentProvisioningActivityItem[]];
   "openpets:update-status-changed": readonly [status: UpdateStatus];
   "openpets:guardian-snapshot-changed": readonly [snapshot: GuardianSnapshot];
+  "openpets:local-ai-setup-progress": readonly [progress: LocalAiSetupProgress];
 }
 
 export type ControlCenterEventChannel = keyof ControlCenterEventMap;
@@ -2038,6 +2074,14 @@ export interface ControlCenterApi {
   readonly rotateRemoteClient: InvokeMethod<"openpets:remote-rotate-client">;
   readonly revokeRemoteClient: InvokeMethod<"openpets:remote-revoke-client">;
   readonly getPanelSummary: InvokeMethod<"openpets:get-panel-summary">;
+  readonly probeLocalAiSetup: InvokeMethod<"openpets:local-ai-setup-probe">;
+  readonly testLocalAiServer: InvokeMethod<"openpets:local-ai-setup-test-server">;
+  readonly connectLocalAiProvider: InvokeMethod<"openpets:local-ai-setup-connect">;
+  readonly startLocalAiInstall: InvokeMethod<"openpets:local-ai-setup-install">;
+  readonly pauseLocalAiInstall: InvokeMethod<"openpets:local-ai-setup-pause">;
+  readonly cancelLocalAiInstall: InvokeMethod<"openpets:local-ai-setup-cancel">;
+  readonly dismissLocalAiSetup: InvokeMethod<"openpets:local-ai-setup-dismiss">;
+  readonly onLocalAiSetupProgress: EventSubscriber<"openpets:local-ai-setup-progress">;
   readonly getGuardianSnapshot: InvokeMethod<"openpets:guardian-snapshot">;
   readonly updateGuardianSettings: InvokeMethod<"openpets:guardian-update-settings">;
   readonly runGuardianScan: InvokeMethod<"openpets:guardian-scan">;

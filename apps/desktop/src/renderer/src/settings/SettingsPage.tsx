@@ -19,8 +19,12 @@ type SettingsTab = "general" | "desktop" | "voice";
  * picks the microphone and speaker. Per-pet settings live on each pet's page;
  * plugin permissions live on Plugins, network connections on Agents.
  */
-export function SettingsPage({ updateStatus }: {
+export function SettingsPage({
+  updateStatus,
+  onOpenLocalAiSetup,
+}: {
   readonly updateStatus: UpdateStatus | null;
+  readonly onOpenLocalAiSetup?: () => void;
 }) {
   const { t } = useI18n();
   const [tab, setTab] = useState<SettingsTab>("general");
@@ -56,6 +60,7 @@ export function SettingsPage({ updateStatus }: {
             onSetLaunchAtLogin={store.setLaunchAtLogin}
             onChangeLocale={store.changeLocale}
             patchPreferences={store.patchPreferences}
+            onOpenLocalAiSetup={onOpenLocalAiSetup}
           />
         )}
         {tab === "desktop" && store.settings && (

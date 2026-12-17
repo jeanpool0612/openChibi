@@ -1,6 +1,7 @@
 import React from "react";
 
 import type { ControlCenterApi } from "../../../ipc/control-center-ipc-contract.js";
+import { Button } from "../components/ui/Button.js";
 import { useI18n } from "../i18n.js";
 import { Segmented, Select, SettingRow, SettingsGroup, Switch, type ChoiceOption } from "../shell/page-kit.js";
 import { AppLaunchersSection } from "./general/index.js";
@@ -28,6 +29,7 @@ export function SettingsGeneralSection({
   onSetLaunchAtLogin,
   onChangeLocale,
   patchPreferences,
+  onOpenLocalAiSetup,
 }: {
   readonly api: ControlCenterApi;
   readonly settings: SettingsState | null;
@@ -40,6 +42,7 @@ export function SettingsGeneralSection({
   readonly onSetLaunchAtLogin: (checked: boolean) => void;
   readonly onChangeLocale: (locale: string) => void;
   readonly patchPreferences: (patch: PreferencePatch, successKey: string) => void;
+  readonly onOpenLocalAiSetup?: () => void;
 }) {
   const { t, localePreference, availableLocales } = useI18n();
   const preferences = settings?.preferences;
@@ -113,6 +116,17 @@ export function SettingsGeneralSection({
             />
           )}
         />
+        {onOpenLocalAiSetup && (
+          <SettingRow
+            label="Asistente de IA local"
+            description="Detecta Strata, Ollama o LM Studio en tu equipo, recomienda el mejor modelo para tu hardware o conecta un servidor."
+            control={(
+              <Button variant="secondary" size="compact" onClick={onOpenLocalAiSetup}>
+                Abrir asistente
+              </Button>
+            )}
+          />
+        )}
       </SettingsGroup>
 
       <SettingsUpdatesSection
