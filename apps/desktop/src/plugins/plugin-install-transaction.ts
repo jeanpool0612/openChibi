@@ -20,6 +20,10 @@ type Marker = {
   rolledBack?: boolean;
 };
 
+// Windows FlushFileBuffers (used by handle.sync / fsync) requires GENERIC_WRITE
+// access; opening a regular file with "r" fails with EPERM on Win32.
+const fileSyncOpenFlag = process.platform === "win32" ? "r+" : "r";
+
 async function syncDirectory(path: string): Promise<void> {
   // Windows does not expose directory handles through Node's fs.open.
   if (process.platform === "win32") return;
@@ -32,7 +36,7 @@ async function syncDirectory(path: string): Promise<void> {
 }
 
 async function syncFile(path: string): Promise<void> {
-  const handle = await fs.open(path, "r");
+  const handle = await fs.open(path, fileSyncOpenFlag);
   try {
     const stat = await handle.stat();
     if (!stat.isFile()) throw new Error("Invalid staged plugin file.");
@@ -85,7 +89,7 @@ async function exists(path: string): Promise<boolean> {
 }
 
 async function syncState(store: PluginStateStore): Promise<void> {
-  const file = await fs.open(store.statePath, "r");
+  const file = await fs.open(store.statePath, fileSyncOpenFlag);
   try {
     await file.sync();
   } finally {
