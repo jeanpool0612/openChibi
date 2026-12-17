@@ -14,6 +14,7 @@ import {
   calculateSessionOrbRadius,
   calculateSessionWindowSize,
   defaultPetChatPanelLayout,
+  expandedPetWindowSize,
   sessionCardTopInset,
   sessionOrbGlowReach,
 } from "./default-pet-chat-geometry.js";
@@ -77,6 +78,20 @@ export function createPetWindowCss(
   // The pet and transient bubbles are lifted above the pinned plugin bubble
   // (HUD); the lift grows with the HUD's own scale so they never overlap.
   const pinnedLift = getPetWindowPinnedLift(true, hudScale);
+  const chatPanelMaxHeight = Math.min(
+    defaultPetChatPanelLayout.maxHeight,
+    Math.max(
+      defaultPetChatPanelLayout.minHeight,
+      expandedPetWindowSize.height - chatPanelBottom - defaultPetChatPanelLayout.top,
+    ),
+  );
+  const chatPanelPinnedMaxHeight = Math.min(
+    defaultPetChatPanelLayout.maxHeight,
+    Math.max(
+      defaultPetChatPanelLayout.minHeight,
+      expandedPetWindowSize.height - (chatPanelBottom + pinnedLift) - defaultPetChatPanelLayout.top,
+    ),
+  );
   const buttonPreferences = getAppStateSnapshot().preferences;
   // Speech bubbles scale from their arrow tip; the cap differs when the
   // pinned HUD lifts the bubble higher in the window.
@@ -129,7 +144,8 @@ export function createPetWindowCss(
     `--pet-chat-panel-bottom: ${chatPanelBottom}px`,
     `--pet-chat-panel-width: ${defaultPetChatPanelLayout.width}px`,
     `--pet-chat-panel-min-height: ${defaultPetChatPanelLayout.minHeight}px`,
-    `--pet-chat-panel-max-height: ${defaultPetChatPanelLayout.maxHeight}px`,
+    `--pet-chat-panel-max-height: ${chatPanelMaxHeight}px`,
+    `--pet-chat-panel-pinned-max-height: ${chatPanelPinnedMaxHeight}px`,
   ].join("; ");
 
   return [

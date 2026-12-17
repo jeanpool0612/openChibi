@@ -134,6 +134,7 @@ html[data-pet-alpha-transparent="true"] .pet-shell { -webkit-app-region: no-drag
 .bubble.is-waiting .bubble-status-icon::before { content: ""; position: absolute; left: 3px; top: 3px; box-sizing: border-box; width: 12px; height: 12px; border: 2px solid rgba(255, 255, 255, 0.96); border-top-color: rgba(255, 255, 255, 0.28); border-radius: 999px; }
 .bubble.is-plugin { gap: 6px; }
 .bubble.is-icon-cloud {
+  bottom: min(var(--pet-bubble-bottom), calc(100% - 74px));
   min-width: 0;
   max-width: none;
   max-height: none;
@@ -145,6 +146,15 @@ html[data-pet-alpha-transparent="true"] .pet-shell { -webkit-app-region: no-drag
   cursor: pointer;
   transform-origin: 50% 100%;
   animation: bubble-in 180ms cubic-bezier(0.2, 0, 0, 1), cloud-float 2.8s ease-in-out 180ms infinite;
+}
+.bubble.is-icon-cloud.is-cloud-attention,
+.bubble.is-icon-cloud.is-cloud-warning {
+  animation: bubble-in 200ms cubic-bezier(0.2, 0, 0, 1), cloud-attention-bounce 1.6s ease-in-out 200ms infinite;
+}
+@keyframes cloud-attention-bounce {
+  0%, 100% { transform: translateX(-50%) translateY(0) scale(var(--bubble-scale, 1)); }
+  35% { transform: translateX(-50%) translateY(-6px) scale(calc(var(--bubble-scale, 1) * 1.06)); }
+  65% { transform: translateX(-50%) translateY(-2px) scale(var(--bubble-scale, 1)); }
 }
 .bubble.is-icon-cloud::after { display: none; }
 .bubble.is-icon-cloud .pet-cloud-svg {
@@ -229,8 +239,12 @@ html[data-pet-alpha-transparent="true"] .pet-shell { -webkit-app-region: no-drag
 .bubble.is-pinned.accent-slate { background: linear-gradient(135deg, rgba(241, 245, 249, 0.94), rgba(226, 232, 240, 0.92)); }
 .stage.has-pinned .pet-hitbox { bottom: calc(var(--pet-hitbox-bottom) + var(--pinned-hud-lift)); }
 .stage.has-pinned .bubble:not(.is-pinned) { bottom: calc(var(--pet-bubble-bottom) + var(--pinned-hud-lift)); }
+.stage.has-pinned .bubble.is-icon-cloud { bottom: min(calc(var(--pet-bubble-bottom) + var(--pinned-hud-lift)), calc(100% - 74px)); }
 .stage.has-pinned ~ .openpets-compact-composer { bottom: calc(var(--pet-compact-composer-bottom) + var(--pinned-hud-lift)); }
-.stage.has-pinned ~ .openpets-chat-panel,
+.stage.has-pinned ~ .openpets-chat-panel {
+  bottom: calc(var(--pet-chat-panel-bottom) + var(--pinned-hud-lift));
+  max-height: var(--pet-chat-panel-pinned-max-height);
+}
 .stage.has-pinned ~ .openpets-check-in-panel { bottom: calc(var(--pet-chat-panel-bottom) + var(--pinned-hud-lift)); }
 .bubble.is-plugin.accent-blue { background: linear-gradient(135deg, rgba(219, 234, 254, 0.97), rgba(191, 219, 254, 0.94)); }
 .bubble.is-plugin.accent-purple { background: linear-gradient(135deg, rgba(237, 233, 254, 0.97), rgba(221, 214, 254, 0.94)); }

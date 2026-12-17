@@ -344,7 +344,7 @@ const defaultPetFeedbackTarget = {
       warn("voice", "companion message presentation unavailable", { error: error instanceof Error ? error.message : String(error) });
     }
   },
-  showCloud: (icon: PetCloudIcon, options?: { readonly openChatOnClick?: boolean; readonly persistent?: boolean }) => {
+  showCloud: (icon: PetCloudIcon, options?: { readonly openChatOnClick?: boolean; readonly persistent?: boolean; readonly durationMs?: number }) => {
     try {
       if (!isPetAssistantConversationSwitching()) applyExternalPetCloud(icon, options);
     } catch (error) {

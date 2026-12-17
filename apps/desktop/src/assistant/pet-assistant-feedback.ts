@@ -16,7 +16,7 @@ export type PetAssistantFeedback = {
 export type PetAssistantFeedbackTarget = {
   setActivity(state: CompanionState | null): void;
   showMessage(message: string): void;
-  showCloud?(icon: PetCloudIcon, options?: { readonly openChatOnClick?: boolean; readonly persistent?: boolean }): void;
+  showCloud?(icon: PetCloudIcon, options?: { readonly openChatOnClick?: boolean; readonly persistent?: boolean; readonly durationMs?: number }): void;
   clearCloud?(): void;
   performAction?(actionId: CompanionActionId): void;
   isChatExpanded?(): boolean;
@@ -71,11 +71,12 @@ export function applyPetAssistantFeedback(
   if (!isChatOpen) {
     if (target.showCloud) {
       if (feedback.state === "failure") {
-        target.showCloud("error", { openChatOnClick: true });
+        target.showCloud("error", { openChatOnClick: true, durationMs: 120_000 });
       } else if (feedback.state === "missing-information" || (feedback.state === "success" && feedback.message)) {
-        target.showCloud("attention", { openChatOnClick: true });
+        target.performAction?.("acknowledge");
+        target.showCloud("attention", { openChatOnClick: true, durationMs: 120_000 });
       } else if (feedback.state === "success") {
-        target.showCloud("done");
+        target.showCloud("done", { durationMs: 8_000 });
       }
     } else if (feedback.message) {
       target.showMessage(feedback.message);
