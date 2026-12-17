@@ -1694,6 +1694,10 @@ export interface ControlCenterInvokeMap {
     readonly args: readonly [];
     readonly result: { readonly cancelled: boolean };
   };
+  "openpets:guardian-cancel-quarantine": {
+    readonly args: readonly [];
+    readonly result: { readonly cancelled: boolean };
+  };
   "openpets:guardian-quarantine-files": {
     readonly args: readonly [filePaths: readonly string[], reason: string];
     readonly result: { readonly movedCount: number; readonly errors: readonly string[]; readonly snapshot: GuardianSnapshot };
@@ -2005,6 +2009,7 @@ export interface ControlCenterApi {
   readonly updateGuardianSettings: InvokeMethod<"openpets:guardian-update-settings">;
   readonly runGuardianScan: InvokeMethod<"openpets:guardian-scan">;
   readonly cancelGuardianScan: InvokeMethod<"openpets:guardian-cancel-scan">;
+  readonly cancelGuardianQuarantine: InvokeMethod<"openpets:guardian-cancel-quarantine">;
   readonly quarantineGuardianFiles: InvokeMethod<"openpets:guardian-quarantine-files">;
   readonly restoreGuardianItem: InvokeMethod<"openpets:guardian-restore-item">;
   readonly trashGuardianItem: InvokeMethod<"openpets:guardian-trash-item">;

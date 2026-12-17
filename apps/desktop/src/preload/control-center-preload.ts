@@ -221,6 +221,7 @@ const api: ControlCenterApi = {
   updateGuardianSettings: (patch) => invoke("openpets:guardian-update-settings", patch),
   runGuardianScan: () => invoke("openpets:guardian-scan"),
   cancelGuardianScan: () => invoke("openpets:guardian-cancel-scan"),
+  cancelGuardianQuarantine: () => invoke("openpets:guardian-cancel-quarantine"),
   quarantineGuardianFiles: (filePaths, reason) =>
     invoke("openpets:guardian-quarantine-files", filePaths, reason),
   restoreGuardianItem: (id) => invoke("openpets:guardian-restore-item", id),

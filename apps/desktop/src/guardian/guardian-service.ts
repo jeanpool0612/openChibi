@@ -133,6 +133,7 @@ export class PcGuardianService {
   readonly #now: () => number;
   #scanning = false;
   #activeScanAbort: AbortController | null = null;
+  #activeQuarantineAbort: AbortController | null = null;
   #activeQuarantineTarget: string;
   #activeQuarantineKind: GuardianQuarantineStorageKind = "local";
   #lastAutoNotice: string | null = null;
@@ -162,6 +163,8 @@ export class PcGuardianService {
     }
     this.#activeScanAbort?.abort();
     this.#activeScanAbort = null;
+    this.#activeQuarantineAbort?.abort();
+    this.#activeQuarantineAbort = null;
   }
 
   async getSnapshot(): Promise<GuardianSnapshot> {
@@ -196,6 +199,12 @@ export class PcGuardianService {
   cancelScan(): boolean {
     if (!this.#activeScanAbort) return false;
     this.#activeScanAbort.abort();
+    return true;
+  }
+
+  cancelQuarantine(): boolean {
+    if (!this.#activeQuarantineAbort) return false;
+    this.#activeQuarantineAbort.abort();
     return true;
   }
 
@@ -302,50 +311,72 @@ export class PcGuardianService {
       throw new Error("El Guardián está en modo prueba. Revisa el informe y desactiva el modo prueba para habilitar acciones.");
     }
     const safetyContext = this.#safetyContext(settings);
+    const abortController = new AbortController();
+    this.#activeQuarantineAbort = abortController;
     let movedCount = 0;
     const errors: string[] = [];
+    let cancelled = false;
 
     const movedNormalized = new Set<string>();
-    for (const filePath of filePaths) {
-      try {
-        const { item, fallbackNotice } = await moveFileToQuarantine({
-          filePath,
-          reason,
-          localQuarantineDir: this.#localQuarantineDir,
-          smbQuarantinePath: settings.smbQuarantinePath,
-          retentionDays: settings.quarantineRetentionDays,
-          safetyContext,
-          now: this.#now,
-        });
-        movedCount += 1;
-        movedNormalized.add(normalizeComparablePath(filePath));
-        this.#store.update((current) => ({
-          ...current,
-          quarantineItems: [item, ...current.quarantineItems],
-          lastReport: current.lastReport ? pruneFilesFromReport(current.lastReport, movedNormalized) : null,
-        }));
-        this.#recordHistory({
-          action: "quarantine",
-          mode,
-          targetPath: filePath,
-          destinationPath: item.quarantinePath,
-          detail: fallbackNotice ? `${reason} (${fallbackNotice})` : reason,
-          sizeBytes: item.sizeBytes,
-          status: "ok",
-          quarantineId: item.id,
-        });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        errors.push(`${filePath}: ${message}`);
-        this.#recordHistory({
-          action: "quarantine",
-          mode,
-          targetPath: filePath,
-          detail: reason,
-          status: "error",
-          error: message,
-        });
+    try {
+      for (const filePath of filePaths) {
+        if (abortController.signal.aborted) {
+          cancelled = true;
+          break;
+        }
+        try {
+          const { item, fallbackNotice } = await moveFileToQuarantine({
+            filePath,
+            reason,
+            localQuarantineDir: this.#localQuarantineDir,
+            smbQuarantinePath: settings.smbQuarantinePath,
+            retentionDays: settings.quarantineRetentionDays,
+            safetyContext,
+            now: this.#now,
+            signal: abortController.signal,
+          });
+          movedCount += 1;
+          movedNormalized.add(normalizeComparablePath(filePath));
+          this.#store.update((current) => ({
+            ...current,
+            quarantineItems: [item, ...current.quarantineItems],
+            lastReport: current.lastReport ? pruneFilesFromReport(current.lastReport, movedNormalized) : null,
+          }));
+          this.#recordHistory({
+            action: "quarantine",
+            mode,
+            targetPath: filePath,
+            destinationPath: item.quarantinePath,
+            detail: fallbackNotice ? `${reason} (${fallbackNotice})` : reason,
+            sizeBytes: item.sizeBytes,
+            status: "ok",
+            quarantineId: item.id,
+          });
+        } catch (error) {
+          if (abortController.signal.aborted) {
+            cancelled = true;
+            break;
+          }
+          const message = error instanceof Error ? error.message : String(error);
+          errors.push(`${filePath}: ${message}`);
+          this.#recordHistory({
+            action: "quarantine",
+            mode,
+            targetPath: filePath,
+            detail: reason,
+            status: "error",
+            error: message,
+          });
+        }
       }
+    } finally {
+      if (this.#activeQuarantineAbort === abortController) {
+        this.#activeQuarantineAbort = null;
+      }
+    }
+
+    if (cancelled) {
+      errors.push("Operación cancelada por el usuario. Los archivos no movidos siguen intactos en su sitio.");
     }
 
     if (movedCount > 0 && mode === "auto-notify") {

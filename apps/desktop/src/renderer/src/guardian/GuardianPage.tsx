@@ -256,6 +256,28 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
     }
   }
 
+  function handleCancelModal() {
+    if (busy) {
+      void api.cancelGuardianQuarantine().catch(() => undefined);
+      setBusyMessage("Cancelando operación…");
+      return;
+    }
+    setPendingConfirm(null);
+    setDoubleConfirmChecked(false);
+  }
+
+  useEffect(() => {
+    if (!pendingConfirm) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        handleCancelModal();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [pendingConfirm, busy]);
+
   function keepPathForGroup(group: GuardianDuplicateGroup): string {
     return dupKeepChoice[group.id] ?? group.suggestedKeepPath;
   }
@@ -345,7 +367,15 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
       )}
 
       {pendingConfirm && (
-        <div className="guardian-modal-backdrop" role="presentation">
+        <div
+          className="guardian-modal-backdrop"
+          role="presentation"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !busy) {
+              handleCancelModal();
+            }
+          }}
+        >
           <div className="guardian-confirm-card" role="alertdialog" aria-modal="true" aria-label="Confirmar acción del Guardián">
             {pendingConfirm.kind === "quarantine" && (
               <>
@@ -361,7 +391,9 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
                   <button type="button" className="cc-btn cc-btn-primary" disabled={busy} onClick={() => void executePendingConfirmation()}>
                     {busy ? "Moviendo y verificando…" : `Confirmar mover a cuarentena (${pendingConfirm.files.length})`}
                   </button>
-                  <button type="button" className="cc-btn" disabled={busy} onClick={() => setPendingConfirm(null)}>Cancelar</button>
+                  <button type="button" className="cc-btn" onClick={handleCancelModal}>
+                    {busy ? "Cancelar transferencia" : "Cancelar"}
+                  </button>
                 </div>
               </>
             )}
@@ -376,7 +408,7 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
                   <button type="button" className="cc-btn cc-btn-primary" disabled={busy} onClick={() => void executePendingConfirmation()}>
                     {busy ? "Desactivando…" : "Confirmar desactivación"}
                   </button>
-                  <button type="button" className="cc-btn" disabled={busy} onClick={() => setPendingConfirm(null)}>Cancelar</button>
+                  <button type="button" className="cc-btn" onClick={handleCancelModal}>Cancelar</button>
                 </div>
               </>
             )}
@@ -404,15 +436,7 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
                   >
                     {busy ? "Eliminando…" : "Confirmar borrado definitivo"}
                   </button>
-                  <button
-                    type="button"
-                    className="cc-btn"
-                    disabled={busy}
-                    onClick={() => {
-                      setPendingConfirm(null);
-                      setDoubleConfirmChecked(false);
-                    }}
-                  >
+                  <button type="button" className="cc-btn" onClick={handleCancelModal}>
                     Cancelar
                   </button>
                 </div>

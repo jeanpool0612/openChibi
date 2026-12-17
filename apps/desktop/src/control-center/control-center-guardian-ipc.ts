@@ -47,6 +47,10 @@ export function installControlCenterGuardianIpcHandlers(
     return { cancelled: requireService(getService).cancelScan() };
   });
 
+  registerHandle("openpets:guardian-cancel-quarantine", async () => {
+    return { cancelled: requireService(getService).cancelQuarantine() };
+  });
+
   registerHandle("openpets:guardian-quarantine-files", async (_event, filePaths: unknown, reason: unknown) => {
     if (!Array.isArray(filePaths) || filePaths.some((p) => typeof p !== "string" || p.trim() === "")) {
       throw new Error("Lista de archivos para cuarentena no válida.");

@@ -1,6 +1,7 @@
-import { constants } from "node:fs";
+import { constants, createReadStream, createWriteStream } from "node:fs";
 import { access, copyFile, mkdir, stat, statfs, unlink } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
+import { pipeline } from "node:stream/promises";
 
 import type {
   GuardianQuarantineItem,
@@ -78,14 +79,34 @@ export type QuarantineMoveOptions = {
   readonly retentionDays: number;
   readonly safetyContext: PathSafetyContext;
   readonly now?: () => number;
+  readonly signal?: AbortSignal;
 };
+
+async function copyFileCancellable(
+  sourcePath: string,
+  destinationPath: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  if (signal?.aborted) throw new Error("Operación cancelada por el usuario.");
+  const readStream = createReadStream(sourcePath);
+  const writeStream = createWriteStream(destinationPath, { flags: "wx" });
+  try {
+    await pipeline(readStream, writeStream, ...(signal ? [{ signal }] : []));
+  } catch (error) {
+    await unlink(destinationPath).catch(() => undefined);
+    if (signal?.aborted) {
+      throw new Error("Operación cancelada por el usuario.");
+    }
+    throw error;
+  }
+}
 
 /**
  * Safely moves a file to quarantine:
  * 1. Re-validates system/protected path prohibitions.
  * 2. Checks free disk space on destination.
  * 3. Computes SHA-256 of source.
- * 4. Copies file to quarantine (COPYFILE_EXCL).
+ * 4. Streams copy to quarantine (cancellable via AbortSignal).
  * 5. Verifies destination SHA-256 matches source exactly before removing original.
  */
 export async function moveFileToQuarantine(
@@ -98,8 +119,13 @@ export async function moveFileToQuarantine(
     smbQuarantinePath,
     retentionDays,
     safetyContext,
+    signal,
   } = options;
   const nowMs = (options.now ?? Date.now)();
+
+  if (signal?.aborted) {
+    throw new Error("Operación cancelada por el usuario.");
+  }
 
   const forbiddenReason = getForbiddenPathReason(filePath, safetyContext);
   if (forbiddenReason) {
@@ -112,25 +138,36 @@ export async function moveFileToQuarantine(
   }
 
   const target = await resolveQuarantineTarget(localQuarantineDir, smbQuarantinePath);
+  if (signal?.aborted) {
+    throw new Error("Operación cancelada por el usuario.");
+  }
   await assertSufficientDiskSpace(target.dir, fileStat.size);
 
-  const sourceSha256 = await computeFileSha256(filePath);
+  const sourceSha256 = await computeFileSha256(filePath, signal);
   const id = `q-${nowMs}-${Math.random().toString(36).slice(2, 8)}`;
   const fileName = basename(filePath);
   const quarantinePath = join(target.dir, `${id}__${sanitizeFileNameForQuarantine(fileName)}`);
 
-  await copyFile(filePath, quarantinePath, constants.COPYFILE_EXCL);
+  await copyFileCancellable(filePath, quarantinePath, signal);
   let copySha256: string;
   try {
-    copySha256 = await computeFileSha256(quarantinePath);
+    copySha256 = await computeFileSha256(quarantinePath, signal);
   } catch (error) {
     await unlink(quarantinePath).catch(() => undefined);
+    if (signal?.aborted) {
+      throw new Error("Operación cancelada por el usuario.");
+    }
     throw error;
   }
 
   if (copySha256 !== sourceSha256) {
     await unlink(quarantinePath).catch(() => undefined);
     throw new Error("La verificación de integridad SHA-256 falló tras copiar a cuarentena. El archivo original no se ha tocado.");
+  }
+
+  if (signal?.aborted) {
+    await unlink(quarantinePath).catch(() => undefined);
+    throw new Error("Operación cancelada por el usuario.");
   }
 
   try {
