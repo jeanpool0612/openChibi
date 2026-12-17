@@ -24,8 +24,23 @@ export type PluginJsHostStartOptions = {
 export interface PluginJsHostInstance { stop(): void }
 
 export interface PluginJsHost { startPlugin(options: PluginJsHostStartOptions): Promise<PluginJsHostInstance> }
-const configDisposers = new WeakMap<WebContents, Map<string, () => void>>();
-function disposeConfigListeners(contents: WebContents): void {
+
+export type PluginWebContentsLike = {
+  isDestroyed(): boolean;
+  executeJavaScript(code: string, userGesture?: boolean): Promise<unknown>;
+  on(event: string, listener: (...args: unknown[]) => void): unknown;
+  once(event: string, listener: (...args: unknown[]) => void): unknown;
+  removeListener(event: string, listener: (...args: unknown[]) => void): unknown;
+};
+
+export type PluginWindowLike = {
+  isDestroyed(): boolean;
+  destroy(): void;
+  readonly webContents: PluginWebContentsLike;
+};
+
+const configDisposers = new WeakMap<object, Map<string, () => void>>();
+export function disposeConfigListeners(contents: object): void {
   const disposers = configDisposers.get(contents);
   if (!disposers) return;
   configDisposers.delete(contents);
@@ -36,6 +51,81 @@ function disposeConfigListeners(contents: WebContents): void {
       continue;
     }
   }
+}
+
+export function safeExecutePluginJs(
+  contents: Pick<PluginWebContentsLike, "isDestroyed" | "executeJavaScript">,
+  code: string,
+): Promise<unknown> {
+  if (contents.isDestroyed()) return Promise.resolve(undefined);
+  try {
+    return contents.executeJavaScript(code, true).catch(() => undefined);
+  } catch (error) {
+    void error;
+    return Promise.resolve(undefined);
+  }
+}
+
+export function attachPluginWebContentsLifecycle(options: {
+  readonly window: PluginWindowLike;
+  readonly session?: Pick<Session, "on" | "removeListener">;
+  readonly onConsoleMessage: (event: unknown, level: number, message: string, line: number, sourceId: string) => void;
+  readonly onUnresponsive: () => void;
+  readonly onCleanup?: () => void;
+}): {
+  readonly contents: PluginWebContentsLike;
+  readonly detachListeners: () => void;
+  readonly stopAndDestroy: () => void;
+} {
+  const contents = options.window.webContents;
+  const onWillDownload = (event: Event) => event.preventDefault();
+  let detached = false;
+
+  const detachListeners = (): void => {
+    if (detached) return;
+    detached = true;
+    try {
+      options.session?.removeListener("will-download", onWillDownload);
+    } catch (error) {
+      // Session may already be torn down during app quit.
+      void error;
+    }
+    if (!contents.isDestroyed()) {
+      try {
+        contents.removeListener("console-message", options.onConsoleMessage as (...args: unknown[]) => void);
+        contents.removeListener("unresponsive", options.onUnresponsive);
+        contents.removeListener("destroyed", onDestroyed);
+      } catch (error) {
+        // Ignore teardown race if WebContents transitioned to destroyed mid-cleanup.
+        void error;
+      }
+    }
+  };
+
+  const onDestroyed = (): void => {
+    disposeConfigListeners(contents);
+    detachListeners();
+    options.onCleanup?.();
+  };
+
+  options.session?.on("will-download", onWillDownload);
+  contents.on("console-message", options.onConsoleMessage as (...args: unknown[]) => void);
+  contents.on("unresponsive", options.onUnresponsive);
+  contents.once("destroyed", onDestroyed);
+
+  const stopAndDestroy = (): void => {
+    disposeConfigListeners(contents);
+    detachListeners();
+    options.onCleanup?.();
+    if (!contents.isDestroyed()) {
+      void stopRegisteredPlugin(contents);
+    }
+    if (!options.window.isDestroyed()) {
+      options.window.destroy();
+    }
+  };
+
+  return { contents, detachListeners, stopAndDestroy };
 }
 type SdkWithLogger = PluginSdkApi & {
   __logger?: PluginRuntimeLogger;
@@ -107,26 +197,32 @@ export class ElectronPluginJsHost implements PluginJsHost {
     });
 
     const recordLog = (options.sdk as SdkWithLogger | undefined)?.__recordLog;
-    window.webContents.session.on("will-download", (event) => event.preventDefault());
-    window.webContents.on("console-message", (_event, level, message, line, sourceId) => {
-      const logLevel = level >= 3 ? "error" : level === 2 ? "warn" : level === 1 ? "info" : "debug";
-      recordLog?.(logLevel, "console", line > 0 ? `${message} (line ${line})` : message);
-      logPluginDiagnostic(logger, level >= 2 ? "warn" : "debug", "plugin renderer console", { pluginId: options.record.id, runtime: "javascript", level, reason: truncatePluginConsoleMessage(message), line, source: sourceId });
+    const contents = window.webContents;
+    const removeSdkHandler = installSdkHandler(sdkChannel, contents, options.sdk, options.record.id);
+    const lifecycle = attachPluginWebContentsLifecycle({
+      window: window as unknown as PluginWindowLike,
+      session: pluginSession,
+      onConsoleMessage: (_event, level, message, line, sourceId) => {
+        const logLevel = level >= 3 ? "error" : level === 2 ? "warn" : level === 1 ? "info" : "debug";
+        recordLog?.(logLevel, "console", line > 0 ? `${message} (line ${line})` : message);
+        logPluginDiagnostic(logger, level >= 2 ? "warn" : "debug", "plugin renderer console", { pluginId: options.record.id, runtime: "javascript", level, reason: truncatePluginConsoleMessage(message), line, source: sourceId });
+      },
+      onUnresponsive: () => {
+        logPluginDiagnostic(logger, "warn", "plugin renderer unresponsive", { pluginId: options.record.id, runtime: "javascript" });
+      },
+      onCleanup: () => {
+        removeSdkHandler();
+      },
     });
-    window.webContents.on("unresponsive", () => logPluginDiagnostic(logger, "warn", "plugin renderer unresponsive", { pluginId: options.record.id, runtime: "javascript" }));
-    const removeSdkHandler = installSdkHandler(sdkChannel, window.webContents, options.sdk, options.record.id);
-    window.webContents.once("destroyed", () => disposeConfigListeners(window.webContents));
 
     const stopped = { value: false };
     const instance: PluginJsHostInstance = {
       stop: () => {
+        if (stopped.value) return;
         logPluginDiagnostic(logger, "debug", "plugin js host stop", { pluginId: options.record.id, runtime: "javascript", phase: "begin" });
         stopped.value = true;
-        disposeConfigListeners(window.webContents);
-        removeSdkHandler();
-        void stopRegisteredPlugin(window.webContents).catch(() => undefined);
+        lifecycle.stopAndDestroy();
         cleanupSession(pluginSession);
-        if (!window.isDestroyed()) window.destroy();
         logPluginDiagnostic(logger, "debug", "plugin js host stop", { pluginId: options.record.id, runtime: "javascript", phase: "end" });
       },
     };
@@ -134,17 +230,28 @@ export class ElectronPluginJsHost implements PluginJsHost {
     await new Promise<void>((resolve, reject) => {
       let settled = false;
       const timeout = setTimeout(() => fail(new Error("JavaScript plugin startup timed out.")), options.startupTimeoutMs ?? this.#startupTimeoutMs);
-      const cleanup = () => { clearTimeout(timeout); window.webContents.removeListener("did-finish-load", loaded); window.webContents.removeListener("render-process-gone", gone); window.webContents.removeListener("unresponsive", unresponsive); };
+      const cleanup = () => {
+        clearTimeout(timeout);
+        if (!contents.isDestroyed()) {
+          contents.removeListener("did-finish-load", loaded);
+          contents.removeListener("render-process-gone", gone);
+          contents.removeListener("unresponsive", unresponsive);
+        }
+      };
       const fail = (error: Error) => { if (settled) return; settled = true; cleanup(); instance.stop(); reject(error); };
       const loaded = () => {
+        if (contents.isDestroyed()) {
+          fail(new Error("JavaScript plugin renderer was destroyed before registration."));
+          return;
+        }
         logPluginDiagnostic(logger, "debug", "plugin js host registration", { pluginId: options.record.id, runtime: "javascript", phase: "begin" });
-        void runRegistrationHandshake(window.webContents, moduleUrl, options.sdk).then(() => { logPluginDiagnostic(logger, "info", "plugin js host registration", { pluginId: options.record.id, runtime: "javascript", phase: "success" }); if (settled) return; settled = true; cleanup(); resolve(); }, (error: unknown) => { logPluginDiagnostic(logger, "warn", "plugin js host registration", { pluginId: options.record.id, runtime: "javascript", phase: "fail", reason: error instanceof Error ? error.message : String(error), errorCode: classifyPluginError(error) }); fail(error instanceof Error ? error : new Error("JavaScript plugin registration failed.")); });
+        void runRegistrationHandshake(contents, moduleUrl, options.sdk).then(() => { logPluginDiagnostic(logger, "info", "plugin js host registration", { pluginId: options.record.id, runtime: "javascript", phase: "success" }); if (settled) return; settled = true; cleanup(); resolve(); }, (error: unknown) => { logPluginDiagnostic(logger, "warn", "plugin js host registration", { pluginId: options.record.id, runtime: "javascript", phase: "fail", reason: error instanceof Error ? error.message : String(error), errorCode: classifyPluginError(error) }); fail(error instanceof Error ? error : new Error("JavaScript plugin registration failed.")); });
       };
       const gone = (_event: Event, details: RenderProcessGoneDetails) => fail(new Error(`JavaScript plugin renderer exited: ${details.reason}`));
       const unresponsive = () => fail(new Error("JavaScript plugin renderer became unresponsive."));
-      window.webContents.once("did-finish-load", loaded);
-      window.webContents.once("render-process-gone", gone);
-      window.webContents.once("unresponsive", unresponsive);
+      contents.once("did-finish-load", loaded);
+      contents.once("render-process-gone", gone);
+      contents.once("unresponsive", unresponsive);
       logPluginDiagnostic(logger, "debug", "plugin js host load", { pluginId: options.record.id, runtime: "javascript", phase: "begin" });
       window.loadURL(htmlUrl).then(() => logPluginDiagnostic(logger, "debug", "plugin js host load", { pluginId: options.record.id, runtime: "javascript", phase: "success" })).catch((error: unknown) => { logPluginDiagnostic(logger, "warn", "plugin js host load", { pluginId: options.record.id, runtime: "javascript", phase: "fail", reason: error instanceof Error ? error.message : String(error), errorCode: classifyPluginError(error) }); fail(error instanceof Error ? error : new Error("JavaScript plugin failed to load.")); });
     });
@@ -299,7 +406,7 @@ export const sdkCallHandlers: Record<PluginSdkRoute, SdkCallHandler> = {
   "storage.unsubscribe": (sdk, args) => sdk.storage.unsubscribe(args[0]),
   // Config (special-cased disposers keyed by callback id).
   "config.get": (sdk) => sdk.config.get(),
-  "config.onChange": (sdk, args, _runCallback, contents) => { const id = String(args[0] ?? ""); if (!id) return { ok: false }; const disposer = sdk.config.onChange((config) => { void contents.executeJavaScript(`globalThis.__openPetsRunCallback(${JSON.stringify(id)}, [${JSON.stringify(config)}])`, true); }); let map = configDisposers.get(contents); if (!map) { map = new Map(); configDisposers.set(contents, map); } map.set(id, disposer); return { ok: true }; },
+  "config.onChange": (sdk, args, _runCallback, contents) => { const id = String(args[0] ?? ""); if (!id) return { ok: false }; const disposer = sdk.config.onChange((config) => { void safeExecutePluginJs(contents, `globalThis.__openPetsRunCallback(${JSON.stringify(id)}, [${JSON.stringify(config)}])`); }); let map = configDisposers.get(contents); if (!map) { map = new Map(); configDisposers.set(contents, map); } map.set(id, disposer); return { ok: true }; },
   "config.offChange": (sdk, args, _runCallback, contents) => { const id = String(args[0] ?? ""); const disposer = configDisposers.get(contents)?.get(id); disposer?.(); configDisposers.get(contents)?.delete(id); return { ok: true }; },
   // Network.
   "net.fetch": (sdk, args) => sdk.net.fetch(String(args[0]), args[1]),
@@ -356,7 +463,9 @@ function dispatchSyncSdkCall(sdk: PluginSdkApi, path: PluginSdkRoute, args: unkn
 }
 
 async function dispatchSdkCall(contents: WebContents, sdk: PluginSdkApi, path: PluginSdkRoute, args: unknown[]): Promise<unknown> {
-  const runCallback: RunCallback = (id) => typeof id === "string" ? (...callbackArgs: unknown[]) => contents.executeJavaScript(`globalThis.__openPetsRunCallback(${JSON.stringify(id)}, ${JSON.stringify(callbackArgs)})`, true) : undefined;
+  const runCallback: RunCallback = (id) => typeof id === "string"
+    ? (...callbackArgs: unknown[]) => safeExecutePluginJs(contents, `globalThis.__openPetsRunCallback(${JSON.stringify(id)}, ${JSON.stringify(callbackArgs)})`)
+    : undefined;
   const handler = sdkCallHandlers[path];
   if (!handler) throw new Error("Unknown plugin SDK call.");
   return handler(sdk, args, runCallback, contents);
@@ -423,10 +532,11 @@ export function buildPluginRegistrationHandshakeCode(entryUrl: string): string {
 
 function runRegistrationHandshake(contents: WebContents, entryUrl: string, sdk: PluginSdkApi | undefined): Promise<unknown> {
   void sdk;
+  if (contents.isDestroyed()) return Promise.reject(new Error("JavaScript plugin renderer was destroyed."));
   return contents.executeJavaScript(buildPluginRegistrationHandshakeCode(entryUrl), true);
 }
 
-function stopRegisteredPlugin(contents: WebContents): Promise<unknown> {
+function stopRegisteredPlugin(contents: Pick<PluginWebContentsLike, "isDestroyed" | "executeJavaScript">): Promise<unknown> {
   const code = `Promise.resolve(globalThis.__openPetsRegisteredPlugin && typeof globalThis.__openPetsRegisteredPlugin.stop === "function" ? globalThis.__openPetsRegisteredPlugin.stop() : undefined).then(() => true)`;
-  return contents.executeJavaScript(code, true);
+  return safeExecutePluginJs(contents, code);
 }

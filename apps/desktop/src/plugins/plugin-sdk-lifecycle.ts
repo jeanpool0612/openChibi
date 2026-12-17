@@ -17,6 +17,7 @@ import type { PluginStateStore } from "./plugin-state.js";
 
 export const maxLocalPluginLogChars = 2_000;
 export const PLUGIN_INACTIVE_ERROR = "Plugin is no longer active.";
+const maxInteractiveCommandTimeoutMs = 5 * 60_000 + 15_000;
 
 export type PendingNetworkRequest = {
   readonly controller: AbortController;
@@ -44,6 +45,7 @@ export function createEmptyPluginRuntimeState(): PluginRuntimeState {
     sessions: new Map(),
     pickedFiles: new Set(),
     userCommandDepth: 0,
+    interactiveFlowDepth: 0,
     petActionWindows: new Map(),
     petWindow: new WindowCounter(),
     petUiWindow: new WindowCounter(),
@@ -120,7 +122,11 @@ export async function executePluginCommandAction(params: {
     }, 2_000).unref?.();
   };
   try {
-    await withTimeout(Promise.resolve().then(() => command.handler(values)), command.meta.timeoutMs ?? timeoutMs);
+    await withInteractiveTimeout(
+      Promise.resolve().then(() => command.handler(values)),
+      command.meta.timeoutMs ?? timeoutMs,
+      () => state.interactiveFlowDepth > 0,
+    );
   } catch (error) {
     logger("warn", "plugin callback failed", {
       pluginId: id,
@@ -380,6 +386,7 @@ export function clearPluginRuntimeState(params: {
   state.sessions.clear();
   state.pickedFiles.clear();
   state.userCommandDepth = 0;
+  state.interactiveFlowDepth = 0;
   state.lastError = undefined;
   state.petWindow.reset();
   state.petUiWindow.reset();
@@ -447,6 +454,61 @@ export function withTimeout<T>(
       },
       (error) => {
         clearTimeout(timeout);
+        reject(error);
+      },
+    );
+  });
+}
+
+/**
+ * Enforces the normal command timeout while pausing expiration during host-owned
+ * interactive flows (such as browser OAuth, which has its own 5-minute timeout),
+ * bounded by an upper safety ceiling.
+ */
+export function withInteractiveTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  isInteractiveActive: () => boolean,
+  maxTotalMs = maxInteractiveCommandTimeoutMs,
+  timeoutMessage = "Plugin command timed out.",
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const startedAt = Date.now();
+    let settled = false;
+    let wasInteractive = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const arm = (delayMs: number) => {
+      timer = setTimeout(() => {
+        if (settled) return;
+        const elapsed = Date.now() - startedAt;
+        const remainingCeiling = Math.max(maxTotalMs, timeoutMs) - elapsed;
+        if (isInteractiveActive() && remainingCeiling > 0) {
+          wasInteractive = true;
+          arm(Math.min(Math.max(timeoutMs, 250), remainingCeiling));
+          return;
+        }
+        if (wasInteractive && remainingCeiling > 0) {
+          // Give the command a full post-OAuth grace window to persist state and speak.
+          wasInteractive = false;
+          arm(Math.min(timeoutMs, remainingCeiling));
+          return;
+        }
+        settled = true;
+        reject(new Error(timeoutMessage));
+      }, delayMs);
+    };
+    arm(timeoutMs);
+    promise.then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
         reject(error);
       },
     );

@@ -56,6 +56,8 @@ const oauthProviders = {
 } as const;
 
 const flowTimeoutMs = 5 * 60_000;
+export const defaultSpotifyOauthPort = 8888;
+export const defaultSpotifyRedirectUri = `http://127.0.0.1:${defaultSpotifyOauthPort}/callback`;
 let activeFlow = false;
 
 type StoredOauthSession = {
@@ -70,17 +72,21 @@ type StoredOauthSession = {
 export type PluginOauthBrokerOptions = {
   readonly openUrl?: (url: string) => Promise<void>;
   readonly fetchImpl?: typeof fetch;
+  /** Optional loopback port override for Spotify OAuth (defaults to 8888, with fallback to ephemeral port 0). */
+  readonly preferredSpotifyPort?: number;
 };
 
 export class PluginOauthBroker {
   readonly #secrets: PluginSecretsStore;
   readonly #openUrl?: (url: string) => Promise<void>;
   readonly #fetchImpl: typeof fetch;
+  readonly #preferredSpotifyPort: number;
 
   constructor(secrets: PluginSecretsStore, options: PluginOauthBrokerOptions = {}) {
     this.#secrets = secrets;
     this.#openUrl = options.openUrl;
     this.#fetchImpl = options.fetchImpl ?? fetch;
+    this.#preferredSpotifyPort = options.preferredSpotifyPort ?? defaultSpotifyOauthPort;
   }
 
   async oauth(pluginId: string, config: OauthRequest): Promise<PluginOauthTokens> {
@@ -91,7 +97,8 @@ export class PluginOauthBroker {
       const verifier = base64Url(randomBytes(48));
       const challenge = base64Url(createHash("sha256").update(verifier).digest());
       const stateToken = base64Url(randomBytes(24));
-      const { server, port, codePromise } = await startLoopbackListener(stateToken);
+      const preferredPort = config.provider === "spotify" ? this.#preferredSpotifyPort : 0;
+      const { server, port, codePromise } = await startLoopbackListener(stateToken, preferredPort);
       try {
         const redirectUri = `http://127.0.0.1:${port}/callback`;
         const provider = oauthProviders[config.provider];
@@ -187,7 +194,26 @@ export class PluginOauthBroker {
   }
 }
 
-async function startLoopbackListener(stateToken: string): Promise<{ server: Server; port: number; codePromise: Promise<string> }> {
+async function listenLoopback(server: Server, port: number): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    const onError = (error: Error) => {
+      server.removeListener("listening", onListening);
+      reject(error);
+    };
+    const onListening = () => {
+      server.removeListener("error", onError);
+      resolve();
+    };
+    server.once("error", onError);
+    server.once("listening", onListening);
+    server.listen(port, "127.0.0.1");
+  });
+}
+
+async function startLoopbackListener(
+  stateToken: string,
+  preferredPort = 0,
+): Promise<{ server: Server; port: number; codePromise: Promise<string> }> {
   let resolveCode!: (code: string) => void;
   let rejectCode!: (error: Error) => void;
   const codePromise = new Promise<string>((resolve, reject) => { resolveCode = resolve; rejectCode = reject; });
@@ -203,21 +229,34 @@ async function startLoopbackListener(stateToken: string): Promise<{ server: Serv
       response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       const callbackCsp = "default-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'";
       if (error || !code || state !== stateToken) {
-        response.end(buildHtmlDocument({ csp: callbackCsp, body: "<p>OpenPets sign-in failed. You can close this tab.</p>" }));
+        response.end(buildHtmlDocument({ csp: callbackCsp, body: "<p>No se pudo completar el inicio de sesión en Chibi Desk. Puedes cerrar esta pestaña.</p>" }));
         rejectCode(new Error(error ? `OAuth authorization failed: ${error}` : "OAuth authorization response was invalid."));
         return;
       }
-      response.end(buildHtmlDocument({ csp: callbackCsp, body: "<p>OpenPets is connected. You can close this tab.</p>" }));
+      response.end(buildHtmlDocument({ csp: callbackCsp, body: "<p>Chibi Desk se ha conectado correctamente. Ya puedes cerrar esta pestaña.</p>" }));
       clearTimeout(timeout);
       resolveCode(code);
-    } catch {
+    } catch (callbackError) {
+      void callbackError;
       response.writeHead(500).end();
     }
   });
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => resolve());
-  });
+  server.once("close", () => clearTimeout(timeout));
+  if (preferredPort > 0) {
+    try {
+      await listenLoopback(server, preferredPort);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException | undefined)?.code;
+      if (code === "EADDRINUSE" || code === "EACCES") {
+        await listenLoopback(server, 0);
+      } else {
+        clearTimeout(timeout);
+        throw error;
+      }
+    }
+  } else {
+    await listenLoopback(server, 0);
+  }
   const address = server.address();
   if (typeof address !== "object" || address === null) throw new Error("OAuth loopback listener failed to start.");
   return { server, port: address.port, codePromise };

@@ -520,7 +520,12 @@ export class PluginSdkBridge {
         oauth: async (config: unknown) => {
           requirePermission("auth");
           const validated = validateOauthConfig(config, (provider) => allowedAuthScopes(record, manifest, provider));
-          return caps.auth.oauth(pluginId, validated);
+          state.interactiveFlowDepth += 1;
+          try {
+            return await caps.auth.oauth(pluginId, validated);
+          } finally {
+            state.interactiveFlowDepth = Math.max(0, state.interactiveFlowDepth - 1);
+          }
         },
         refresh: async (provider: unknown) => {
           requirePermission("auth");

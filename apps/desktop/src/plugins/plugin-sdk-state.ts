@@ -50,6 +50,7 @@ export type PluginRuntimeState = {
   sessions: Map<string, SessionSlot>;
   pickedFiles: Set<string>;
   userCommandDepth: number;
+  interactiveFlowDepth: number;
   lastError?: string;
   petActionWindows: Map<string, WindowCounter>;
   /** Aggregate usage for plugin diagnostics; this counter does not enforce quotas. */
