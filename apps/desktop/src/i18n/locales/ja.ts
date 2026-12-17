@@ -391,6 +391,7 @@ export const ja: Messages = {
   "cc.nav.getPets": "ペットを入手",
   "cc.nav.plugins": "プラグイン",
   "cc.nav.assistant": "アシスタント",
+  "cc.nav.guardian": "PC ガーディアン",
   "cc.nav.aiSetup": "AI セットアップ",
   "cc.nav.agents": "エージェント",
   "cc.nav.teams": "Teams",

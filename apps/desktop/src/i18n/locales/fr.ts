@@ -391,6 +391,7 @@ export const fr: Messages = {
   "cc.nav.getPets": "Trouver des mascottes",
   "cc.nav.plugins": "Plugins",
   "cc.nav.assistant": "Assistant",
+  "cc.nav.guardian": "Gardien du PC",
   "cc.nav.aiSetup": "Configuration IA",
   "cc.nav.agents": "Agents",
   "cc.nav.teams": "Équipes",

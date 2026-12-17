@@ -391,6 +391,7 @@ export const es419: Messages = {
   "cc.nav.getPets": "Obtener mascotas",
   "cc.nav.plugins": "Plugins",
   "cc.nav.assistant": "Asistente",
+  "cc.nav.guardian": "Guardián del PC",
   "cc.nav.aiSetup": "Configuración IA",
   "cc.nav.agents": "Agentes",
   "cc.nav.teams": "Equipos",

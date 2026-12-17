@@ -53,7 +53,14 @@ import { getCompanionCarrierWindowForPetId } from "../pets/companion-carriers.js
 import { createDeferredPetRefreshQueue } from "../updates/pet-update-policy.js";
 import { getUpdateCoordinator } from "../updates/update-coordinator.js";
 import {
+  createGuardianHostCapabilities,
+  initializePcGuardianService,
+  stopPcGuardianService,
+} from "../guardian/guardian-runtime.js";
+import { TextModelClient } from "../providers/text-model-client.js";
+import {
   broadcastDashboardRefresh,
+  broadcastGuardianSnapshot,
   broadcastManagerCheckInsRefresh,
   broadcastPetInstallProgress,
   broadcastPluginOverviewChanged,
@@ -91,6 +98,7 @@ import { startCompanionRuntime } from "../pets/companion-runtime.js";
 import { registerDefaultPetChatVoicePort, registerDesktopHostPorts } from "./main-host-ports.js";
 import { startDesktopUpdateServices } from "./main-update-wiring.js";
 import {
+  applyExternalPetCloud,
   applyExternalPetReaction,
   applyExternalPetSay,
   disposeCompanionCarriers,
@@ -489,6 +497,34 @@ if (!gotSingleInstanceLock) {
     const devPluginMode = roots.length > 0 || paths.length > 0;
     initializePluginPlatformSettings(app.getPath("userData"));
     const pluginCapabilities = createElectronPluginHostCapabilities(app.getPath("userData"));
+    initializePcGuardianService({
+      userDataPath: app.getPath("userData"),
+      folderPaths: {
+        downloads: app.getPath("downloads"),
+        desktop: app.getPath("desktop"),
+        documents: app.getPath("documents"),
+        pictures: app.getPath("pictures"),
+        videos: app.getPath("videos"),
+        appDataPaths: [
+          app.getPath("userData"),
+          app.getPath("appData"),
+          process.env.LOCALAPPDATA ?? "",
+        ].filter(Boolean),
+      },
+      trashItem: (filePath) => shell.trashItem(filePath),
+      getTextModel: () => new TextModelClient(pluginCapabilities.providerService),
+      onNotifyPet: (_message, kind) => {
+        try {
+          applyExternalPetCloud(kind === "warning" ? "warning" : "done", { openChatOnClick: true });
+        } catch {
+          return;
+        }
+      },
+      onSnapshotChanged: (snapshot) => broadcastGuardianSnapshot(snapshot),
+    });
+    app.once("before-quit", () => {
+      stopPcGuardianService();
+    });
     let devPluginWatcher: ReturnType<typeof startDevPluginWatcher> | undefined;
     let pluginServiceRef: ReturnType<typeof initializePluginService> | undefined;
     const ensureDevPluginWatcher = (extraPaths: readonly string[] = []): ReturnType<typeof startDevPluginWatcher> | undefined => {
@@ -627,6 +663,7 @@ if (!gotSingleInstanceLock) {
         providerOperations: pluginCapabilities.providerService,
         getConversationId: () => conversationStore.getConversationId(getCompanionSnapshot().primaryCompanionId),
         getArchive: conversationStore.getArchive,
+        builtInCapabilities: createGuardianHostCapabilities(),
       });
       startVoiceAssistantHost(pluginCapabilities.providerService, assistant, {
         isChatExpanded: isDefaultPetChatExpanded,

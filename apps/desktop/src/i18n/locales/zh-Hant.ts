@@ -391,6 +391,7 @@ export const zhHant: Messages = {
   "cc.nav.getPets": "取得寵物",
   "cc.nav.plugins": "外掛",
   "cc.nav.assistant": "助理",
+  "cc.nav.guardian": "電腦衛士",
   "cc.nav.aiSetup": "AI 設定",
   "cc.nav.agents": "代理",
   "cc.nav.teams": "Teams",

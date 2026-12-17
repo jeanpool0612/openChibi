@@ -15,6 +15,7 @@ const PetDetailPage = lazy(() => import("../pets/PetDetailPage.js").then((m) => 
 const CompanionsPage = lazy(() => import("../pets/CompanionsPage.js").then((m) => ({ default: m.CompanionsPage })));
 const GetPetsPage = lazy(() => import("../pets/GetPetsPage.js").then((m) => ({ default: m.GetPetsPage })));
 const AssistantPage = lazy(() => import("../assistant/AssistantPage.js").then((m) => ({ default: m.AssistantPage })));
+const GuardianPage = lazy(() => import("../guardian/GuardianPage.js").then((m) => ({ default: m.GuardianPage })));
 const SettingsPage = lazy(() => import("../settings/SettingsPage.js").then((m) => ({ default: m.SettingsPage })));
 const PluginsPage = lazy(() => import("../plugins/PluginsPage.js").then((m) => ({ default: m.PluginsPage })));
 const AiSetupPage = lazy(() => import("../ai-setup/AiSetupPage.js").then((m) => ({ default: m.AiSetupPage })));
@@ -156,6 +157,9 @@ export function ControlCenterRoutes(options: {
     if (router.petsRouteActive) return renderPetsPage();
     if (router.currentRoute === "assistant") {
       return <AssistantPage api={api} initialTab={router.assistantTab ?? "chat"} />;
+    }
+    if (router.currentRoute === "guardian") {
+      return <GuardianPage api={api} />;
     }
     if (router.currentRoute === "settings") {
       return <SettingsPage updateStatus={promo.updateStatus} />;

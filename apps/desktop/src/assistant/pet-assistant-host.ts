@@ -9,6 +9,8 @@ import { TextModelClient } from "../providers/text-model-client.js";
 import type { HostProviderOperations } from "../providers/provider-service.js";
 import type {
   AssistantJsonObject,
+  PetAssistantCapability,
+  PetAssistantCapabilityExecutionOutcome,
   PetAssistantComposition,
   PetAssistantCapabilityRuntime,
   PetAssistantGenerationHandle,
@@ -27,13 +29,23 @@ const beforeConversationSwitchListeners = new Set<() => Promise<void>>();
 let selectionTransition: Promise<void> = Promise.resolve();
 let pendingSelections = 0;
 
-type HostCapabilityHandle = PetAssistantGenerationHandle & { readonly pluginHandle: PluginAssistantCapabilityHandle };
+type HostCapabilityHandle =
+  | (PetAssistantGenerationHandle & { readonly pluginHandle: PluginAssistantCapabilityHandle })
+  | (PetAssistantGenerationHandle & { readonly builtInExecute: (input: AssistantJsonObject, signal: AbortSignal) => Promise<PetAssistantCapabilityExecutionOutcome> });
+
+export type PetAssistantBuiltInCapability = {
+  readonly pluginId: string;
+  readonly capability: PetAssistantCapability["capability"];
+  readonly execute: (input: AssistantJsonObject, signal: AbortSignal) => Promise<PetAssistantCapabilityExecutionOutcome>;
+};
+
 export type PetAssistantHostOptions = {
   /** Host-owned composition snapshot (personality etc.); the caller supplies it so this module stays free of Electron app state. */
   readonly compositionProvider: () => PetAssistantComposition;
   readonly providerOperations?: HostProviderOperations;
   readonly getArchive?: PetAssistantArchiveAccessor;
   readonly getConversationId: () => string;
+  readonly builtInCapabilities?: readonly PetAssistantBuiltInCapability[];
 };
 
 /** Construct the host assistant only after the plugin runtime has started. */
@@ -42,15 +54,23 @@ export function startPetAssistantHost(pluginService: PluginService, secrets: Plu
   if (stopping) throw new Error("Pet Assistant shutdown is in progress.");
   const id = options.getConversationId();
   if (typeof id !== "string" || id.trim() === "") throw new Error("Conversation id must not be empty.");
+  const builtInEntries = (options.builtInCapabilities ?? []).map((entry) => ({
+    pluginId: entry.pluginId,
+    capability: entry.capability,
+    handle: Object.freeze({ builtInExecute: entry.execute }) as HostCapabilityHandle,
+  }));
   const runtime: PetAssistantCapabilityRuntime = {
     snapshot: (signal) => {
       if (signal.aborted) throw new Error("Pet Assistant capability discovery was cancelled.");
       return {
-        capabilities: pluginService.getAssistantCapabilities().map((entry) => ({
-          pluginId: entry.pluginId,
-          capability: entry.capability,
-          handle: Object.freeze({ pluginHandle: entry.handle }),
-        })),
+        capabilities: [
+          ...builtInEntries,
+          ...pluginService.getAssistantCapabilities().map((entry) => ({
+            pluginId: entry.pluginId,
+            capability: entry.capability,
+            handle: Object.freeze({ pluginHandle: entry.handle }),
+          })),
+        ],
       };
     },
     execute: (handle, input, signal) => executeCapability(pluginService, handle, input, signal),
@@ -184,9 +204,12 @@ async function executeCapability(
   handle: PetAssistantGenerationHandle,
   input: AssistantJsonObject,
   signal: AbortSignal,
-): Promise<PluginAssistantCapabilityExecutionOutcome> {
+): Promise<PetAssistantCapabilityExecutionOutcome> {
   if (signal.aborted) throw new Error("Pet Assistant capability invocation was cancelled before it started.");
   if (!isHostCapabilityHandle(handle)) return { ok: false, error: { stage: "handle", code: "invalid_handle", message: "Assistant capability handle is invalid." } };
+  if ("builtInExecute" in handle) {
+    return raceAbort(handle.builtInExecute(input, signal), signal);
+  }
   const current = pluginService.getAssistantCapabilities();
   const isCurrent = current.some((entry) => entry.handle === handle.pluginHandle);
   if (!isCurrent) {
@@ -203,7 +226,9 @@ async function executeCapability(
 }
 
 function isHostCapabilityHandle(value: PetAssistantGenerationHandle): value is HostCapabilityHandle {
-  return typeof value === "object" && value !== null && "pluginHandle" in value
+  if (typeof value !== "object" || value === null) return false;
+  if ("builtInExecute" in value && typeof (value as { builtInExecute?: unknown }).builtInExecute === "function") return true;
+  return "pluginHandle" in value
     && typeof value.pluginHandle === "object" && value.pluginHandle !== null;
 }
 

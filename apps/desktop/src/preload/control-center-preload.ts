@@ -217,6 +217,23 @@ const api: ControlCenterApi = {
   pairRemoteClient: (input) => invoke("openpets:remote-pair-client", input),
   rotateRemoteClient: (clientId) => invoke("openpets:remote-rotate-client", clientId),
   revokeRemoteClient: (clientId) => invoke("openpets:remote-revoke-client", clientId),
+  getGuardianSnapshot: () => invoke("openpets:guardian-snapshot"),
+  updateGuardianSettings: (patch) => invoke("openpets:guardian-update-settings", patch),
+  runGuardianScan: () => invoke("openpets:guardian-scan"),
+  cancelGuardianScan: () => invoke("openpets:guardian-cancel-scan"),
+  quarantineGuardianFiles: (filePaths, reason) =>
+    invoke("openpets:guardian-quarantine-files", filePaths, reason),
+  restoreGuardianItem: (id) => invoke("openpets:guardian-restore-item", id),
+  trashGuardianItem: (id) => invoke("openpets:guardian-trash-item", id),
+  trashExpiredGuardianItems: () => invoke("openpets:guardian-trash-expired"),
+  deleteGuardianItem: (id, confirmedPermanentDelete) =>
+    invoke("openpets:guardian-delete-item", id, confirmedPermanentDelete),
+  disableGuardianStartup: (entryId) => invoke("openpets:guardian-disable-startup", entryId),
+  restoreGuardianStartup: (backupId) => invoke("openpets:guardian-restore-startup", backupId),
+  explainGuardianFinding: (request) => invoke("openpets:guardian-explain", request),
+  pickGuardianFolder: () => invoke("openpets:guardian-pick-folder"),
+  revealGuardianPath: (filePath) => invoke("openpets:guardian-reveal-path", filePath),
+  onGuardianSnapshotChanged: (callback) => subscribe("openpets:guardian-snapshot-changed", callback),
 };
 
 contextBridge.exposeInMainWorld("openPetsControlCenter", api);

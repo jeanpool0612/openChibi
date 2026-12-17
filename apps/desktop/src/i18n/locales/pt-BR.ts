@@ -391,6 +391,7 @@ export const ptBR: Messages = {
   "cc.nav.getPets": "Obter pets",
   "cc.nav.plugins": "Plugins",
   "cc.nav.assistant": "Assistente",
+  "cc.nav.guardian": "Guardião do PC",
   "cc.nav.aiSetup": "Configuração com IA",
   "cc.nav.agents": "Agentes",
   "cc.nav.teams": "Teams",

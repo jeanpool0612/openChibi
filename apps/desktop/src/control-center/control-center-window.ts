@@ -8,6 +8,7 @@ import type {
   ControlCenterEventMap,
 } from "../ipc/control-center-ipc-contract.js";
 import type { AgentProvisioningActivityItem } from "../integrations/agent-provisioning-service.js";
+import type { GuardianSnapshot } from "../guardian/guardian-contract.js";
 import type { PetInstallProgress } from "../pets/pet-installation.js";
 import { subscribeRenderedOutfits } from "../pets/pet-wardrobe-render-state.js";
 import { subscribePetWardrobeChanges } from "../pets/pet-wardrobe.js";
@@ -389,4 +390,9 @@ export function broadcastUpdateSnapshot(snapshot: UnifiedUpdateSnapshot): void {
 /** Push catalog pet download/extraction progress to Control Center while open. */
 export function broadcastPetInstallProgress(progress: PetInstallProgress | null): void {
   sendControlCenterEvent("openpets:pet-install-progress", progress);
+}
+
+/** Push live PC Guardian snapshots to Control Center while open. */
+export function broadcastGuardianSnapshot(snapshot: GuardianSnapshot): void {
+  sendControlCenterEvent("openpets:guardian-snapshot-changed", snapshot);
 }

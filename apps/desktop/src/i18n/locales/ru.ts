@@ -391,6 +391,7 @@ export const ru: Messages = {
   "cc.nav.getPets": "Найти питомцев",
   "cc.nav.plugins": "Плагины",
   "cc.nav.assistant": "Ассистент",
+  "cc.nav.guardian": "Страж ПК",
   "cc.nav.aiSetup": "Настройка ИИ",
   "cc.nav.agents": "Агенты",
   "cc.nav.teams": "Команды",

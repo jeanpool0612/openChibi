@@ -391,6 +391,7 @@ export const ko: Messages = {
   "cc.nav.getPets": "펫 찾기",
   "cc.nav.plugins": "플러그인",
   "cc.nav.assistant": "어시스턴트",
+  "cc.nav.guardian": "PC 가디언",
   "cc.nav.aiSetup": "AI 설정",
   "cc.nav.agents": "에이전트",
   "cc.nav.teams": "팀",

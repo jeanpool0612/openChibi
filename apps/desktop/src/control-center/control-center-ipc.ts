@@ -93,6 +93,8 @@ import { installControlCenterAnnouncementsIpcHandlers } from "./control-center-a
 import { installControlCenterAppLauncherIpcHandlers } from "./control-center-app-launcher-ipc.js";
 import { installControlCenterCompanionsIpcHandlers } from "./control-center-companions-ipc.js";
 import { installControlCenterFeedIpcHandlers, type ControlCenterFeedIpcController } from "./control-center-feed-ipc.js";
+import { getPcGuardianService } from "../guardian/guardian-runtime.js";
+import { installControlCenterGuardianIpcHandlers } from "./control-center-guardian-ipc.js";
 import { installControlCenterFeedbackIpcHandlers } from "./control-center-feedback-ipc.js";
 import { installControlCenterHistoryIpcHandlers } from "./control-center-history-ipc.js";
 import { installControlCenterPetActivitiesIpcHandlers } from "./control-center-pet-activities-ipc.js";
@@ -721,6 +723,22 @@ export function installInternalUiHandlers(): void {
     getAiSetupPrompt,
     getAiSetupSkill,
     clearAgentProvisioningActivity,
+  });
+
+  installControlCenterGuardianIpcHandlers({
+    registerHandle,
+    getService: getPcGuardianService,
+    pickFolder: async () => {
+      const parent = BrowserWindow.getFocusedWindow() ?? undefined;
+      const result = parent
+        ? await dialog.showOpenDialog(parent, { properties: ["openDirectory"] })
+        : await dialog.showOpenDialog({ properties: ["openDirectory"] });
+      if (result.canceled || result.filePaths.length === 0) return null;
+      return result.filePaths[0] ?? null;
+    },
+    revealPath: (filePath) => {
+      shell.showItemInFolder(filePath);
+    },
   });
 
   installControlCenterUpdatesIpcHandlers({

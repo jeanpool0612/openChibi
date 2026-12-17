@@ -17,6 +17,13 @@ import type {
 } from "../assistant/pet-assistant-personality.js";
 import type { ControlCenterRouteTarget } from "../control-center/control-center-route.js";
 import type {
+  GuardianExplainRequest,
+  GuardianExplainResult,
+  GuardianScanReport,
+  GuardianSettingsPatch,
+  GuardianSnapshot,
+} from "../guardian/guardian-contract.js";
+import type {
   Locale,
   LocalePreference,
   Messages,
@@ -1671,6 +1678,62 @@ export interface ControlCenterInvokeMap {
     readonly args: readonly [clientId: string];
     readonly result: { readonly revoked: boolean };
   };
+  "openpets:guardian-snapshot": {
+    readonly args: readonly [];
+    readonly result: GuardianSnapshot;
+  };
+  "openpets:guardian-update-settings": {
+    readonly args: readonly [patch: GuardianSettingsPatch];
+    readonly result: GuardianSnapshot;
+  };
+  "openpets:guardian-scan": {
+    readonly args: readonly [];
+    readonly result: { readonly report: GuardianScanReport; readonly snapshot: GuardianSnapshot };
+  };
+  "openpets:guardian-cancel-scan": {
+    readonly args: readonly [];
+    readonly result: { readonly cancelled: boolean };
+  };
+  "openpets:guardian-quarantine-files": {
+    readonly args: readonly [filePaths: readonly string[], reason: string];
+    readonly result: { readonly movedCount: number; readonly errors: readonly string[]; readonly snapshot: GuardianSnapshot };
+  };
+  "openpets:guardian-restore-item": {
+    readonly args: readonly [id: string];
+    readonly result: { readonly restoredPath: string; readonly snapshot: GuardianSnapshot };
+  };
+  "openpets:guardian-trash-item": {
+    readonly args: readonly [id: string];
+    readonly result: GuardianSnapshot;
+  };
+  "openpets:guardian-trash-expired": {
+    readonly args: readonly [];
+    readonly result: { readonly trashedCount: number; readonly snapshot: GuardianSnapshot };
+  };
+  "openpets:guardian-delete-item": {
+    readonly args: readonly [id: string, confirmedPermanentDelete: boolean];
+    readonly result: GuardianSnapshot;
+  };
+  "openpets:guardian-disable-startup": {
+    readonly args: readonly [entryId: string];
+    readonly result: GuardianSnapshot;
+  };
+  "openpets:guardian-restore-startup": {
+    readonly args: readonly [backupId: string];
+    readonly result: GuardianSnapshot;
+  };
+  "openpets:guardian-explain": {
+    readonly args: readonly [request: GuardianExplainRequest];
+    readonly result: GuardianExplainResult;
+  };
+  "openpets:guardian-pick-folder": {
+    readonly args: readonly [];
+    readonly result: { readonly path: string | null };
+  };
+  "openpets:guardian-reveal-path": {
+    readonly args: readonly [filePath: string];
+    readonly result: { readonly ok: boolean };
+  };
 }
 
 export type ControlCenterInvokeChannel = keyof ControlCenterInvokeMap;
@@ -1695,6 +1758,7 @@ export interface ControlCenterEventMap {
   "openpets:providers-refresh": readonly [];
   "openpets:ai-setup-activity": readonly [items: readonly AgentProvisioningActivityItem[]];
   "openpets:update-status-changed": readonly [status: UpdateStatus];
+  "openpets:guardian-snapshot-changed": readonly [snapshot: GuardianSnapshot];
 }
 
 export type ControlCenterEventChannel = keyof ControlCenterEventMap;
@@ -1937,4 +2001,19 @@ export interface ControlCenterApi {
   readonly pairRemoteClient: InvokeMethod<"openpets:remote-pair-client">;
   readonly rotateRemoteClient: InvokeMethod<"openpets:remote-rotate-client">;
   readonly revokeRemoteClient: InvokeMethod<"openpets:remote-revoke-client">;
+  readonly getGuardianSnapshot: InvokeMethod<"openpets:guardian-snapshot">;
+  readonly updateGuardianSettings: InvokeMethod<"openpets:guardian-update-settings">;
+  readonly runGuardianScan: InvokeMethod<"openpets:guardian-scan">;
+  readonly cancelGuardianScan: InvokeMethod<"openpets:guardian-cancel-scan">;
+  readonly quarantineGuardianFiles: InvokeMethod<"openpets:guardian-quarantine-files">;
+  readonly restoreGuardianItem: InvokeMethod<"openpets:guardian-restore-item">;
+  readonly trashGuardianItem: InvokeMethod<"openpets:guardian-trash-item">;
+  readonly trashExpiredGuardianItems: InvokeMethod<"openpets:guardian-trash-expired">;
+  readonly deleteGuardianItem: InvokeMethod<"openpets:guardian-delete-item">;
+  readonly disableGuardianStartup: InvokeMethod<"openpets:guardian-disable-startup">;
+  readonly restoreGuardianStartup: InvokeMethod<"openpets:guardian-restore-startup">;
+  readonly explainGuardianFinding: InvokeMethod<"openpets:guardian-explain">;
+  readonly pickGuardianFolder: InvokeMethod<"openpets:guardian-pick-folder">;
+  readonly revealGuardianPath: InvokeMethod<"openpets:guardian-reveal-path">;
+  readonly onGuardianSnapshotChanged: EventSubscriber<"openpets:guardian-snapshot-changed">;
 }
