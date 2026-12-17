@@ -133,7 +133,16 @@ export async function moveFileToQuarantine(
     throw new Error("La verificación de integridad SHA-256 falló tras copiar a cuarentena. El archivo original no se ha tocado.");
   }
 
-  await unlink(filePath);
+  try {
+    await unlink(filePath);
+  } catch (error) {
+    await unlink(quarantinePath).catch(() => undefined);
+    const code = error && typeof error === "object" && "code" in error ? String((error as { code?: unknown }).code) : "";
+    if (code === "EBUSY" || code === "EPERM" || code === "EACCES") {
+      throw new Error("No se pudo retirar el archivo original porque está abierto en otro programa o protegido contra escritura. El archivo sigue en su sitio.");
+    }
+    throw error;
+  }
 
   const item: GuardianQuarantineItem = {
     id,

@@ -93,8 +93,10 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
   const [activeTab, setActiveTab] = useState<GuardianTab>("scan");
   const [snapshot, setSnapshot] = useState<GuardianSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
+  const [busyMessage, setBusyMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [noticeHasQuarantineLink, setNoticeHasQuarantineLink] = useState(false);
   const [selectedUnused, setSelectedUnused] = useState<ReadonlySet<string>>(new Set());
   const [selectedLarge, setSelectedLarge] = useState<ReadonlySet<string>>(new Set());
   const [dupKeepChoice, setDupKeepChoice] = useState<Readonly<Record<string, string>>>({});
@@ -155,15 +157,18 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
     { id: "settings", label: "Ajustes", icon: <IconSettings size={16} /> },
   ];
 
-  async function runAction(action: () => Promise<void>) {
+  async function runAction(action: () => Promise<void>, progressText?: string) {
     setError(null);
+    setNoticeHasQuarantineLink(false);
     setBusy(true);
+    setBusyMessage(progressText ?? null);
     try {
       await action();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
+      setBusyMessage(null);
     }
   }
 
@@ -202,10 +207,8 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
   }
 
   async function executePendingConfirmation() {
-    if (!pendingConfirm) return;
+    if (!pendingConfirm || busy) return;
     const current = pendingConfirm;
-    setPendingConfirm(null);
-    setDoubleConfirmChecked(false);
 
     if (current.kind === "quarantine") {
       await runAction(async () => {
@@ -213,12 +216,21 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
         setSnapshot(res.snapshot);
         setSelectedUnused(new Set());
         setSelectedLarge(new Set());
+        setPendingConfirm(null);
+        setDoubleConfirmChecked(false);
         if (res.errors.length > 0) {
-          setError(`Movidos ${res.movedCount}. Errores: ${res.errors.join(" | ")}`);
+          setError(
+            res.movedCount > 0
+              ? `Movidos ${res.movedCount}, pero hubo errores: ${res.errors.join(" | ")}`
+              : `No se pudo mover ningún archivo: ${res.errors.join(" | ")}`,
+          );
+        } else if (res.movedCount === 0) {
+          setError("No se movió ningún archivo.");
         } else {
-          setNotice(`${res.movedCount} archivo(s) movidos a cuarentena con verificación SHA-256.`);
+          setNotice(`${res.movedCount} archivo(s) movidos a ${quarantineDestShort} con verificación SHA-256.`);
+          setNoticeHasQuarantineLink(true);
         }
-      });
+      }, `Moviendo ${current.files.length} archivo(s) y verificando SHA-256…`);
       return;
     }
 
@@ -226,8 +238,10 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
       await runAction(async () => {
         const next = await api.deleteGuardianItem(current.item.id, true);
         setSnapshot(next);
+        setPendingConfirm(null);
+        setDoubleConfirmChecked(false);
         setNotice(`Eliminado definitivamente: ${current.item.fileName}.`);
-      });
+      }, "Eliminando archivo definitivamente…");
       return;
     }
 
@@ -235,8 +249,10 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
       await runAction(async () => {
         const next = await api.disableGuardianStartup(current.entryId);
         setSnapshot(next);
+        setPendingConfirm(null);
+        setDoubleConfirmChecked(false);
         setNotice(`Inicio desactivado para "${current.name}". Puedes reactivarlo desde Historial.`);
-      });
+      }, "Desactivando programa de inicio…");
     }
   }
 
@@ -308,79 +324,101 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
       )}
 
       {error && <PageNotice tone="error">{error}</PageNotice>}
-      {notice && !error && <PageNotice tone="success">{notice}</PageNotice>}
+      {notice && !error && (
+        <PageNotice tone="success">
+          <div className="guardian-notice-row">
+            <span>{notice}</span>
+            {noticeHasQuarantineLink && activeTab !== "quarantine" && (
+              <button
+                type="button"
+                className="cc-btn"
+                onClick={() => setActiveTab("quarantine")}
+              >
+                Ver en Cuarentena ({activeQuarantineItems.length})
+              </button>
+            )}
+          </div>
+        </PageNotice>
+      )}
       {snapshot?.lastAutoNotice && !error && (
         <PageNotice tone="warning">{snapshot.lastAutoNotice}</PageNotice>
       )}
 
       {pendingConfirm && (
-        <div className="guardian-confirm-card" role="alertdialog" aria-label="Confirmar acción del Guardián">
-          {pendingConfirm.kind === "quarantine" && (
-            <>
-              <strong>{pendingConfirm.title}</strong>
-              <p className="guardian-section-sub">
-                Se copiarán con verificación SHA-256 a cuarentena ({snapshot?.activeQuarantineKind === "smb" ? "servidor SMB" : "local"}) antes de retirarlos de su ubicación. Podrás restaurarlos con 1 clic durante {settings?.quarantineRetentionDays ?? 30} días.
-              </p>
-              <ul className="guardian-confirm-files">
-                {pendingConfirm.files.map((filePath) => <li key={filePath}>{filePath}</li>)}
-              </ul>
-              <div className="guardian-row-actions">
-                <button type="button" className="cc-btn cc-btn-primary" disabled={busy} onClick={() => void executePendingConfirmation()}>
-                  Confirmar mover a cuarentena ({pendingConfirm.files.length})
-                </button>
-                <button type="button" className="cc-btn" onClick={() => setPendingConfirm(null)}>Cancelar</button>
-              </div>
-            </>
-          )}
+        <div className="guardian-modal-backdrop" role="presentation">
+          <div className="guardian-confirm-card" role="alertdialog" aria-modal="true" aria-label="Confirmar acción del Guardián">
+            {pendingConfirm.kind === "quarantine" && (
+              <>
+                <strong>{pendingConfirm.title}</strong>
+                <p className="guardian-section-sub">
+                  Se copiarán con verificación SHA-256 a <strong>{quarantineDestShort}</strong> (<code>{snapshot?.activeQuarantineTarget}</code>) antes de retirarlos de su ubicación. Podrás restaurarlos con 1 clic durante {settings?.quarantineRetentionDays ?? 30} días.
+                </p>
+                <ul className="guardian-confirm-files">
+                  {pendingConfirm.files.map((filePath) => <li key={filePath}>{filePath}</li>)}
+                </ul>
+                {busyMessage && <p className="guardian-section-sub"><strong>{busyMessage}</strong></p>}
+                <div className="guardian-row-actions">
+                  <button type="button" className="cc-btn cc-btn-primary" disabled={busy} onClick={() => void executePendingConfirmation()}>
+                    {busy ? "Moviendo y verificando…" : `Confirmar mover a cuarentena (${pendingConfirm.files.length})`}
+                  </button>
+                  <button type="button" className="cc-btn" disabled={busy} onClick={() => setPendingConfirm(null)}>Cancelar</button>
+                </div>
+              </>
+            )}
 
-          {pendingConfirm.kind === "disable-startup" && (
-            <>
-              <strong>¿Desactivar programa de inicio &quot;{pendingConfirm.name}&quot;?</strong>
-              <p className="guardian-row-path">{pendingConfirm.command}</p>
-              <p className="guardian-section-sub">Se guardará copia de seguridad para poder reactivarlo con 1 clic desde Historial.</p>
-              <div className="guardian-row-actions">
-                <button type="button" className="cc-btn cc-btn-primary" disabled={busy} onClick={() => void executePendingConfirmation()}>
-                  Confirmar desactivación
-                </button>
-                <button type="button" className="cc-btn" onClick={() => setPendingConfirm(null)}>Cancelar</button>
-              </div>
-            </>
-          )}
+            {pendingConfirm.kind === "disable-startup" && (
+              <>
+                <strong>¿Desactivar programa de inicio &quot;{pendingConfirm.name}&quot;?</strong>
+                <p className="guardian-row-path">{pendingConfirm.command}</p>
+                <p className="guardian-section-sub">Se guardará copia de seguridad para poder reactivarlo con 1 clic desde Historial.</p>
+                {busyMessage && <p className="guardian-section-sub"><strong>{busyMessage}</strong></p>}
+                <div className="guardian-row-actions">
+                  <button type="button" className="cc-btn cc-btn-primary" disabled={busy} onClick={() => void executePendingConfirmation()}>
+                    {busy ? "Desactivando…" : "Confirmar desactivación"}
+                  </button>
+                  <button type="button" className="cc-btn" disabled={busy} onClick={() => setPendingConfirm(null)}>Cancelar</button>
+                </div>
+              </>
+            )}
 
-          {pendingConfirm.kind === "permanent-delete" && (
-            <>
-              <strong>Confirmación extra: borrado definitivo</strong>
-              <p className="guardian-row-path">{pendingConfirm.item.originalPath}</p>
-              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
-                <input
-                  type="checkbox"
-                  checked={doubleConfirmChecked}
-                  onChange={(e) => setDoubleConfirmChecked(e.target.checked)}
-                />
-                Entiendo que este archivo se eliminará definitivamente sin pasar por la Papelera y no se podrá restaurar.
-              </label>
-              <div className="guardian-row-actions">
-                <button
-                  type="button"
-                  className="cc-btn cc-btn-primary"
-                  disabled={busy || !doubleConfirmChecked}
-                  onClick={() => void executePendingConfirmation()}
-                >
-                  Confirmar borrado definitivo
-                </button>
-                <button
-                  type="button"
-                  className="cc-btn"
-                  onClick={() => {
-                    setPendingConfirm(null);
-                    setDoubleConfirmChecked(false);
-                  }}
-                >
-                  Cancelar
-                </button>
-              </div>
-            </>
-          )}
+            {pendingConfirm.kind === "permanent-delete" && (
+              <>
+                <strong>Confirmación extra: borrado definitivo</strong>
+                <p className="guardian-row-path">{pendingConfirm.item.originalPath}</p>
+                <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
+                  <input
+                    type="checkbox"
+                    checked={doubleConfirmChecked}
+                    disabled={busy}
+                    onChange={(e) => setDoubleConfirmChecked(e.target.checked)}
+                  />
+                  Entiendo que este archivo se eliminará definitivamente sin pasar por la Papelera y no se podrá restaurar.
+                </label>
+                {busyMessage && <p className="guardian-section-sub"><strong>{busyMessage}</strong></p>}
+                <div className="guardian-row-actions">
+                  <button
+                    type="button"
+                    className="cc-btn cc-btn-primary"
+                    disabled={busy || !doubleConfirmChecked}
+                    onClick={() => void executePendingConfirmation()}
+                  >
+                    {busy ? "Eliminando…" : "Confirmar borrado definitivo"}
+                  </button>
+                  <button
+                    type="button"
+                    className="cc-btn"
+                    disabled={busy}
+                    onClick={() => {
+                      setPendingConfirm(null);
+                      setDoubleConfirmChecked(false);
+                    }}
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       )}
 

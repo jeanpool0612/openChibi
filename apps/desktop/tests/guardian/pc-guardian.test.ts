@@ -161,11 +161,12 @@ try {
     /Automático silencioso/,
   );
 
-  // Exit trial mode and test quarantine + SHA-256 verification + 1-click restore
+  // Exit trial mode and test quarantine + SHA-256 verification + report pruning + 1-click restore
   service.updateSettings({ trialMode: false });
   const moved = await service.quarantineFiles([dupDownloads], "Duplicado confirmado");
   assert.equal(moved.movedCount, 1);
   assert.equal(existsSync(dupDownloads), false);
+  assert.equal(moved.snapshot.lastReport?.duplicates.length, 0, "quarantined duplicate must be removed immediately from lastReport");
   const qItem = moved.snapshot.quarantineItems[0]!;
   assert.equal(existsSync(qItem.quarantinePath), true);
 

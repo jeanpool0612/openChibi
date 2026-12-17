@@ -21,7 +21,7 @@ import {
   restoreQuarantinedFile,
   trashQuarantinedFile,
 } from "./guardian-quarantine.js";
-import type { PathSafetyContext } from "./guardian-safety.js";
+import { normalizeComparablePath, type PathSafetyContext } from "./guardian-safety.js";
 import { scanUserFiles } from "./guardian-scanner.js";
 import { applyGuardianSettingsPatch, GuardianStore } from "./guardian-store.js";
 import {
@@ -82,6 +82,47 @@ function formatBytesShort(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${bytes} B`;
+}
+
+function pruneFilesFromReport(
+  report: GuardianScanReport,
+  removedNormalizedPaths: ReadonlySet<string>,
+): GuardianScanReport {
+  if (removedNormalizedPaths.size === 0) return report;
+  const keepFile = (filePath: string): boolean =>
+    !removedNormalizedPaths.has(normalizeComparablePath(filePath));
+
+  const unusedFiles = report.unusedFiles.filter((file) => keepFile(file.path));
+  const largeFiles = report.largeFiles.filter((file) => keepFile(file.path));
+  const duplicates = report.duplicates
+    .map((group) => {
+      const remaining = group.files.filter((file) => keepFile(file.path));
+      if (remaining.length < 2) return null;
+      const suggestedStillPresent = remaining.some((file) => file.path === group.suggestedKeepPath);
+      return {
+        ...group,
+        files: remaining,
+        recoverableBytes: group.sizeBytes * (remaining.length - 1),
+        suggestedKeepPath: suggestedStillPresent ? group.suggestedKeepPath : remaining[0]!.path,
+      };
+    })
+    .filter((group): group is NonNullable<typeof group> => group !== null);
+
+  return {
+    ...report,
+    duplicates,
+    unusedFiles,
+    largeFiles,
+    summary: {
+      ...report.summary,
+      duplicateGroups: duplicates.length,
+      duplicateRecoverableBytes: duplicates.reduce((sum, group) => sum + group.recoverableBytes, 0),
+      unusedCount: unusedFiles.length,
+      unusedTotalBytes: unusedFiles.reduce((sum, file) => sum + file.sizeBytes, 0),
+      largeCount: largeFiles.length,
+      largeTotalBytes: largeFiles.reduce((sum, file) => sum + file.sizeBytes, 0),
+    },
+  };
 }
 
 export class PcGuardianService {
@@ -264,6 +305,7 @@ export class PcGuardianService {
     let movedCount = 0;
     const errors: string[] = [];
 
+    const movedNormalized = new Set<string>();
     for (const filePath of filePaths) {
       try {
         const { item, fallbackNotice } = await moveFileToQuarantine({
@@ -276,9 +318,11 @@ export class PcGuardianService {
           now: this.#now,
         });
         movedCount += 1;
+        movedNormalized.add(normalizeComparablePath(filePath));
         this.#store.update((current) => ({
           ...current,
           quarantineItems: [item, ...current.quarantineItems],
+          lastReport: current.lastReport ? pruneFilesFromReport(current.lastReport, movedNormalized) : null,
         }));
         this.#recordHistory({
           action: "quarantine",
