@@ -291,12 +291,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 const defaultClient = createPetCatalogInsightsClient();
+const upstreamInsightsEnabled = process.env.CHIBI_ENABLE_UPSTREAM_INSIGHTS === "1";
 
 export function getCatalogInsightsSummary(options?: { readonly refresh?: boolean }): Promise<CatalogInsightsSnapshot> {
+  if (!upstreamInsightsEnabled) {
+    return Promise.resolve({ available: false, items: {} });
+  }
   return defaultClient.getSummary(options);
 }
 
 export function recordCatalogPetView(slug: string): Promise<boolean> {
+  if (!upstreamInsightsEnabled) {
+    return Promise.resolve(false);
+  }
   return defaultClient.recordView(slug);
 }
 
@@ -305,6 +312,9 @@ export function setCatalogPetDeviceHeart(
   deviceId: string,
   on: boolean,
 ): Promise<DeviceHeartResult> {
+  if (!upstreamInsightsEnabled) {
+    return Promise.resolve({ synced: false });
+  }
   return defaultClient.setDeviceHeart(slug, deviceId, on);
 }
 

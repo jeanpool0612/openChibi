@@ -73,7 +73,7 @@ export function startDesktopUpdateServices(options: {
 
   const appUpdater = initializeAppUpdater({
     currentVersion: app.getVersion(),
-    repository: process.env.OPENPETS_GITHUB_REPOSITORY || "OpenPetsHQ/openpets",
+    repository: process.env.OPENPETS_GITHUB_REPOSITORY || "jeanpool0612/openChibi",
     isPackaged: app.isPackaged,
     platform: process.platform,
     isWindowsStore: process.windowsStore === true,
@@ -81,7 +81,7 @@ export function startDesktopUpdateServices(options: {
     executablePath: app.getPath("exe"),
     appImagePath: process.env.APPIMAGE,
     feedUrlOverride: process.env.OPENPETS_APP_UPDATE_URL,
-    loadReleaseManifest: loadUpdateReleaseManifest,
+    loadReleaseManifest: process.env.OPENPETS_UPDATES_FEED_URL ? loadUpdateReleaseManifest : undefined,
     prepareForRestart: prepareForAppUpdateRestart,
     onDownloadedStateChange: setHasDownloadedAppUpdate,
     onStatusChange: (appSnapshot, throttle) => {

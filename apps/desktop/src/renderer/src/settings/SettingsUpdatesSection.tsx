@@ -91,7 +91,7 @@ export function SettingsUpdatesSection({
   return (
     <SettingsGroup title={t("cc.settings.group.updates")}>
       <SettingRow
-        label={updateStatus ? t("cc.settings.updates.version", { version: updateStatus.currentVersion }) : "OpenPets"}
+        label={updateStatus ? t("cc.settings.updates.version", { version: updateStatus.currentVersion }) : "Chibi Desk"}
         description={formatUpdateStatus(updateStatus, t)}
         control={(
           <>
@@ -150,7 +150,7 @@ export function SettingsUpdatesSection({
             control={(
               <Switch
                 label={t("cc.settings.updates.autoPlugins")}
-                checked={preferences?.autoUpdatePlugins ?? true}
+                checked={preferences?.autoUpdatePlugins ?? false}
                 disabled={locked}
                 onChange={(autoUpdatePlugins) => patchPreferences({ autoUpdatePlugins }, "cc.settings.updates.saved")}
               />
@@ -175,7 +175,7 @@ export function SettingsUpdatesSection({
                 )}
                 <Switch
                   label={t("cc.settings.updates.autoPets")}
-                  checked={preferences?.autoUpdatePets ?? true}
+                  checked={preferences?.autoUpdatePets ?? false}
                   disabled={locked}
                   onChange={(autoUpdatePets) => patchPreferences({ autoUpdatePets }, "cc.settings.updates.saved")}
                 />
@@ -199,7 +199,7 @@ export function SettingsUpdatesSection({
         control={(
           <Switch
             label={t("cc.settings.updates.autoApp")}
-            checked={preferences?.autoUpdateApp ?? true}
+            checked={preferences?.autoUpdateApp ?? false}
             disabled={locked}
             onChange={(autoUpdateApp) => patchPreferences({ autoUpdateApp }, "cc.settings.updates.saved")}
           />

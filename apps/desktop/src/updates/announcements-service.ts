@@ -108,6 +108,7 @@ export class AnnouncementsService {
     readonly platform?: NodeJS.Platform;
     readonly getLocale?: () => string;
     readonly preview: AnnouncementsPreviewConfig;
+    readonly remoteFeedEnabled?: boolean;
     readonly openExternal: (url: string) => Promise<void>;
     readonly log: (message: string, fields?: Record<string, unknown>) => void;
     readonly fetch?: typeof fetch;
@@ -202,7 +203,7 @@ export class AnnouncementsService {
   }
 
   private async getEligibleAnnouncements(forceRefresh: boolean): Promise<Announcement[]> {
-    if (!this.options.preview) {
+    if (!this.options.preview && this.options.remoteFeedEnabled !== false) {
       const now = this.now();
       if (!this.pending && (forceRefresh || now - this.lastAttempt >= ttlMs)) {
         this.lastAttempt = now;

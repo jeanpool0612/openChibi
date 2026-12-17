@@ -122,9 +122,9 @@ export const defaultIdleCursorGazeEnabled = true;
 export const appUpdateChannelOptions = ["stable", "beta"] as const;
 export type AppUpdateChannel = typeof appUpdateChannelOptions[number];
 export const defaultAppUpdateChannel: AppUpdateChannel = "stable";
-export const defaultAutoUpdateApp = true;
-export const defaultAutoUpdatePlugins = true;
-export const defaultAutoUpdatePets = true;
+export const defaultAutoUpdateApp = false;
+export const defaultAutoUpdatePlugins = false;
+export const defaultAutoUpdatePets = false;
 
 export function normalizeAppUpdateChannel(value: unknown): AppUpdateChannel {
   return value === "stable" || value === "beta" ? value : defaultAppUpdateChannel;

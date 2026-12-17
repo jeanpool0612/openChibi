@@ -517,7 +517,7 @@ export function installInternalUiHandlers(): void {
     syncManagerCheckInsNow: () => getManagerCheckInService().syncNow(),
     getManagerCheckInsHistory: (cursor) => getManagerCheckInService().getHistory(cursor),
     setManagerCheckInsDevicePaused: (paused) => getManagerCheckInService().setDevicePaused(paused),
-    openOrganizationsPage: () => openExternalUrl("https://openpets.dev/organizations"),
+    openOrganizationsPage: () => openExternalUrl("https://github.com/jeanpool0612/openChibi"),
   });
 
   installControlCenterPluginIpcHandlers({
@@ -685,6 +685,7 @@ export function installInternalUiHandlers(): void {
         version: getCurrentAppVersion(),
         getLocale: getActiveLocale,
         preview: resolveAnnouncementsPreviewEnv(app.isPackaged, process.env.OPENPETS_ANNOUNCEMENTS_PREVIEW),
+        remoteFeedEnabled: process.env.CHIBI_ENABLE_UPSTREAM_ANNOUNCEMENTS === "1",
         openExternal: openExternalUrl,
         log: (message, fields) => debug("ui", message, fields),
       });

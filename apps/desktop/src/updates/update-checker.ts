@@ -25,8 +25,8 @@ import {
 
 export type { UpdateStatus, UpdateStatusState };
 
-const githubRepository = process.env.OPENPETS_GITHUB_REPOSITORY || "OpenPetsHQ/openpets";
-const updatesFeedUrl = "https://openpets.dev/updates/v1.json";
+const githubRepository = process.env.OPENPETS_GITHUB_REPOSITORY || "jeanpool0612/openChibi";
+const updatesFeedUrl = process.env.OPENPETS_UPDATES_FEED_URL?.trim() || "https://openpets.dev/updates/v1.json";
 const releasesPageUrl = `https://github.com/${githubRepository}/releases`;
 const releaseCheckTimeoutMs = 6_000;
 const maxManifestBytes = 128 * 1024;
@@ -244,7 +244,7 @@ export async function loadUpdateReleaseManifest(): Promise<ReleaseManifest | nul
       timeoutMs: releaseCheckTimeoutMs,
       headers: {
         Accept: "application/json",
-        "User-Agent": `OpenPets/${app.getVersion()}`,
+        "User-Agent": `ChibiDesk/${app.getVersion()}`,
       },
     });
     return parseUpdatesFeed(feed, githubRepository);

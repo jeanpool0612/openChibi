@@ -212,7 +212,14 @@ test("snooze and skip persist across a background check for the displayed releas
   let backgroundResponse: Promise<void> | undefined;
   t.mock.method(globalThis, "fetch", async () => {
     await backgroundResponse;
-    return Response.json({ ...validFeed, latest: { ...validFeed.latest, version } });
+    return Response.json({
+      ...validFeed,
+      latest: {
+        ...validFeed.latest,
+        version,
+        releaseNotesUrl: `https://github.com/jeanpool0612/openChibi/releases/tag/v${version}`,
+      },
+    });
   });
   const updater = await import("../../src/updates/update-checker.js");
   const { AppUpdaterService } = await import("../../src/updates/app-updater.js");
