@@ -57,7 +57,7 @@ import {
   console.log("pet assistant personality: deterministic safe serialization — PASS");
 }
 
-// Name resolution: prefer saved personal petName, fallback to asset name, fallback to OpenPets.
+// Name resolution: prefer saved personal petName, fallback to asset name, fallback to Chibi.
 {
   assert.equal(resolveCompanionDisplayName("Nova", "Hoodie Cat"), "Nova");
   assert.equal(resolveCompanionDisplayName("  Cosmo  ", "Hoodie Cat"), "Cosmo");
@@ -66,8 +66,8 @@ import {
   assert.equal(resolveCompanionDisplayName(undefined, "Hoodie Cat"), "Hoodie Cat");
   assert.equal(resolveCompanionDisplayName(null, "Hoodie Cat"), "Hoodie Cat");
   assert.equal(resolveCompanionDisplayName(123, "Hoodie Cat"), "Hoodie Cat");
-  assert.equal(resolveCompanionDisplayName("", ""), "OpenPets");
-  assert.equal(resolveCompanionDisplayName(undefined, undefined), "OpenPets");
+  assert.equal(resolveCompanionDisplayName("", ""), "Chibi");
+  assert.equal(resolveCompanionDisplayName(undefined, undefined), "Chibi");
   console.log("pet assistant personality: resolveCompanionDisplayName fallback — PASS");
 }
 

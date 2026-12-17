@@ -189,7 +189,7 @@ export const en = {
   "tray.pauseAllPets": "Pause All Pets",
   "tray.resumeAllPets": "Resume All Pets",
   "tray.controlCenter": "Control Center...",
-  "tray.website": "Website...",
+  "tray.website": "GitHub repository...",
   "tray.integrations": "Integrations...",
   "tray.plugins": "Plugins...",
   "tray.settings": "Settings...",
@@ -198,7 +198,7 @@ export const en = {
   "tray.cancelVoiceListening": "Stop microphone listening",
   "tray.cancelVoiceTranscription": "Cancel transcription",
   "tray.openLogsFolder": "Open Logs Folder...",
-  "tray.quit": "Quit OpenPets",
+  "tray.quit": "Quit Chibi Desk",
 
   // --- Shared ---
   "common.latest": "latest",
@@ -413,7 +413,7 @@ export const en = {
   "cc.getPets.install.verifying": "Verifying…",
   "cc.getPets.install.extracting": "Installing…",
   // Control Center: sidebar
-  "cc.nav.subtitle": "Control Center",
+  "cc.nav.subtitle": "Chibi Games",
   "cc.nav.main": "Main",
   "cc.nav.more": "More",
   "cc.nav.companions": "My pets",
@@ -442,8 +442,8 @@ export const en = {
   "cc.whatsNew.filter.pets": "Pets & Outfits",
   "cc.whatsNew.filter.plugins": "Plugins",
   "cc.whatsNew.filter.events": "Events & News",
-  "cc.whatsNew.updateReadyTitle": "OpenPets {version} is available",
-  "cc.whatsNew.updateReadyBody": "A new version of OpenPets is ready to download and install.",
+  "cc.whatsNew.updateReadyTitle": "Chibi Desk {version} is available",
+  "cc.whatsNew.updateReadyBody": "A new version of Chibi Desk is ready to download and install.",
   "cc.whatsNew.viewUpdate": "View update",
   "cc.whatsNew.emptyTitle": "Nothing here yet",
   "cc.whatsNew.emptyBody": "New pets, outfits, plugins, and release highlights will show up here as soon as they drop.",
@@ -839,7 +839,7 @@ export const en = {
   // --- Settings: general (renderer) ---
   // Control Center: Settings page
   "cc.settings.title": "Settings",
-  "cc.settings.description": "How OpenPets starts, looks and behaves on your desktop.",
+  "cc.settings.description": "How Chibi Desk starts, looks and behaves on your desktop.",
   "cc.settings.tabs.label": "Settings sections",
   "cc.settings.tabs.general": "General",
   "cc.settings.tabs.desktop": "Pets on desktop",
@@ -851,7 +851,7 @@ export const en = {
   "cc.settings.group.bubbles": "Speech bubbles",
   "cc.settings.group.shortcuts": "Shortcut and position",
   "cc.settings.group.petPool": "Pet pool",
-  "cc.settings.updates.version": "OpenPets {version}",
+  "cc.settings.updates.version": "Chibi Desk {version}",
   "cc.settings.updates.check": "Check for updates",
   "cc.settings.updates.get": "Get the update",
   "cc.settings.updates.download": "Download update",
@@ -861,7 +861,7 @@ export const en = {
   "cc.settings.updates.restart": "Restart to update",
   "cc.settings.updates.restarting": "Restarting to install update…",
   "cc.settings.updates.storeManaged": "Updates are managed by the Microsoft Store.",
-  "cc.settings.updates.autoApp": "Auto-update OpenPets",
+  "cc.settings.updates.autoApp": "Auto-update Chibi Desk",
   "cc.settings.updates.autoAppDescription": "Download eligible app updates in the background and install on restart.",
   "cc.settings.updates.pluginsTitle": "Auto-update plugins",
   "cc.settings.updates.autoPlugins": "Auto-update plugins",
@@ -914,9 +914,9 @@ export const en = {
   "settings.launchers.error": "Could not update app launchers. Check the selected application and try again.",
   "settings.launchers.pickerTitle": "Choose an application",
   "settings.general.showOnLaunch.title": "Show pet on launch",
-  "settings.general.showOnLaunch.description": "Keep OpenPets in the tray but hide the pet until requested.",
+  "settings.general.showOnLaunch.description": "Keep Chibi Desk in the tray but hide the pet until requested.",
   "settings.general.launchAtLogin.title": "Launch at login",
-  "settings.general.launchAtLogin.supported": "Start OpenPets automatically when your computer starts.",
+  "settings.general.launchAtLogin.supported": "Start Chibi Desk automatically when your computer starts.",
   "settings.general.launchAtLogin.unsupported": "Not supported on this platform.",
   "settings.general.petScale.title": "Pet scale",
   "settings.general.petScale.description": "Adjust how large the default desktop pet appears.",
@@ -1476,7 +1476,7 @@ export const en = {
 
   // --- Settings: Language section (renderer) ---
   "settings.language.title": "Language",
-  "settings.language.description": "Display language for OpenPets menus and windows.",
+  "settings.language.description": "Display language for Chibi Desk menus and windows.",
   "settings.language.system": "System default",
 
   // --- Manager Check-ins (renderer) ---
@@ -1729,8 +1729,8 @@ export const en = {
   // --- Remote update notifications & announcements (Control Center) ---
   "cc.updates.sidebarPill": "Update to v{version}",
   "cc.updates.eyebrow": "Update available",
-  "cc.updates.defaultTitle": "OpenPets {version} is available",
-  "cc.updates.defaultSummary": "You are running OpenPets {currentVersion}. Download the latest release to get new features and fixes.",
+  "cc.updates.defaultTitle": "Chibi Desk {version} is available",
+  "cc.updates.defaultSummary": "You are running Chibi Desk {currentVersion}. Download the latest release to get new features and fixes.",
   "cc.updates.releaseNotes": "Read release notes",
   "cc.updates.remindLater": "Remind me later",
   "cc.updates.skipVersion": "Skip v{version}",

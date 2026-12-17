@@ -4,39 +4,38 @@
  */
 
 .cc-shell {
-  --cc-bg: #f6f7fb;
-  --cc-sidebar: #f1f3f9;
+  --cc-bg: #f8f9fc;
+  --cc-sidebar: #f3f4f8;
   --cc-surface: #ffffff;
-  --cc-surface-2: #f4f6fb;
-  --cc-art: #eef2fb;
-  --cc-line: #e4e8f1;
-  --cc-line-strong: #d3d9e6;
-  --cc-ink: #121a2e;
-  --cc-ink-2: #3c465e;
-  --cc-muted: #6b7489;
-  --cc-accent: #1f6bff;
-  --cc-accent-ink: #1559de;
-  --cc-accent-soft: #e9f0ff;
-  --cc-accent-line: #b9cdfb;
-  --cc-motion: #6d4fe0;
-  --cc-motion-soft: #efebff;
+  --cc-surface-2: #f4f5f9;
+  --cc-art: #eef0f7;
+  --cc-line: #e4e6ef;
+  --cc-line-strong: #cfd4e2;
+  --cc-ink: #0f1117;
+  --cc-ink-2: #343948;
+  --cc-muted: #646b7d;
+  --cc-accent: #3b5bfd;
+  --cc-accent-ink: #2b45d4;
+  --cc-accent-soft: #eef1ff;
+  --cc-accent-line: #bfcaff;
+  --cc-motion: #4f46e5;
+  --cc-motion-soft: #eef0ff;
   --cc-danger: #d93a3a;
   --cc-danger-soft: #fdecec;
   --cc-ok: #12935b;
-  --cc-stage: radial-gradient(120% 90% at 50% 40%, #ffffff 0%, #eef3fe 55%, #e4ebfb 100%);
+  --cc-stage: radial-gradient(120% 90% at 50% 40%, #ffffff 0%, #f3f5fc 60%, #eaedf7 100%);
   --cc-radius: 14px;
   --cc-radius-sm: 10px;
   --cc-backdrop:
-    radial-gradient(900px 520px at 0% -10%, #dfe9ff 0%, transparent 60%),
-    radial-gradient(760px 480px at 100% 0%, #ece6ff 0%, transparent 58%),
-    radial-gradient(700px 520px at 60% 110%, #e4f1ff 0%, transparent 60%),
-    #f4f6fb;
-  --cc-glass: rgba(255, 255, 255, 0.68);
-  --cc-glass-strong: rgba(255, 255, 255, 0.82);
-  --cc-glass-line: rgba(255, 255, 255, 0.9);
-  --cc-glass-edge: rgba(200, 210, 232, 0.55);
-  --cc-glass-blur: blur(18px) saturate(1.5);
-  --cc-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 2px rgba(18, 26, 46, 0.04);
+    radial-gradient(840px 480px at 0% -10%, rgba(59, 91, 253, 0.08) 0%, transparent 62%),
+    radial-gradient(700px 440px at 100% 0%, rgba(79, 70, 229, 0.06) 0%, transparent 58%),
+    #f7f8fb;
+  --cc-glass: rgba(255, 255, 255, 0.82);
+  --cc-glass-strong: rgba(255, 255, 255, 0.94);
+  --cc-glass-line: rgba(255, 255, 255, 0.96);
+  --cc-glass-edge: rgba(15, 17, 23, 0.09);
+  --cc-glass-blur: blur(18px) saturate(1.2);
+  --cc-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(15, 17, 23, 0.05);
 
   display: grid;
   grid-template-columns: 216px minmax(0, 1fr);
@@ -48,35 +47,35 @@
 }
 
 body.theme-dark .cc-shell {
-  --cc-bg: #12151d;
-  --cc-sidebar: #161a24;
-  --cc-surface: #1b202c;
-  --cc-surface-2: #212736;
-  --cc-art: #232a3a;
-  --cc-line: #2a3142;
-  --cc-line-strong: #364056;
-  --cc-ink: #eef1f8;
-  --cc-ink-2: #c6ccda;
-  --cc-muted: #8f98ad;
-  --cc-accent: #5b93ff;
-  --cc-accent-ink: #8db4ff;
-  --cc-accent-soft: rgba(91, 147, 255, 0.14);
-  --cc-accent-line: rgba(91, 147, 255, 0.45);
-  --cc-motion: #a996ff;
-  --cc-motion-soft: rgba(169, 150, 255, 0.14);
+  --cc-bg: #0c0e13;
+  --cc-sidebar: #11131a;
+  --cc-surface: #161922;
+  --cc-surface-2: #1c202c;
+  --cc-art: #202534;
+  --cc-line: #252a38;
+  --cc-line-strong: #32394c;
+  --cc-ink: #f4f6fb;
+  --cc-ink-2: #c5cad8;
+  --cc-muted: #8a92a6;
+  --cc-accent: #6382ff;
+  --cc-accent-ink: #97aeff;
+  --cc-accent-soft: rgba(99, 130, 255, 0.16);
+  --cc-accent-line: rgba(99, 130, 255, 0.45);
+  --cc-motion: #818cf8;
+  --cc-motion-soft: rgba(129, 140, 248, 0.16);
   --cc-danger: #ff7b7b;
   --cc-danger-soft: rgba(255, 123, 123, 0.12);
   --cc-ok: #4fd18f;
-  --cc-stage: radial-gradient(120% 90% at 50% 40%, #2a3245 0%, #1f2534 60%, #1a1f2b 100%);
+  --cc-stage: radial-gradient(120% 90% at 50% 40%, #1d2230 0%, #141822 60%, #0f1219 100%);
   --cc-backdrop:
-    radial-gradient(900px 520px at 0% -10%, rgba(60, 100, 200, 0.22) 0%, transparent 60%),
-    radial-gradient(760px 480px at 100% 0%, rgba(120, 90, 220, 0.16) 0%, transparent 58%),
-    #11141c;
-  --cc-glass: rgba(32, 38, 54, 0.6);
-  --cc-glass-strong: rgba(36, 43, 60, 0.78);
+    radial-gradient(840px 480px at 0% -10%, rgba(59, 91, 253, 0.16) 0%, transparent 60%),
+    radial-gradient(700px 440px at 100% 0%, rgba(79, 70, 229, 0.12) 0%, transparent 58%),
+    #0b0d12;
+  --cc-glass: rgba(20, 23, 32, 0.78);
+  --cc-glass-strong: rgba(24, 28, 38, 0.9);
   --cc-glass-line: rgba(255, 255, 255, 0.06);
-  --cc-glass-edge: rgba(255, 255, 255, 0.08);
-  --cc-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.25);
+  --cc-glass-edge: rgba(255, 255, 255, 0.09);
+  --cc-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 /* Sidebar */

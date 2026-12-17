@@ -27,7 +27,7 @@ export function createAppTray(): Tray {
   }
 
   tray = new Tray(createTrayIcon());
-  tray.setToolTip("OpenPets");
+  tray.setToolTip("Chibi Desk");
   if (!voiceOperationSubscriptionInstalled) {
     voiceOperationSubscriptionInstalled = true;
     subscribePluginVoiceOperation(() => refreshTrayMenu());
@@ -110,7 +110,7 @@ function applyTrayMenu(
   const petVisible = isDefaultPetVisible();
   const menu = Menu.buildFromTemplate([
     {
-      label: "OpenPets",
+      label: "Chibi Desk · Chibi Games",
       enabled: false,
     },
     ...createUpdateMenuItems(icons?.download),
@@ -158,6 +158,11 @@ function applyTrayMenu(
       click: () => openControlCenterWindow("integrations"),
     },
     {
+      label: t("cc.nav.guardian"),
+      ...iconFor("controlCenter"),
+      click: () => openControlCenterWindow("guardian"),
+    },
+    {
       label: t("tray.plugins"),
       ...iconFor("plugin"),
       click: () => openControlCenterWindow("plugins"),
@@ -172,7 +177,7 @@ function applyTrayMenu(
       label: t("tray.website"),
       ...iconFor("externalLink"),
       click: () => {
-        void openExternalUrl("https://openpets.dev/").catch((error: unknown) => {
+        void openExternalUrl("https://github.com/jeanpool0612/openChibi").catch((error: unknown) => {
           warn("tray", "website open failed", { reason: error instanceof Error ? error.message : String(error) });
         });
       },

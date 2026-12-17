@@ -144,7 +144,7 @@ export function normalizeFeedbackDisplayNamePreference(value: unknown): string |
 
 export function normalizeLocalePreference(value: unknown): LocalePreference {
   if (value === "system") return "system";
-  return isSupportedLocale(value) ? value : "system";
+  return isSupportedLocale(value) ? value : "es-419";
 }
 
 export function normalizeCommandPath(value: unknown, requireSafeNodeCommand = false): string | undefined {
@@ -185,7 +185,7 @@ export function createDefaultState(): OpenPetsStateV1 {
     preferences: {
       defaultPetId: builtInPet.id,
       openDefaultPetOnLaunch: true,
-      locale: "system",
+      locale: "es-419",
       appearanceTheme: defaultAppearanceTheme,
       speechBubblesEnabled: true,
       petScale: defaultPetScale,

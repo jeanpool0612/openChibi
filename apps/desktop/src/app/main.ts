@@ -266,9 +266,9 @@ if (!gotSingleInstanceLock) {
 
   app.whenReady().then(async () => {
     initializeLogger();
-    app.setName("OpenPets");
+    app.setName("Chibi Desk");
     if (process.platform === "win32") {
-      app.setAppUserModelId("dev.openpets.app");
+      app.setAppUserModelId("com.chibigames.chibidesk");
     }
     info("app", "startup begin", {
       version: app.getVersion(),
@@ -720,19 +720,19 @@ if (!gotSingleInstanceLock) {
       openControlCenterWindow("pets");
       completeOnboarding();
     }
-    console.log("OpenPets desktop shell ready.");
+    console.log("Chibi Desk desktop shell ready.");
   }).catch(async (error: unknown) => {
     releaseStartupInstallLock();
     logError("app", "startup failed", error);
-    console.error("Failed to start OpenPets desktop shell.", error);
-    const detail = error instanceof Error ? error.message : "The application could not initialize its data.";
+    console.error("Failed to start Chibi Desk desktop shell.", error);
+    const detail = error instanceof Error ? error.message : "No se pudieron inicializar los datos de la aplicación.";
     try {
       const result = await dialog.showMessageBox({
         type: "error",
-        title: "OpenPets could not start",
-        message: "OpenPets could not start",
-        detail: `${detail}\n\nYour data folder and logs are preserved so nothing is lost.`,
-        buttons: ["Quit", "Open Data Folder", "Open Logs"],
+        title: "Chibi Desk no pudo iniciarse",
+        message: "Chibi Desk no pudo iniciarse",
+        detail: `${detail}\n\nTu carpeta de datos y los registros se conservan intactos.`,
+        buttons: ["Salir", "Abrir carpeta de datos", "Abrir registros"],
         defaultId: 0,
         cancelId: 0,
         noLink: true,

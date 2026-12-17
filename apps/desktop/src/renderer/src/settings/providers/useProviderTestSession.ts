@@ -94,7 +94,7 @@ export function useProviderTestSession({
     if (voiceName && !systemVoice) {
       throw new Error(t("settings.providers.modal.test.systemVoiceUnavailable"));
     }
-    const utterance = new SpeechSynthesisUtterance("This is your OpenPets voice preview.");
+    const utterance = new SpeechSynthesisUtterance("Esta es la vista previa de voz de Chibi Desk.");
     if (systemVoice) utterance.voice = systemVoice;
     speechSynthesis.cancel();
     speechSynthesis.speak(utterance);

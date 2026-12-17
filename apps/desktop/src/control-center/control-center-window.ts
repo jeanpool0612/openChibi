@@ -212,7 +212,7 @@ export function openControlCenterWindowTarget(target: ControlCenterRouteTarget):
   // clamp to the work area so it never spawns larger than small laptop screens.
   const { workAreaSize } = screen.getPrimaryDisplay();
   const window = createHardenedBrowserWindow({
-    title: "OpenPets — Control Center",
+    title: "Chibi Desk — Centro de Control",
     width: Math.min(1020, Math.floor(workAreaSize.width * 0.85)),
     height: Math.min(720, Math.floor(workAreaSize.height * 0.85)),
     minWidth: 780,

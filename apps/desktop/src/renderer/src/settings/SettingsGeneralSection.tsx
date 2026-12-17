@@ -4,6 +4,7 @@ import type { ControlCenterApi } from "../../../ipc/control-center-ipc-contract.
 import { useI18n } from "../i18n.js";
 import { Segmented, Select, SettingRow, SettingsGroup, Switch, type ChoiceOption } from "../shell/page-kit.js";
 import { AppLaunchersSection } from "./general/index.js";
+import { SettingsAboutSection } from "./SettingsAboutSection.js";
 import { SettingsUpdatesSection } from "./SettingsUpdatesSection.js";
 import type {
   AppearanceTheme,
@@ -126,6 +127,8 @@ export function SettingsGeneralSection({
       />
 
       <AppLaunchersSection api={api} />
+
+      <SettingsAboutSection version={updateStatus?.currentVersion} />
     </>
   );
 }

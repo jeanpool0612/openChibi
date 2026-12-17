@@ -25,11 +25,11 @@ export type PetAssistantPersonalityPatch = {
 };
 
 export const defaultPetAssistantPersonality: PetAssistantPersonality = Object.freeze({
-  petName: "OpenPets",
-  tone: "Warm and clear",
-  style: "Friendly, grounded, and helpful.",
-  ownerAddress: "there",
-  responseLength: "balanced",
+  petName: "Chibi",
+  tone: "Cercano, conciso y un poco juguetón",
+  style: "Habla siempre en español de España y trata al usuario de tú. Sé breve, directo y simpático, con algún guiño sutil de gato sin pasarte.",
+  ownerAddress: "tú",
+  responseLength: "concise",
 });
 
 export const petAssistantPersonalityLimits = Object.freeze({

@@ -75,9 +75,9 @@ export function AppShell({
     <div className="cc-shell">
       <aside className="cc-sidebar">
         <div className="cc-brand">
-          <img src={logoUrl} alt="" className="cc-brand-logo" />
+          <img src={logoUrl} alt="Chibi Desk" className="cc-brand-logo" />
           <div className="cc-brand-text">
-            <strong>OpenPets</strong>
+            <strong>Chibi Desk</strong>
             <span>{t("cc.nav.subtitle")}</span>
           </div>
         </div>
