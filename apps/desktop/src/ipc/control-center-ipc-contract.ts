@@ -1702,6 +1702,14 @@ export interface ControlCenterInvokeMap {
     readonly args: readonly [filePaths: readonly string[], reason: string];
     readonly result: { readonly movedCount: number; readonly errors: readonly string[]; readonly snapshot: GuardianSnapshot };
   };
+  "openpets:guardian-trash-files": {
+    readonly args: readonly [filePaths: readonly string[], reason: string];
+    readonly result: { readonly trashedCount: number; readonly errors: readonly string[]; readonly snapshot: GuardianSnapshot };
+  };
+  "openpets:guardian-test-smb": {
+    readonly args: readonly [smbPath: string];
+    readonly result: { readonly ok: boolean; readonly message: string; readonly freeSpaceBytes?: number };
+  };
   "openpets:guardian-restore-item": {
     readonly args: readonly [id: string];
     readonly result: { readonly restoredPath: string; readonly snapshot: GuardianSnapshot };
@@ -2011,6 +2019,8 @@ export interface ControlCenterApi {
   readonly cancelGuardianScan: InvokeMethod<"openpets:guardian-cancel-scan">;
   readonly cancelGuardianQuarantine: InvokeMethod<"openpets:guardian-cancel-quarantine">;
   readonly quarantineGuardianFiles: InvokeMethod<"openpets:guardian-quarantine-files">;
+  readonly trashGuardianFiles: InvokeMethod<"openpets:guardian-trash-files">;
+  readonly testGuardianSmb: InvokeMethod<"openpets:guardian-test-smb">;
   readonly restoreGuardianItem: InvokeMethod<"openpets:guardian-restore-item">;
   readonly trashGuardianItem: InvokeMethod<"openpets:guardian-trash-item">;
   readonly trashExpiredGuardianItems: InvokeMethod<"openpets:guardian-trash-expired">;

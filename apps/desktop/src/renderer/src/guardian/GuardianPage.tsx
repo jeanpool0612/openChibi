@@ -54,6 +54,12 @@ type PendingConfirmation =
       readonly files: readonly string[];
     }
   | {
+      readonly kind: "trash-files";
+      readonly title: string;
+      readonly reason: string;
+      readonly files: readonly string[];
+    }
+  | {
       readonly kind: "permanent-delete";
       readonly item: GuardianQuarantineItem;
     }
@@ -234,6 +240,27 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
       return;
     }
 
+    if (current.kind === "trash-files") {
+      await runAction(async () => {
+        const res = await api.trashGuardianFiles(current.files, current.reason);
+        setSnapshot(res.snapshot);
+        setSelectedUnused(new Set());
+        setSelectedLarge(new Set());
+        setPendingConfirm(null);
+        setDoubleConfirmChecked(false);
+        if (res.errors.length > 0) {
+          setError(
+            res.trashedCount > 0
+              ? `Enviados ${res.trashedCount} a Papelera, con errores: ${res.errors.join(" | ")}`
+              : `No se pudo enviar ningún archivo a la Papelera: ${res.errors.join(" | ")}`,
+          );
+        } else {
+          setNotice(`${res.trashedCount} copia(s) enviada(s) a la Papelera de Windows (espacio liberado en la carpeta original).`);
+        }
+      }, `Enviando ${current.files.length} archivo(s) a la Papelera de Windows…`);
+      return;
+    }
+
     if (current.kind === "permanent-delete") {
       await runAction(async () => {
         const next = await api.deleteGuardianItem(current.item.id, true);
@@ -398,6 +425,25 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
               </>
             )}
 
+            {pendingConfirm.kind === "trash-files" && (
+              <>
+                <strong>{pendingConfirm.title}</strong>
+                <p className="guardian-section-sub">
+                  Se enviarán a la <strong>Papelera de Windows</strong> (no es un borrado definitivo; podrás recuperarlos desde la Papelera si los necesitas). La copia marcada como &quot;Se queda en tu PC&quot; no se toca.
+                </p>
+                <ul className="guardian-confirm-files">
+                  {pendingConfirm.files.map((filePath) => <li key={filePath}>{filePath}</li>)}
+                </ul>
+                {busyMessage && <p className="guardian-section-sub"><strong>{busyMessage}</strong></p>}
+                <div className="guardian-row-actions">
+                  <button type="button" className="cc-btn cc-btn-primary" disabled={busy} onClick={() => void executePendingConfirmation()}>
+                    {busy ? "Enviando a Papelera…" : `Confirmar enviar a Papelera (${pendingConfirm.files.length})`}
+                  </button>
+                  <button type="button" className="cc-btn" onClick={handleCancelModal}>Cancelar</button>
+                </div>
+              </>
+            )}
+
             {pendingConfirm.kind === "disable-startup" && (
               <>
                 <strong>¿Desactivar programa de inicio &quot;{pendingConfirm.name}&quot;?</strong>
@@ -545,7 +591,9 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
                     <div>
                       <h3>Duplicados exactos (SHA-256) · {report.duplicates.length}</h3>
                       <p className="guardian-section-sub">
-                        No mueve ni borra nada solo. La copia marcada con &quot;Se queda en tu PC&quot; no se toca; las demás solo irán a tu <strong>{quarantineDestShort}</strong> ({snapshot?.activeQuarantineTarget}) cuando pulses el botón y confirmes (restaurables con 1 clic durante {settings?.quarantineRetentionDays ?? 30} días).
+                        {snapshot?.activeQuarantineKind === "smb"
+                          ? `La copia marcada con ✓ se queda en tu PC; las demás se mueven al servidor SMB (${snapshot.activeQuarantineTarget}) liberando espacio en este PC (restaurables 30 días).`
+                          : "Ahora mismo usas cuarentena local (mismo disco C:). Para liberar espacio real en tu PC con duplicados, envíalos a la Papelera de Windows o configura tu carpeta SMB del servidor en Ajustes."}
                       </p>
                     </div>
                   </button>
@@ -566,19 +614,52 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
                               <span className="guardian-badge is-good">Recuperable: {formatBytes(group.recoverableBytes)}</span>
                             </div>
                             {!isTrialMode && (
-                              <button
-                                type="button"
-                                className="cc-btn"
-                                disabled={busy || toMove.length === 0}
-                                onClick={() => setPendingConfirm({
-                                  kind: "quarantine",
-                                  title: `Mover ${toMove.length} copia(s) duplicada(s) a ${quarantineDestShort}`,
-                                  reason: `Duplicado de ${group.files[0]?.name ?? "archivo"} (se queda en tu PC: ${keepPath})`,
-                                  files: toMove,
-                                })}
-                              >
-                                Enviar {toMove.length} a {quarantineDestShort}…
-                              </button>
+                              <div className="guardian-row-actions">
+                                {snapshot?.activeQuarantineKind === "smb" ? (
+                                  <button
+                                    type="button"
+                                    className="cc-btn cc-btn-primary"
+                                    disabled={busy || toMove.length === 0}
+                                    onClick={() => setPendingConfirm({
+                                      kind: "quarantine",
+                                      title: `Mover ${toMove.length} copia(s) duplicada(s) al servidor SMB`,
+                                      reason: `Duplicado de ${group.files[0]?.name ?? "archivo"} (se queda en tu PC: ${keepPath})`,
+                                      files: toMove,
+                                    })}
+                                  >
+                                    Mover {toMove.length} al servidor (libera PC)…
+                                  </button>
+                                ) : (
+                                  <>
+                                    <button
+                                      type="button"
+                                      className="cc-btn cc-btn-primary"
+                                      disabled={busy || toMove.length === 0}
+                                      onClick={() => setPendingConfirm({
+                                        kind: "trash-files",
+                                        title: `Enviar ${toMove.length} copia(s) duplicada(s) a la Papelera de Windows`,
+                                        reason: `Duplicado de ${group.files[0]?.name ?? "archivo"} (se queda en tu PC: ${keepPath})`,
+                                        files: toMove,
+                                      })}
+                                    >
+                                      Enviar {toMove.length} a Papelera…
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="cc-btn"
+                                      disabled={busy || toMove.length === 0}
+                                      onClick={() => setPendingConfirm({
+                                        kind: "quarantine",
+                                        title: `Mover ${toMove.length} copia(s) duplicada(s) a cuarentena local`,
+                                        reason: `Duplicado de ${group.files[0]?.name ?? "archivo"} (se queda en tu PC: ${keepPath})`,
+                                        files: toMove,
+                                      })}
+                                    >
+                                      Cuarentena local…
+                                    </button>
+                                  </>
+                                )}
+                              </div>
                             )}
                           </div>
                           {group.files.map((file) => {
@@ -1115,6 +1196,7 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
           busy={busy}
           onPatch={handlePatchSettings}
           onPickFolder={async () => (await api.pickGuardianFolder()).path}
+          onTestSmb={(smbPath) => api.testGuardianSmb(smbPath)}
         />
       )}
     </div>

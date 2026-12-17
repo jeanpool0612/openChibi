@@ -224,6 +224,9 @@ const api: ControlCenterApi = {
   cancelGuardianQuarantine: () => invoke("openpets:guardian-cancel-quarantine"),
   quarantineGuardianFiles: (filePaths, reason) =>
     invoke("openpets:guardian-quarantine-files", filePaths, reason),
+  trashGuardianFiles: (filePaths, reason) =>
+    invoke("openpets:guardian-trash-files", filePaths, reason),
+  testGuardianSmb: (smbPath) => invoke("openpets:guardian-test-smb", smbPath),
   restoreGuardianItem: (id) => invoke("openpets:guardian-restore-item", id),
   trashGuardianItem: (id) => invoke("openpets:guardian-trash-item", id),
   trashExpiredGuardianItems: () => invoke("openpets:guardian-trash-expired"),

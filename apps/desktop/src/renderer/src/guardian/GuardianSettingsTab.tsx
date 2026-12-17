@@ -42,15 +42,32 @@ export function GuardianSettingsTab({
   busy,
   onPatch,
   onPickFolder,
+  onTestSmb,
 }: {
   readonly settings: GuardianSettings;
   readonly localQuarantineDir: string;
   readonly busy: boolean;
   readonly onPatch: (patch: GuardianSettingsPatch) => Promise<void>;
   readonly onPickFolder: () => Promise<string | null>;
+  readonly onTestSmb: (smbPath: string) => Promise<{ readonly ok: boolean; readonly message: string }>;
 }) {
   const [smbDraft, setSmbDraft] = useState(settings.smbQuarantinePath);
+  const [smbTestResult, setSmbTestResult] = useState<{ readonly ok: boolean; readonly message: string } | null>(null);
+  const [testingSmb, setTestingSmb] = useState(false);
   const [keywordDraft, setKeywordDraft] = useState("");
+
+  async function handleTestSmb() {
+    setTestingSmb(true);
+    setSmbTestResult(null);
+    try {
+      const result = await onTestSmb(smbDraft);
+      setSmbTestResult(result);
+    } catch (error) {
+      setSmbTestResult({ ok: false, message: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setTestingSmb(false);
+    }
+  }
 
   async function addCustomScanFolder() {
     const picked = await onPickFolder();
@@ -360,18 +377,37 @@ export function GuardianSettingsTab({
               className="guardian-text-input"
               placeholder="\\192.168.1.50\cuarentena"
               value={smbDraft}
-              disabled={busy}
-              onChange={(e) => setSmbDraft(e.target.value)}
+              disabled={busy || testingSmb}
+              onChange={(e) => {
+                setSmbDraft(e.target.value);
+                setSmbTestResult(null);
+              }}
             />
             <button
               type="button"
+              className="cc-btn"
+              disabled={busy || testingSmb || !smbDraft.trim()}
+              onClick={() => void handleTestSmb()}
+            >
+              {testingSmb ? "Probando…" : "Probar conexión SMB"}
+            </button>
+            <button
+              type="button"
               className="cc-btn cc-btn-primary"
-              disabled={busy}
+              disabled={busy || testingSmb}
               onClick={() => void onPatch({ smbQuarantinePath: smbDraft })}
             >
               Guardar ruta SMB
             </button>
           </div>
+          {smbTestResult && (
+            <div className={`guardian-row-meta ${smbTestResult.ok ? "" : ""}`} role="status">
+              <span className={`guardian-badge ${smbTestResult.ok ? "is-good" : "is-danger"}`}>
+                {smbTestResult.ok ? "SMB OK" : "Error SMB"}
+              </span>{" "}
+              {smbTestResult.message}
+            </div>
+          )}
         </div>
       </SettingsGroup>
 

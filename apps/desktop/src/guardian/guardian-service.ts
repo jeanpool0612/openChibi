@@ -1,3 +1,5 @@
+import { constants } from "node:fs";
+import { access, mkdir, stat, statfs } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -21,7 +23,12 @@ import {
   restoreQuarantinedFile,
   trashQuarantinedFile,
 } from "./guardian-quarantine.js";
-import { normalizeComparablePath, type PathSafetyContext } from "./guardian-safety.js";
+import {
+  getForbiddenPathReason,
+  normalizeComparablePath,
+  validateOptionalSmbPath,
+  type PathSafetyContext,
+} from "./guardian-safety.js";
 import { scanUserFiles } from "./guardian-scanner.js";
 import { applyGuardianSettingsPatch, GuardianStore } from "./guardian-store.js";
 import {
@@ -388,6 +395,107 @@ export class PcGuardianService {
     const snapshot = await this.getSnapshot();
     this.#deps.onSnapshotChanged?.(snapshot);
     return { movedCount, errors, snapshot };
+  }
+
+  /**
+   * Moves confirmed files directly to the Windows Recycle Bin (frees space from
+   * user folders when SMB quarantine is not used, while remaining recoverable).
+   */
+  async trashFilesDirectly(
+    filePaths: readonly string[],
+    reason: string,
+  ): Promise<{ readonly trashedCount: number; readonly errors: readonly string[]; readonly snapshot: GuardianSnapshot }> {
+    const settings = this.#store.getState().settings;
+    if (settings.trialMode) {
+      throw new Error("El Guardián está en modo prueba. Desactiva el modo prueba para habilitar acciones.");
+    }
+    const safetyContext = this.#safetyContext(settings);
+    let trashedCount = 0;
+    const errors: string[] = [];
+    const removedNormalized = new Set<string>();
+
+    for (const filePath of filePaths) {
+      try {
+        const forbidden = getForbiddenPathReason(filePath, safetyContext);
+        if (forbidden) {
+          throw new Error(`Operación bloqueada por seguridad: ${forbidden}`);
+        }
+        const info = await stat(filePath);
+        if (!info.isFile()) {
+          throw new Error("Solo se pueden enviar archivos individuales a la Papelera.");
+        }
+        await this.#deps.trashItem(filePath);
+        trashedCount += 1;
+        removedNormalized.add(normalizeComparablePath(filePath));
+        this.#store.update((current) => ({
+          ...current,
+          lastReport: current.lastReport ? pruneFilesFromReport(current.lastReport, removedNormalized) : null,
+        }));
+        this.#recordHistory({
+          action: "trash",
+          mode: "manual",
+          targetPath: filePath,
+          destinationPath: "Papelera de Windows",
+          detail: reason,
+          sizeBytes: info.size,
+          status: "ok",
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        errors.push(`${filePath}: ${message}`);
+        this.#recordHistory({
+          action: "trash",
+          mode: "manual",
+          targetPath: filePath,
+          detail: reason,
+          status: "error",
+          error: message,
+        });
+      }
+    }
+
+    const snapshot = await this.getSnapshot();
+    this.#deps.onSnapshotChanged?.(snapshot);
+    return { trashedCount, errors, snapshot };
+  }
+
+  /** Verifies that an SMB share path is formatted properly, reachable, and writable. */
+  async testSmbConnection(
+    rawPath: string,
+  ): Promise<{ readonly ok: boolean; readonly message: string; readonly freeSpaceBytes?: number }> {
+    let validated: string;
+    try {
+      validated = validateOptionalSmbPath(rawPath);
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : "Ruta SMB no válida." };
+    }
+    if (!validated) {
+      return { ok: false, message: "Escribe primero la ruta SMB (por ejemplo \\\\192.168.1.50\\cuarentena)." };
+    }
+    try {
+      await mkdir(validated, { recursive: true });
+      await access(validated, constants.W_OK);
+      let freeSpaceBytes: number | undefined;
+      try {
+        const fsInfo = await statfs(validated);
+        const bytes = Number(fsInfo.bavail) * Number(fsInfo.bsize);
+        if (Number.isFinite(bytes) && bytes >= 0) freeSpaceBytes = bytes;
+      } catch {
+        freeSpaceBytes = undefined;
+      }
+      const spaceText = freeSpaceBytes !== undefined ? ` (${formatBytesShort(freeSpaceBytes)} libres)` : "";
+      return {
+        ok: true,
+        message: `Conexión SMB correcta y con permiso de escritura en ${validated}${spaceText}.`,
+        ...(freeSpaceBytes !== undefined ? { freeSpaceBytes } : {}),
+      };
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      return {
+        ok: false,
+        message: `No se pudo acceder o escribir en ${validated}. Abre la ruta una vez en el Explorador de Windows para guardar credenciales (${detail}).`,
+      };
+    }
   }
 
   async restoreQuarantineItem(id: string): Promise<{ readonly restoredPath: string; readonly snapshot: GuardianSnapshot }> {

@@ -59,6 +59,19 @@ export function installControlCenterGuardianIpcHandlers(
     return requireService(getService).quarantineFiles(filePaths as string[], safeReason, "manual");
   });
 
+  registerHandle("openpets:guardian-trash-files", async (_event, filePaths: unknown, reason: unknown) => {
+    if (!Array.isArray(filePaths) || filePaths.some((p) => typeof p !== "string" || p.trim() === "")) {
+      throw new Error("Lista de archivos para Papelera no válida.");
+    }
+    const safeReason = typeof reason === "string" && reason.trim() ? reason.trim() : "Duplicado enviado a Papelera";
+    return requireService(getService).trashFilesDirectly(filePaths as string[], safeReason);
+  });
+
+  registerHandle("openpets:guardian-test-smb", async (_event, smbPath: unknown) => {
+    if (typeof smbPath !== "string") throw new Error("Ruta SMB no válida.");
+    return requireService(getService).testSmbConnection(smbPath);
+  });
+
   registerHandle("openpets:guardian-restore-item", async (_event, id: unknown) => {
     if (typeof id !== "string" || !id.trim()) throw new Error("ID de cuarentena no válido.");
     return requireService(getService).restoreQuarantineItem(id);
