@@ -37,12 +37,12 @@ assert.match(workspaceConfig, /supportedArchitectures:[\s\S]*?os:[\s\S]*?- darwi
 assert.match(workspaceConfig, /supportedArchitectures:[\s\S]*?cpu:[\s\S]*?- x64[\s\S]*?- arm64/, "pnpm must install optional sharp binaries for desktop release CPU targets.");
 assert.match(workspaceConfig, /supportedArchitectures:[\s\S]*?libc:[\s\S]*?- glibc/, "pnpm must install optional sharp binaries for Linux glibc release targets.");
 assert.match(packageJson.devDependencies?.["electron-builder"] ?? "", /^\^26\.(?:9|[1-9]\d)\./, "desktop AppImage packaging must use electron-builder 26.9+ for conditional Linux sandbox handling.");
-assert.match(builderConfig, /appId:\s*dev\.openpets\.app/);
-assert.match(builderConfig, /productName:\s*OpenPets/);
-assert.match(builderConfig, /executableName:\s*openpets/, "desktop packages must use a safe executable name for the stricter AppImage toolset.");
+assert.match(builderConfig, /appId:\s*com\.chibigames\.chibidesk/);
+assert.match(builderConfig, /productName:\s*Chibi Desk/);
+assert.match(builderConfig, /executableName:\s*ChibiDesk/, "desktop packages must use the ChibiDesk executable name.");
 assert.match(builderConfig, /output:\s*dist-electron/);
 assert.match(builderConfig, /linux:[\s\S]*?target:[\s\S]*?- AppImage[\s\S]*?- deb[\s\S]*?- rpm[\s\S]*?- tar\.gz/, "desktop Linux packaging must include AppImage, deb, rpm, and tar.gz targets.");
-assert.match(builderConfig, /publish:[\s\S]*?provider:\s*github[\s\S]*?owner:\s*OpenPetsHQ[\s\S]*?repo:\s*openpets/, "desktop packaging must configure GitHub publish metadata so app-update.yml is bundled.");
+assert.match(builderConfig, /publish:[\s\S]*?provider:\s*github[\s\S]*?owner:\s*jeanpool0612[\s\S]*?repo:\s*openChibi/, "desktop packaging must configure GitHub publish metadata so app-update.yml is bundled.");
 assert.doesNotMatch(builderConfig, /no-sandbox/, "desktop packaging must not force --no-sandbox for every Linux AppImage launch.");
 assert.match(builderConfig, /toolsets:\s*\n\s*appimage:\s*1\.0\.3/, "desktop AppImage packaging must use the AppImage 1.0.3 toolset so the launcher can conditionally fall back when Linux sandboxing is unavailable.");
 assert.match(builderConfig, /asar:\s*true/);
@@ -68,6 +68,9 @@ for (const file of expectedPreloadNames) {
 }
 for (const file of ["pet.json", "ball.webp", "thumbnail.webp"]) {
   assertNonEmptyFile(join(appDir, "assets", "built-in-pet", file), `built-in pet asset must exist: ${file}`);
+}
+for (const file of ["pet.json", "thumbnail.webp"]) {
+  assertNonEmptyFile(join(appDir, "assets", "chibi-cat", file), `chibi-cat asset must exist: ${file}`);
 }
 assert.ok(existsSync(join(appDir, "assets", "tray-icon.png")), "tray icon must exist for packaging.");
 assert.ok(existsSync(join(appDir, "assets", "app-icon.icns")), "app icon must exist for packaging.");
@@ -134,6 +137,8 @@ function checkPackageOutput(outputDir: string, target: PackagingTarget): void {
     "/assets/built-in-pet/pet.json",
     "/assets/built-in-pet/ball.webp",
     "/assets/built-in-pet/thumbnail.webp",
+    "/assets/chibi-cat/pet.json",
+    "/assets/chibi-cat/thumbnail.webp",
   ]) {
     assert.ok(packagedEntries.includes(entry), `packaged app.asar is missing a required resource: ${entry}`);
   }

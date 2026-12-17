@@ -596,7 +596,7 @@ export function PanelPage({
 
             <div className="panel-version-foot">
               <span>VERSIÓN</span>
-              <strong>Chibi Desk v{summary?.appVersion ?? "5.0.0"}</strong>
+              <strong>Chibi Desk v0.1.0</strong>
             </div>
           </section>
         </div>

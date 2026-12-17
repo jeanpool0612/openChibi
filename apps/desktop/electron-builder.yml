@@ -1,16 +1,16 @@
-appId: dev.openpets.app
-productName: OpenPets
-executableName: openpets
+appId: com.chibigames.chibidesk
+productName: Chibi Desk
+executableName: ChibiDesk
 protocols:
-  - name: OpenPets Teams enrollment
+  - name: Chibi Desk protocol
     schemes:
       - openpets
-copyright: Copyright © 2026 OpenPets
+copyright: Copyright © 2026 Chibi Games (basado en OpenPets, licencia MIT)
 
 directories:
   output: dist-electron
 
-artifactName: OpenPets-${version}-${os}-${arch}.${ext}
+artifactName: Chibi-Desk-0.1.0-${os}-${arch}.${ext}
 
 files:
   - dist/**
@@ -40,8 +40,8 @@ npmRebuild: false
 afterPack: ./scripts/prune-sharp-binaries.cjs
 publish:
   provider: github
-  owner: OpenPetsHQ
-  repo: openpets
+  owner: jeanpool0612
+  repo: openChibi
   releaseType: release
 
 toolsets:
@@ -69,10 +69,18 @@ win:
   verifyUpdateCodeSignature: false
 
 nsis:
-  artifactName: OpenPets-${version}-win-${arch}-setup.${ext}
+  artifactName: Chibi-Desk-0.1.0-win-${arch}-setup.${ext}
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
+  shortcutName: Chibi Desk
+  uninstallDisplayName: Chibi Desk
+  installerIcon: assets/app-icon.ico
+  uninstallerIcon: assets/app-icon.ico
+  installerHeaderIcon: assets/app-icon.ico
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  language: 3082
 linux:
   icon: assets/app-icon.png
   target:

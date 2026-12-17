@@ -5,7 +5,7 @@ import { SettingRow, SettingsGroup } from "../shell/page-kit.js";
 
 /** Branding, privacy, and mandatory MIT attribution section inside Settings > General. */
 export function SettingsAboutSection({ version }: { readonly version?: string }) {
-  const versionLabel = version ? `v${version}` : "Desarrollo";
+  const coreLabel = version ? ` (núcleo OpenPets ${version})` : "";
 
   return (
     <SettingsGroup
@@ -14,7 +14,7 @@ export function SettingsAboutSection({ version }: { readonly version?: string })
     >
       <SettingRow
         label="Chibi Desk"
-        description={`Versión ${versionLabel} · Creado por Jeanpool Figueroa (Chibi Games)`}
+        description={`Versión v0.1.0${coreLabel} · Creado por Jeanpool Figueroa (Chibi Games)`}
         control={(
           <img
             src={logoUrl}

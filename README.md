@@ -1,324 +1,151 @@
 <p align="center">
-  <img src="assets/openpets.png" alt="OpenPets desktop companion platform" width="100%" />
+  <img src="apps/desktop/assets/app-icon.png" alt="Logo de Chibi Desk" width="128" />
+</p>
+
+<h1 align="center">Chibi Desk</h1>
+
+<p align="center">
+  <strong>Compañero de escritorio con IA local y Guardián del PC para Windows 11.</strong><br />
+  <sub>Desarrollado por <strong>Chibi Games</strong> (Jeanpool Figueroa) · Basado en <a href="https://github.com/alvinunreal/openpets">OpenPets</a> (licencia MIT)</sub>
 </p>
 
 <p align="center">
-  <strong>A desktop companion platform with pets, plugins, and optional local agent integrations.</strong>
-</p>
-
-<p align="center">
-  OpenPets puts an animated companion on your desktop, then lets plugins turn it into a focus buddy, reminder system, tiny game, launcher, or coding-agent sidekick.
-</p>
-
-<p align="center">
-  <img src="assets/intro.png" alt="OpenPets reacting across multiple coding agent sessions" width="100%" />
-</p>
-
-<div align="center">
-  <p><sub>by <b>Boring Dystopia Development</b></sub></p>
-  <p>
-    <a href="https://boringdystopia.ai/"><img src="https://img.shields.io/badge/boringdystopia.ai-111111?style=for-the-badge&logo=vercel&logoColor=white" alt="boringdystopia.ai"></a>&nbsp;
-    <a href="https://t.me/boringdystopiadevelopment"><img src="https://img.shields.io/badge/Telegram-Join%20channel-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Join channel"></a>&nbsp;
-  </p>
-</div>
-
-<p align="center">
-  Read this in: <a href="README.md">English</a> | <a href="README.ja.md">日本語</a> | <a href="README.ko.md">한국어</a> | <a href="README.zh-Hans.md">简体中文</a> | <a href="README.zh-Hant.md">繁體中文</a> | <a href="README.pt-BR.md">Português (Brasil)</a> | <a href="README.es-419.md">Español (LatAm)</a>
+  <img src="https://img.shields.io/badge/Windows-11-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Windows 11" />
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-v0.1.0-4f46e5?style=flat-square" alt="Versión v0.1.0" />
+  <img src="https://img.shields.io/badge/Licencia-MIT-10b981?style=flat-square" alt="Licencia MIT" />
+  <img src="https://img.shields.io/badge/IA-100%25%20Local-111827?style=flat-square" alt="IA local" />
 </p>
 
 ---
 
-## Download OpenPets
+## ¿Qué es Chibi Desk?
 
-**[Download the latest OpenPets desktop release](https://github.com/OpenPetsHQ/openpets/releases/latest)** and launch it. A pet appears immediately; no agent setup required.
+**Chibi Desk** es una aplicación de escritorio para Windows 11 que coloca a **Chibi**, un gato negro minimalista animado, sobre tu escritorio. Combina una mascota interactiva, un **asistente de IA local** con respuestas en tiempo real, un **Guardián del PC** para mantener el equipo limpio de forma segura y el ecosistema de **plugins de bienestar** de OpenPets v5.
 
-- **Desktop pets**: animated companions that idle, wander, react, and keep your workspace from feeling empty.
-- **Official plugins**: focus timers, reminders, mood check-ins, mini games, launch shortcuts, hydration nudges, and virtual-pet stats.
-- **Plugin SDK v3**: a sandboxed JavaScript/TypeScript runtime for building new pet abilities with permissions, quotas, storage, schedules, commands, panels, events, audio, notifications, and more.
-- **Optional agent layer**: Claude Code, OpenCode, Cursor, Devin, Pi, and MCP clients can drive local pet reactions without exposing prompts, code, paths, logs, or secrets in speech bubbles.
+### Características principales
+
+- **Mascota propia (Chibi):** gato negro vectorial con borde blanco fino para fondos oscuros, animaciones fluidas (caminar, pensar, escuchar, hablar, saludar, celebrar, descansar) y opción de cambiar también a **Hoodie Cat**.
+- **Comunicación por nubecitas sin ruido:** sobre el escritorio Chibi comunica estados con pequeñas nubecitas de iconos (`···`, `!`, `⚠`, `✓`, `♥`, `✕`) sin llenar la pantalla de texto; al hacer clic en la nube o en el botón fijo de chat se abre la conversación.
+- **Panel de inicio:** vista general con estadísticas de actividad, reacciones recientes, últimas conversaciones con Chibi y estado en vivo de la IA, el Guardián del PC y los plugins activos.
+- **Asistente de IA local (streaming):** chat compacto junto a la mascota y chat completo en el Centro de Control, compatible con **Strata**, **Ollama**, **LM Studio** y cualquier endpoint compatible con OpenAI, con streaming progresivo, timeouts largos y soporte de `reasoning_effort`.
+- **Asistente de primer arranque para IA local:** detecta servicios ya activos y analiza tu hardware (GPU, VRAM, RAM y espacio libre) para recomendar e instalar la mejor configuración local sin complicaciones.
+- **Guardián del PC:** escaneo local determinista de duplicados (SHA-256), archivos grandes, archivos sin usar, programas de inicio y procesos sospechosos, con cuarentena local o en carpeta compartida SMB verificada por hash.
+- **Plugins de OpenPets v5:** conserva los plugins oficiales de bienestar y productividad (Focus Buddy, Reminders, Virtual Pet, System Resources, Launch Buddy, Fortune Cookie, Spotify Buddy, etc.).
+- **Privacidad por defecto:** interfaz en español, credenciales cifradas con `safeStorage` de Windows, sin telemetría, sin anuncios ni comprobaciones automáticas hacia servidores externos de OpenPets.
 
 ---
 
-## Star OpenPets
+## Aspecto visual y nubecitas
 
-If OpenPets makes your coding setup or desktop workspace a little more fun, please give the repo a star.
+Chibi utiliza nubecitas de iconos simples en blanco y negro encima de la cabeza para avisarte sin interrumpirte:
 
 <p align="center">
-  <img src="assets/star-repo.gif" alt="Starring the OpenPets repository" width="100%" />
+  <img src="assets/chibi-clouds.png" alt="Chibi y catálogo de nubecitas de iconos" width="820" />
 </p>
+
+| Nubecita | Significado |
+| :---: | :--- |
+| `···` | Pensando o generando respuesta de la IA |
+| `!` | Quiere tu atención o tiene una respuesta lista para leer |
+| `⚠` | Aviso o alerta del Guardián del PC o del sistema |
+| `✓` | Tarea o acción completada correctamente |
+| `♥` | Estado feliz / interacción positiva |
+| `✕` | Error de conexión con la IA o incidencia en una tarea |
+
+> **Nota sobre capturas:** el repositorio incluye los activos visuales de Chibi y sus nubecitas. Las capturas del Centro de Control (Panel, Guardián del PC y Asistente de IA local) pueden añadirse en `assets/` sin exponer archivos personales.
 
 ---
 
-## For Users: Getting Started
+## Cómo instalar en Windows 11
 
-You do not need to be a developer or connect any AI agents to enjoy OpenPets. The desktop app is fully functional out of the box with the official plugin lineup.
+### Opción 1 — Instalador `.exe` (recomendado)
 
-### 1. Install OpenPets Desktop
+1. Descarga **`Chibi-Desk-0.1.0-win-x64-setup.exe`** desde la sección [Releases](https://github.com/jeanpool0612/openChibi/releases).
+2. Ejecuta el instalador y sigue el asistente en español (puedes elegir la carpeta de instalación y crear acceso directo en el escritorio y Menú Inicio).
+3. Al abrir **Chibi Desk** por primera vez aparecerá Chibi en el escritorio y el **Asistente de IA local** para dejarlo listo en pocos minutos.
 
-Download the package for your operating system from [OpenPets Releases](https://github.com/OpenPetsHQ/openpets/releases/latest), or use the community-maintained AUR package on Arch-based Linux:
+> **Aviso de Windows SmartScreen:** al ser una aplicación de código abierto sin certificado de firma comercial, Windows puede mostrar *"Windows protegió su PC"*. Haz clic en **Más información → Ejecutar de todas formas** si has descargado el instalador desde el repositorio oficial.
 
-- **macOS Apple Silicon**: `OpenPets-*-mac-arm64.dmg`
-- **macOS Intel**: `OpenPets-*-mac-x64.dmg`
-- **Windows**: `OpenPets-*-win-x64-setup.exe`
-- **Linux**: `OpenPets-*-linux-x86_64.AppImage`
-- **Arch Linux / CachyOS**: Install the [community-maintained `openpets-bin` AUR package](https://aur.archlinux.org/packages/openpets-bin) by [@pinoybear](https://github.com/pinoybear) with `paru -S openpets-bin` (or `yay -S openpets-bin`).
+### Opción 2 — Compilar desde el código fuente
 
-> Note: Windows release installers are signed. macOS builds may still be unsigned and can trigger a security warning; if macOS blocks execution, remove the quarantine flag via terminal:
-> ```bash
-> xattr -dr com.apple.quarantine /Applications/OpenPets.app
-> ```
+Requisitos: **Windows 11**, **Node.js 20+** y **pnpm 11+**.
 
-### 2. Manage and Customize Pets
-
-Browse installed pets, preview their animation frames, and configure which pet monitors each workspace or agent window from the built-in **Pet Gallery**.
-
-<p align="center">
-  <img src="assets/manage-pets.png" alt="Managing pets in the OpenPets desktop app" width="100%" />
-</p>
-
-### 3. Enable Official Plugins
-
-OpenPets v3 ships with a modular **Official Plugin Catalog**. Enable or configure plugins via the desktop Control Center to add focus timers, reminders, and mini interactive games.
-
-#### Shipped official lineup
-
-- **Day Routine**: Tracks habits and reminds you to stretch or step away.
-- **Focus Buddy**: Pomodoro-style focus timers to manage work cycles.
-- **Fortune Cookie**: Cracks open randomized daily advice and wisdom.
-- **Launch Buddy**: Allows registering shortcut commands to quickly open local folders, projects, or applications.
-- **Magic 8 Ball**: Ask questions and receive playful, randomized answers from your pet.
-- **Mood Check-in**: Periodically checks in on your mood to support emotional well-being.
-- **Reminders**: Renders snoozeable, bell-alert notifications with custom audio tones.
-- **Virtual Pet**: Turns your desktop companion into a Tamagotchi-style pet with hunger, affection, and energy levels tracked via a live status pin.
-- **Water Reminder**: Keeps you hydrated with regular, customizable drinking prompts.
-
----
-
-## Plugin Platform & SDK v3
-
-The OpenPets plugin system offers a secure, developer-friendly SDK (`@open-pets/plugin-sdk`) for creating custom companion behavior.
-
-### Security & Architecture
-- **Sandboxed Runtime**: Each JS plugin runs inside a sandboxed BrowserWindow host environment.
-- **Host-Rendered UI**: Plugins describe actions, HUDs, and notifications; the desktop host renders them. HTML/JS code cannot render raw HTML or execute arbitrary scripting inside a pet window.
-- **Permissions Model**: Permissions must be declared in the manifest and approved by the user at install. Flagged sensitive APIs (like `voice:listen`, `clipboard`, and `pet:speak:dynamic`) require explicit consent toggles.
-- **SSRF & Private Host Guards**: Network fetch requests are limited to developer-declared hostnames and guarded against local SSRF.
-
-### The SDK surface (`ctx`)
-Plugins hook into the desktop environment via the `ctx` object, exposing:
-- `ctx.pets` / `ctx.pet`: Manage default and spawned pet instances: spawn, move, animate, and react.
-- `ctx.ui`: Alerts, transient/pinned bubbles, custom menus, panels, and status HUDs. Pinned mini HUD bubbles support compact 2x2 grid layouts with progress bars, such as Virtual Pet stats.
-- `ctx.audio`: Trigger host-managed alert tones or user-imported custom audio.
-- `ctx.schedule`: Set precise timer hooks (`once`, `every`, `daily`, `cron`, `at`).
-- `ctx.ai` / `ctx.secrets`: Hook into the user's host-configured AI provider (Anthropic, OpenAI, Ollama) without exposing API keys to the plugin source.
-- `ctx.storage`: Simple JSON key-value store with change subscriptions.
-- Other APIs: `events`, `assets`, `bus`, `net` (with streaming support), `notify`, `voice` (TTS & push-to-talk STT), `auth` (PKCE browser flow), `files` (secure picked OS dialogs), `system`, `commands`, `status`, and `log`.
-
-### Developer Tools & Commands
-
-Create, validate, and test plugins using the official CLI.
-
-#### 1. Scaffold a new plugin
-Create a template from any of the official layouts (`blank`, `reminder`, `ambient`, `ai-chat`, `tamagotchi`, `calendar`):
-```bash
-npx @open-pets/cli plugin new "My Plugin" --template tamagotchi
-```
-
-#### 2. Validate
-Verify manifest layout, permissions, and configuration schemas before packing:
-```bash
-npx @open-pets/cli plugin validate ./my-plugin
-```
-
-#### 3. Test harness
-Write deterministic tests without launching the desktop app. Using `@open-pets/plugin-sdk/testing`'s `createTestHarness`, you can mock the host, advance clocks, trigger actions, and verify reactions:
-```javascript
-import { createTestHarness } from "@open-pets/plugin-sdk/testing";
-import { register } from "./index.js";
-
-const h = createTestHarness(register, { permissions: ["pet:speak", "schedule"] });
-await h.start();
-h.expectScheduled("decay");
-await h.clock.advance("30m");
-h.expectSpoke(/need attention/i);
-```
-Run plugin tests from your plugin project:
-```bash
-npm test
-```
-
----
-
-## Advanced: Agent Integrations
-
-If you want your development agent to drive your desktop companion, OpenPets provides an optional local MCP (Model Context Protocol) integration layer.
-
-<p align="center">
-  <img src="assets/integrations.png" alt="OpenPets desktop integrations screen" width="100%" />
-</p>
-
-### How it works
-When you configure an agent, OpenPets exposes standard MCP tools. The agent can trigger animations, change status, and display text bubbles locally:
-1. **Claude Code**: Installs OpenPets MCP, memory instructions in `~/.claude/CLAUDE.md`, and hooks in `~/.claude/settings.json`.
-2. **OpenCode**: Installs OpenPets MCP, custom project instruction files, and the `@open-pets/opencode` automatic hook plugin.
-3. **Devin Desktop + Devin CLI**: Adds OpenPets MCP to the shared `~/.config/devin/mcp_config.json` plus lifecycle hooks for both (`openpets configure --agent devin`).
-4. **Cursor / Other MCP Clients**: Register OpenPets as a stdio or Streamable HTTP MCP server.
-
-<p align="center">
-  <img src="assets/claude.png" alt="Claude Code integration with OpenPets" width="100%" />
-</p>
-
-### Diagnose your setup
-Check whether the Claude hook and project Cursor MCP integrations are installed, need an update, or are broken, and whether the desktop app is reachable:
-```bash
-npx @open-pets/cli doctor
-```
-Pass `--cwd <path>` to inspect a different project's `.cursor/mcp.json`, or `--json` for machine-readable output. The command exits non-zero only when an integration is broken, so it is safe to run before reporting a bug.
-
-### MCP Server Configuration
-To run OpenPets as an MCP tool, add the server to your agent's configuration:
-```json
-{
-  "mcpServers": {
-    "openpets": {
-      "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "@open-pets/mcp@latest"]
-    }
-  }
-}
-```
-*Tip: To target a specific pet, pass the `--pet <petId>` argument.*
-
-For several local MCP clients that should share one process and the desktop's
-default-pet lease, start one shared server with
-`npx @open-pets/mcp@latest --transport http --port 7901`. Configure each client
-to use `http://127.0.0.1:7901/mcp` and the bearer token printed to stderr. If
-you set `OPENPETS_MCP_HTTP_TOKEN`, provide that value to clients; the server
-does not print configured tokens.
-HTTP mode binds only to loopback, checks `Host` and `Origin`, sends no CORS
-headers, and shares the default pet. Use stdio with `--pet <petId>` for
-per-session targeting. Set `OPENPETS_MCP_HTTP_TOKEN` to reuse a bearer token
-after restarting the shared server.
-
-### Available MCP Tools
-- `openpets_status`: Retrieve target pet ID and check runtime connectivity.
-- `openpets_react`: Set pet reaction animations (e.g., `thinking`, `editing`, `testing`, `success`, `error`).
-- `openpets_say`: Display a short speech bubble.
-
-### Local Privacy & Safety
-- All automated reactions run on static local triggers (e.g., when a command runs or a file is written).
-- Speech content is validated to prevent leaking sensitive variables, paths, secrets, or multiline code snippets.
-- Real-time interaction requires a local discovery token write/read, protecting the IPC bridge from external network triggers.
-
----
-
-## Development Workspace
-
-For contributing to the OpenPets codebase, testing changes, or building the desktop packages locally.
-
-### Prerequisites
-- **Node.js**: version 20 or higher
-- **pnpm**: version 11 or higher
-- **TypeScript**: compiler support
-
-### Commands
-
-Install project workspace dependencies:
-```bash
+```powershell
+git clone https://github.com/jeanpool0612/openChibi.git
+cd openChibi
 pnpm install
-```
 
-Launch the Electron application in local developer mode:
-```bash
+# Arrancar en modo desarrollo
 pnpm dev:desktop
-```
 
-Launch with live official plugins loaded and monitored:
-```bash
-pnpm dev:desktop:plugins
-```
-
-Run workspace typechecking, code-conformance validations, and tests:
-```bash
-pnpm check
-pnpm typecheck
-pnpm test
-```
-
-Package the desktop application:
-```bash
-# Build & package into target OS directory
-pnpm package:desktop:dir
-
-# Build & package into final installer / setup archives
-pnpm package:desktop
-```
-
-### Workspace Structure
-```text
-apps/desktop              Electron desktop application
-packages/client           @open-pets/client (IPC helper library)
-packages/mcp              @open-pets/mcp (Model Context Protocol stdio server)
-packages/claude           @open-pets/claude (Claude integrations, memory, & hooks)
-packages/opencode         @open-pets/opencode (OpenCode plugins & instruction configs)
-packages/pi               @open-pets/pi (Pi CLI extension integration)
-packages/devin            @open-pets/devin (Devin Desktop + Devin CLI MCP config & hooks)
-packages/agent-events     Shared sanitizers and events helper package
-packages/cli              @open-pets/cli (User entry point CLI for configuration & scaffolding)
-packages/sdk              @open-pets/plugin-sdk (Plugin SDK v3 declarations & testing harness)
-packages/pet-format       @open-pets/pet-format (Pet manifest and schema types)
-plugins/official          Official first-party plugin workspace (bundled with host catalog)
-docs/                     Technical specifications and architecture documentation
+# Generar el instalador Windows (.exe) en apps/desktop/dist-electron/
+pnpm --filter @open-pets/desktop package
 ```
 
 ---
 
-## Documentation
+## Cómo configurar la IA local (Asistente de primer arranque)
 
-Explore detailed architectural and platform documentation inside the `docs/` folder:
-- [`docs/architecture.md`](docs/architecture.md) - The one-page mental model: runtime topology, package spine, end-to-end flows.
-- [`docs/desktop.md`](docs/desktop.md) - The Electron app: process model, tray-first UX, Control Center, security model.
-- [`docs/agent-integrations.md`](docs/agent-integrations.md) - How Claude Code, MCP, OpenCode, Cursor, Devin, and Pi are configured.
-- [`docs/plugins.md`](docs/plugins.md) - Plugin platform SDK v3 manifest, permissions, and sandboxed runtime.
-- [`docs/sdk.md`](docs/sdk.md) - Public SDK v3 contract for plugin authors: capability namespaces, permission surface, test harness.
-- [`docs/catalog.md`](docs/catalog.md) - Pet and plugin catalog contracts: v3/v2, pagination, install artifacts.
-- [`docs/development.md`](docs/development.md) - Developer experience: monorepo layout, command surface, dev modes.
-- [`docs/testing-and-validation.md`](docs/testing-and-validation.md) - Quality gates: behavior tests, runtime checks, release validators.
-- [`docs/release.md`](docs/release.md) - Application packaging and release processes.
+Chibi Desk incluye un **Asistente de configuración de IA local** pensado tanto para quien tiene un portátil normal como para quien usa un PC con GPU dedicada o un servidor en casa. **No instala ni descarga nada sin tu confirmación explícita** y puede abrirse de nuevo en cualquier momento desde **Centro de Control → Configuración → General** (o desde el **Panel**).
+
+### 1. Detección automática
+Al abrirse, el asistente comprueba si ya tienes una IA local en marcha en tu equipo:
+- **Strata** (`http://127.0.0.1:8080/health`)
+- **Ollama** (`http://127.0.0.1:11434`)
+- **LM Studio** (`http://127.0.0.1:1234`)
+
+Si detecta un servicio activo, te ofrece conectarlo en un solo clic.
+
+### 2. Instalación guiada según tu hardware
+Si no hay ninguna IA local corriendo, el asistente inspecciona tu GPU, VRAM, RAM y espacio disponible en disco y te sugiere la opción adecuada con tamaño estimado de descarga, comprobación de espacio, pausa y reintento:
+
+| Perfil de equipo | Motor sugerido | Modelos recomendados | Notas |
+| :--- | :--- | :--- | :--- |
+| **Portátil normal (≥ 12 GB RAM)** | **Ollama** (`winget`) | `ministral-3:3b` *(recomendado)* · `qwen3.5:4b` *(opcional con razonamiento)* | Buen nivel de español y respuesta ágil en portátil |
+| **Portátil ligero (< 12 GB RAM)** | **Ollama** (`winget`) | `qwen3.5:2b` | Consumo reducido de memoria |
+| **Equipo potente (NVIDIA ≥ 6 GB VRAM y ≥ 24 GB RAM)** | **Strata** (`winget install --id Niko1221.Strata`) | `inkling-2-mini` `sq-10` *(por defecto)* · `sq-15` *(con ≥ 28 GB RAM)* | Contexto 32k, 1 petición paralela (~8 tokens/s en RTX 3050 6 GB) |
+
+En equipos con **Strata**, el asistente planifica la descarga, comprueba la versión instalada (`strata --version`, avisando si `winget` instala una versión anterior a `0.2.31`), descarga/arranca el preset **`Chibi`** y recupera automáticamente la clave local:
+
+```powershell
+# Ver plan sin descargar
+strata launch --plan --family inkling-2-mini --model sq-10 --context 32k --parallel 1 --output json
+
+# Instalar y arrancar guardando el preset "Chibi"
+strata launch --family inkling-2-mini --model sq-10 --context 32k --parallel 1 --vision cpu --access local --port 8080 --save-preset "Chibi" --yes --no-tui
+
+# Siguientes arranques, estado y clave
+strata launch --preset Chibi --no-tui
+strata launch --status
+strata launch --show-key --preset Chibi
+```
+
+### 3. Conectar a un servidor en tu red (ej. servidor Strata)
+Si prefieres ejecutar la IA en otro equipo de tu red local (por ejemplo, un servidor Ubuntu con Strata):
+
+1. Elige **Conectar a un servidor** en el asistente (o ve a **Centro de Control → Asistente → Proveedores**).
+2. Introduce la URL base compatible con OpenAI (por ejemplo, `http://192.168.1.50:8080/v1`), el nombre del modelo (por ejemplo, `inkling-2-mini-sq-15`) y tu API key.
+3. La clave se guarda cifrada localmente mediante `safeStorage` de Electron (nunca en texto plano en el código).
+4. Opcionalmente ajusta `reasoning_effort` (`low` o `none`) para respuestas más rápidas y streaming fluido en el chat de Chibi.
+
+### 4. Usar Chibi Desk sin IA ("Ahora no")
+Puedes omitir la configuración de IA. La mascota, el Panel, el Guardián del PC y todos los plugins de bienestar funcionan con normalidad; si algún día falla la conexión con la IA, Chibi muestra una nubecita `✕` explicándolo sin bloquear la app.
 
 ---
 
-## Ownership & Promise
+## Guardián del PC y seguridad
 
-OpenPets is developed and maintained by [Boring Dystopia Development](https://boringdystopia.ai/). No foundation, no investors, no hidden agenda — an open project with a named owner. The deal, stated plainly:
+El **Guardián del PC** analiza tu equipo con código 100 % determinista y, si tienes IA configurada, la utiliza únicamente para explicar hallazgos y sugerir recomendaciones a partir de un **resumen compacto** (nombre, ruta, tamaño y firma; nunca envía el contenido de tus archivos).
 
-- **The code is MIT, and stays MIT.** Fork it, ship it, remix it, hatch your own pets.
-- **Local-first, forever.** No accounts, no sign-ups, no central AI server. AI features run through connections *you* configure, with *your* keys, on *your* machine.
-- **The catalog is a convenience, not a leash.** Pets and plugins are fetched from `openpets.dev`, but the app is fully functional without it.
-- **Users are not the business.** OpenPets will never paywall core features, the plugin SDK, or agent integrations — and it will never sell you content you could make yourself for free.
-
-If you want to support the project: star the repo, hatch a pet, share it with a friend.
+- **Qué analiza:** duplicados exactos (tamaño + SHA-256), archivos grandes, archivos sin usar (usando la fecha más reciente entre modificación y acceso), programas de inicio de Windows y procesos sospechosos.
+- **Confirmación y control:** por defecto empieza en modo de comprobación y **Preguntar siempre** para cada acción; el modo de actuación se configura por separado y el historial registra cada movimiento para restaurar archivos en un clic.
+- **Cuarentena segura (local o SMB):** antes de mover comprueba espacio libre y verifica el hash SHA-256 en destino; tras los días configurados (por defecto 30 días) los elementos vencidos se pueden revisar o enviar a la papelera.
+- **Carpetas protegidas:** excluye automáticamente carpetas del sistema (`C:\Windows`, `Program Files`, `ProgramData`), repositorios/proyectos (`.git`, `node_modules`) y cualquier carpeta o palabra clave que protejas.
 
 ---
 
-## Safety and Privacy
+## Atribución y licencia
 
-- **Local-Only**: OpenPets IPC works using a local socket/named pipe, secured with a per-run random security token.
-- **SSRF Safety**: Plugin network connections are restricted to approved domains and blocked from local network/private IP access.
-- **Dynamic Content Sanitization**: Any dynamic AI-speech text runs through strict local filters to redact paths, URLs, secrets, or multiline code snippets.
-- **Sensitive Permission Consent**: Features accessing clipboard, microphone, or dynamic AI responses are off by default and require explicit user opt-in.
+> Basado en **[OpenPets](https://github.com/alvinunreal/openpets)** ([OpenPetsHQ/openpets](https://github.com/OpenPetsHQ/openpets)) de **alvinunreal** (licencia MIT).
 
----
-
-## Code signing policy
-
-OpenPets Windows release artifacts are built only by the project's GitHub Actions trusted-build workflow and signed through the configured SignPath release policy. The canonical public policy is [openpets.dev/code-signing-policy](https://openpets.dev/code-signing-policy).
-
-- **Maintainer, committer, reviewer, and signing approver:** [Alvin Unreal](https://github.com/alvinunreal).
-- **Review:** Changes to release workflows, signing configuration, or Windows packaging require maintainer review before release approval.
-- **Scope:** SignPath signing is limited to official OpenPets open-source release artifacts.
-- **Signing ops:** The SignPath GitHub workflow may pause on release-signing requests that need approver review; approvals must be completed in the SignPath dashboard before publishing proceeds.
-- **Privacy:** See the [Privacy & network behaviour policy](https://openpets.dev/privacy).
-
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+Este proyecto se distribuye bajo la **Licencia MIT** y conserva íntegramente el aviso de copyright y licencia original en el archivo [`LICENSE`](LICENSE).

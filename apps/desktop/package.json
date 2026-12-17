@@ -2,14 +2,14 @@
   "name": "@open-pets/desktop",
   "version": "5.0.0",
   "private": true,
-  "description": "OpenPets tray-first desktop companion app.",
+  "description": "Chibi Desk — Compañero de escritorio con IA local y Guardián del PC para Windows 11 (Chibi Games).",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/OpenPetsHQ/openpets.git",
+    "url": "git+https://github.com/jeanpool0612/openChibi.git",
     "directory": "apps/desktop"
   },
-  "author": "OpenPets",
+  "author": "Jeanpool Figueroa (Chibi Games)",
   "type": "module",
   "main": "dist/app/bootstrap.js",
   "scripts": {
