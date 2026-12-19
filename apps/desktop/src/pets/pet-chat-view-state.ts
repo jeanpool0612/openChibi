@@ -27,9 +27,9 @@ export function deriveTalkButtonPresentation(snapshot: TalkSnapshot | null | und
       disabled: false,
       active: false,
       processing: false,
-      label: "Talk",
-      ariaLabel: "Talk to companion",
-      title: "Talk to companion",
+      label: "Hablar",
+      ariaLabel: "Hablar con tu mascota",
+      title: "Hablar con tu mascota",
     };
   }
 
@@ -39,19 +39,19 @@ export function deriveTalkButtonPresentation(snapshot: TalkSnapshot | null | und
       disabled: false,
       active: true,
       processing: false,
-      label: "Stop recording and send",
-      ariaLabel: "Stop recording and send",
-      title: "Stop recording and send",
+      label: "Detener y enviar",
+      ariaLabel: "Detener grabación y enviar",
+      title: "Detener grabación y enviar",
     };
   }
 
   const label = snapshot?.activity === "speaking"
-    ? "Speaking..."
+    ? "Hablando…"
     : snapshot?.activity === "thinking"
-      ? "Thinking..."
+      ? "Pensando…"
       : snapshot?.activity === "acting"
-        ? "Acting..."
-        : "Processing...";
+        ? "Actuando…"
+        : "Procesando…";
 
   return {
     action: "none",
@@ -122,9 +122,14 @@ export function shouldShowPromptSuggestions(
 
 export function assistantDisplayName(displayName?: unknown, assetName?: unknown): string {
   for (const value of [displayName, assetName]) {
-    if (typeof value === "string" && value.trim().length > 0) return value.trim();
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      if (trimmed.length > 0 && trimmed.toLowerCase() !== "openpets" && trimmed.toLowerCase() !== "openpets pet") {
+        return trimmed;
+      }
+    }
   }
-  return "Assistant";
+  return "Chibi";
 }
 
 export type ChatDraftState = {

@@ -27,10 +27,57 @@ export type PetAssistantPersonalityPatch = {
 export const defaultPetAssistantPersonality: PetAssistantPersonality = Object.freeze({
   petName: "Chibi",
   tone: "Cercano, conciso y un poco juguetón",
-  style: "Habla siempre en español de España y trata al usuario de tú. Sé breve, directo y simpático, con algún guiño sutil de gato sin pasarte.",
+  style: "Responde siempre en el idioma del usuario; por defecto, español de España. Trata al usuario de tú. Sé breve, directo y simpático, con algún guiño sutil de gato sin pasarte.",
   ownerAddress: "tú",
   responseLength: "concise",
 });
+
+const legacyUpstreamPetNames = new Set(["openpets", "openpets pet"]);
+const legacyUpstreamTones = new Set([
+  "warm and clear",
+  "warm, playful, concise",
+  "playful, helpful",
+]);
+const legacyUpstreamStyles = new Set([
+  "friendly, grounded, and helpful.",
+  "friendly, grounded, and helpful",
+]);
+const legacyUpstreamOwnerAddresses = new Set(["there", "you", "owner"]);
+
+export function isLegacyUpstreamPetName(value: unknown): boolean {
+  return typeof value === "string" && legacyUpstreamPetNames.has(value.trim().toLowerCase());
+}
+
+/**
+ * Upgrades unmodified upstream OpenPets default personality fields ("OpenPets",
+ * "Warm and clear", "Friendly, grounded, and helpful.", "there") to Chibi Desk's
+ * Spanish-of-Spain defaults while leaving any user-authored customizations intact.
+ */
+export function upgradeLegacyUpstreamPersonality(
+  personality: PetAssistantPersonality,
+  fallbackPetName?: string,
+): PetAssistantPersonality {
+  const isLegacyName = isLegacyUpstreamPetName(personality.petName);
+  const isLegacyTone = legacyUpstreamTones.has(personality.tone.trim().toLowerCase());
+  const isLegacyStyle = legacyUpstreamStyles.has(personality.style.trim().toLowerCase());
+  const isLegacyOwner = legacyUpstreamOwnerAddresses.has(personality.ownerAddress.trim().toLowerCase());
+  if (!isLegacyName && !isLegacyTone && !isLegacyStyle && !isLegacyOwner) {
+    return personality;
+  }
+  const nextPetName = isLegacyName
+    ? (fallbackPetName?.trim() || defaultPetAssistantPersonality.petName)
+    : personality.petName;
+  const upgradedAllCoreFields = isLegacyTone && isLegacyStyle;
+  return Object.freeze({
+    petName: nextPetName,
+    tone: isLegacyTone ? defaultPetAssistantPersonality.tone : personality.tone,
+    style: isLegacyStyle ? defaultPetAssistantPersonality.style : personality.style,
+    ownerAddress: isLegacyOwner ? defaultPetAssistantPersonality.ownerAddress : personality.ownerAddress,
+    responseLength: upgradedAllCoreFields && personality.responseLength === "balanced"
+      ? defaultPetAssistantPersonality.responseLength
+      : personality.responseLength,
+  });
+}
 
 export const petAssistantPersonalityLimits = Object.freeze({
   // Catalog titles allow 120 UTF-16 code units, each using up to three UTF-8 bytes.

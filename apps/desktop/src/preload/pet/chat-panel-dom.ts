@@ -69,10 +69,14 @@ export const composerStylesText = `
 `;
 
 export function buildCompactComposerDom() {
+  const activePetName = assistantDisplayName(
+    document.documentElement.dataset.petDisplayName,
+    document.documentElement.dataset.petAssetName,
+  );
   const compactEl = document.createElement("div");
   compactEl.className = "openpets-compact-composer";
   compactEl.setAttribute("role", "region");
-  compactEl.setAttribute("aria-label", "Compact Pet Chat");
+  compactEl.setAttribute("aria-label", `Chat rápido con ${activePetName}`);
 
   const compactHeader = document.createElement("div");
   compactHeader.className = "compact-composer-header";
@@ -97,8 +101,8 @@ export function buildCompactComposerDom() {
   compactOpenChatBtn.type = "button";
   compactOpenChatBtn.className = "compact-composer-btn is-open-chat";
   compactOpenChatBtn.dataset.chatOpenBtn = "true";
-  compactOpenChatBtn.setAttribute("aria-label", "Open chat");
-  compactOpenChatBtn.setAttribute("title", "Open chat");
+  compactOpenChatBtn.setAttribute("aria-label", "Abrir chat");
+  compactOpenChatBtn.setAttribute("title", "Abrir chat");
   compactOpenChatBtn.innerHTML =
     '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
 
@@ -106,8 +110,8 @@ export function buildCompactComposerDom() {
   compactCloseBtn.type = "button";
   compactCloseBtn.className = "compact-composer-btn is-close";
   compactCloseBtn.dataset.chatComposerCloseBtn = "true";
-  compactCloseBtn.setAttribute("aria-label", "Close composer");
-  compactCloseBtn.setAttribute("title", "Close (Esc)");
+  compactCloseBtn.setAttribute("aria-label", "Cerrar cuadro");
+  compactCloseBtn.setAttribute("title", "Cerrar (Esc)");
   compactCloseBtn.innerHTML =
     '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
 
@@ -132,7 +136,7 @@ export function buildCompactComposerDom() {
   const compactInput = document.createElement("textarea");
   compactInput.className = "compact-composer-textarea";
   compactInput.dataset.compactChatInput = "true";
-  compactInput.placeholder = "Message your pet…";
+  compactInput.placeholder = `Escribe a ${activePetName}…`;
   compactInput.rows = 1;
   compactInput.style.display = "block";
   compactInput.style.boxSizing = "border-box";
@@ -146,8 +150,8 @@ export function buildCompactComposerDom() {
   compactSendBtn.type = "submit";
   compactSendBtn.className = "compact-composer-send-btn";
   compactSendBtn.dataset.compactChatSendBtn = "true";
-  compactSendBtn.setAttribute("aria-label", "Send message");
-  compactSendBtn.setAttribute("title", "Send (Enter)");
+  compactSendBtn.setAttribute("aria-label", "Enviar mensaje");
+  compactSendBtn.setAttribute("title", "Enviar (Enter)");
   compactSendBtn.disabled = true;
   compactSendBtn.style.display = "flex";
   compactSendBtn.style.alignItems = "center";
@@ -165,8 +169,8 @@ export function buildCompactComposerDom() {
   compactCancelBtn.type = "button";
   compactCancelBtn.className = "compact-composer-cancel-btn";
   compactCancelBtn.dataset.compactChatCancelBtn = "true";
-  compactCancelBtn.setAttribute("aria-label", "Cancel turn");
-  compactCancelBtn.setAttribute("title", "Cancel turn");
+  compactCancelBtn.setAttribute("aria-label", "Cancelar");
+  compactCancelBtn.setAttribute("title", "Cancelar");
   compactCancelBtn.style.display = "none";
   compactCancelBtn.style.alignItems = "center";
   compactCancelBtn.style.justifyContent = "center";
@@ -199,10 +203,14 @@ export function buildCompactComposerDom() {
 }
 
 export function buildFullChatPanelDom() {
+  const activePetName = assistantDisplayName(
+    document.documentElement.dataset.petDisplayName,
+    document.documentElement.dataset.petAssetName,
+  );
   const panelEl = document.createElement("div");
   panelEl.className = "openpets-chat-panel";
   panelEl.setAttribute("role", "region");
-  panelEl.setAttribute("aria-label", "Pet Assistant Chat");
+  panelEl.setAttribute("aria-label", `Chat con ${activePetName}`);
 
   const header = document.createElement("div");
   header.className = "chat-header";
@@ -215,10 +223,7 @@ export function buildFullChatPanelDom() {
   avatar.textContent = "✨";
   const title = document.createElement("div");
   title.className = "chat-title";
-  title.textContent = assistantDisplayName(
-    document.documentElement.dataset.petDisplayName,
-    document.documentElement.dataset.petAssetName,
-  );
+  title.textContent = activePetName;
   const statusPill = document.createElement("div");
   statusPill.className = "chat-status-pill";
   statusPill.dataset.statusPill = "true";
@@ -226,7 +231,7 @@ export function buildFullChatPanelDom() {
   statusDot.className = "chat-status-dot";
   const statusText = document.createElement("span");
   statusText.dataset.statusText = "true";
-  statusText.textContent = "Ready";
+  statusText.textContent = "Listo";
   statusPill.appendChild(statusDot);
   statusPill.appendChild(statusText);
   headerLeft.appendChild(avatar);
@@ -239,20 +244,20 @@ export function buildFullChatPanelDom() {
   voiceBtn.type = "button";
   voiceBtn.className = "chat-voice-btn";
   voiceBtn.dataset.chatVoiceBtn = "true";
-  voiceBtn.setAttribute("aria-label", "Toggle voice assistant");
+  voiceBtn.setAttribute("aria-label", "Activar o detener voz");
   voiceBtn.innerHTML =
     '<svg class="chat-mic-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>';
   const voiceBtnLabel = document.createElement("span");
   voiceBtnLabel.dataset.voiceBtnLabel = "true";
-  voiceBtnLabel.textContent = "Talk";
+  voiceBtnLabel.textContent = "Hablar";
   voiceBtn.appendChild(voiceBtnLabel);
 
   const closeBtn = document.createElement("button");
   closeBtn.type = "button";
   closeBtn.className = "chat-close-btn";
   closeBtn.dataset.chatCloseBtn = "true";
-  closeBtn.setAttribute("aria-label", "Collapse chat");
-  closeBtn.setAttribute("title", "Collapse chat (Esc)");
+  closeBtn.setAttribute("aria-label", "Cerrar chat");
+  closeBtn.setAttribute("title", "Cerrar chat (Esc)");
   closeBtn.innerHTML =
     '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
   headerRight.appendChild(voiceBtn);
@@ -278,7 +283,7 @@ export function buildFullChatPanelDom() {
   }
   const voiceBannerText = document.createElement("span");
   voiceBannerText.dataset.voiceBannerText = "true";
-  voiceBannerText.textContent = "Listening...";
+  voiceBannerText.textContent = "Escuchando…";
   voiceBannerInfo.appendChild(voiceWave);
   voiceBannerInfo.appendChild(voiceBannerText);
 
@@ -299,7 +304,7 @@ export function buildFullChatPanelDom() {
   errorDismiss.type = "button";
   errorDismiss.className = "chat-close-btn";
   errorDismiss.dataset.errorDismiss = "true";
-  errorDismiss.setAttribute("aria-label", "Dismiss error");
+  errorDismiss.setAttribute("aria-label", "Cerrar aviso");
   errorDismiss.textContent = "✕";
   errorBanner.appendChild(errorText);
   errorBanner.appendChild(errorDismiss);
@@ -338,7 +343,7 @@ export function buildFullChatPanelDom() {
   const input = document.createElement("textarea");
   input.className = "chat-textarea";
   input.dataset.chatInput = "true";
-  input.placeholder = "Message your pet…";
+  input.placeholder = `Escribe a ${activePetName}…`;
   input.rows = 1;
   input.style.display = "block";
   input.style.boxSizing = "border-box";
@@ -353,8 +358,8 @@ export function buildFullChatPanelDom() {
   sendBtn.type = "submit";
   sendBtn.className = "chat-send-btn";
   sendBtn.dataset.chatSendBtn = "true";
-  sendBtn.setAttribute("aria-label", "Send message");
-  sendBtn.setAttribute("title", "Send message (Enter)");
+  sendBtn.setAttribute("aria-label", "Enviar mensaje");
+  sendBtn.setAttribute("title", "Enviar mensaje (Enter)");
   sendBtn.disabled = true;
   sendBtn.style.display = "flex";
   sendBtn.style.alignItems = "center";
@@ -372,8 +377,8 @@ export function buildFullChatPanelDom() {
   cancelTurnBtn.type = "button";
   cancelTurnBtn.className = "chat-cancel-turn-btn";
   cancelTurnBtn.dataset.chatCancelTurnBtn = "true";
-  cancelTurnBtn.setAttribute("aria-label", "Cancel turn");
-  cancelTurnBtn.setAttribute("title", "Cancel turn");
+  cancelTurnBtn.setAttribute("aria-label", "Cancelar");
+  cancelTurnBtn.setAttribute("title", "Cancelar");
   cancelTurnBtn.style.display = "none";
   cancelTurnBtn.style.alignItems = "center";
   cancelTurnBtn.style.justifyContent = "center";

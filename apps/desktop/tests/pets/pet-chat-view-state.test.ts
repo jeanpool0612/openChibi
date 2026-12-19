@@ -14,9 +14,9 @@ assert.deepEqual(deriveTalkButtonPresentation({ status: "idle" }), {
   disabled: false,
   active: false,
   processing: false,
-  label: "Talk",
-  ariaLabel: "Talk to companion",
-  title: "Talk to companion",
+  label: "Hablar",
+  ariaLabel: "Hablar con tu mascota",
+  title: "Hablar con tu mascota",
 });
 const recordableTalk = deriveTalkButtonPresentation({ status: "active", canSubmitRecording: true });
 assert.equal(recordableTalk.action, "toggle");
@@ -25,8 +25,8 @@ assert.equal(deriveTalkButtonPresentation({ status: "active", activity: "speakin
 assert.equal(deriveTalkButtonPresentation({ status: "active", activity: "speaking" }).disabled, true);
 assert.equal(deriveTalkButtonPresentation({ status: "paused", canSubmitRecording: true }).action, "toggle");
 assert.equal(deriveTalkButtonPresentation({ status: "active", muted: true, canSubmitRecording: true }).action, "toggle");
-assert.equal(deriveTalkButtonPresentation({ status: "paused" }).label, "Processing...");
-assert.equal(deriveTalkButtonPresentation({ status: "active", muted: true }).label, "Processing...");
+assert.equal(deriveTalkButtonPresentation({ status: "paused" }).label, "Procesando…");
+assert.equal(deriveTalkButtonPresentation({ status: "active", muted: true }).label, "Procesando…");
 
 assert.equal(deriveFullPanelVoiceAction({ status: "idle" }), "start");
 assert.equal(deriveFullPanelVoiceAction({ status: "paused" }), "retry");
@@ -41,7 +41,8 @@ assert.equal(shouldAcceptTalkSnapshot({ sessionId: 8, sequence: 10 }, 8, 9), fal
 assert.equal(shouldAcceptTalkSnapshot({ sessionId: 8, sequence: 10 }, 9, 0), true);
 
 assert.equal(assistantDisplayName("  ", "Codex"), "Codex");
-assert.equal(assistantDisplayName(undefined, ""), "Assistant");
+assert.equal(assistantDisplayName("OpenPets", "Chibi"), "Chibi");
+assert.equal(assistantDisplayName(undefined, ""), "Chibi");
 
 const draft = { draft: "hello", expanded: false, compactOpen: false } as const;
 assert.deepEqual(transitionChatDraft(draft, { type: "expanded-changed", expanded: true }), {

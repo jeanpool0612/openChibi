@@ -161,36 +161,36 @@ export function renderChatVoiceControls(options: {
   }
 
   if (isEnded) {
-    voiceBtnLabel.textContent = "Talk";
+    voiceBtnLabel.textContent = "Hablar";
     voiceBanner.style.display = "none";
     return;
   }
 
   voiceBtnLabel.textContent = status === "paused"
-    ? "Retry"
+    ? "Reintentar"
     : isMuted
-      ? "Unmute"
+      ? "Activar micro"
       : activity === "listening"
-        ? "Listening"
+        ? "Escuchando"
         : activity === "thinking"
-          ? "Thinking"
+          ? "Pensando"
           : activity === "acting"
-            ? "Acting"
+            ? "Actuando"
             : activity === "speaking"
-              ? "Speaking"
-              : "Active";
+              ? "Hablando"
+              : "Activo";
   voiceBanner.style.display = "flex";
 
   if (status === "paused") {
-    voiceBannerText.textContent = voiceSnapshot.error?.message || "Voice paused";
+    voiceBannerText.textContent = voiceSnapshot.error?.message || "Voz en pausa";
   } else if (activity === "listening") {
-    voiceBannerText.textContent = isMuted ? "Microphone is muted" : "Listening to you...";
+    voiceBannerText.textContent = isMuted ? "Micrófono silenciado" : "Escuchando…";
   } else if (activity === "thinking" || activity === "acting") {
-    voiceBannerText.textContent = "Thinking...";
+    voiceBannerText.textContent = "Pensando…";
   } else if (activity === "speaking") {
-    voiceBannerText.textContent = "Speaking...";
+    voiceBannerText.textContent = "Hablando…";
   } else {
-    voiceBannerText.textContent = "Voice connected";
+    voiceBannerText.textContent = "Voz conectada";
   }
 
   voiceBannerActions.innerHTML = "";
@@ -198,7 +198,7 @@ export function renderChatVoiceControls(options: {
     const retryBtn = document.createElement("button");
     retryBtn.type = "button";
     retryBtn.className = "chat-voice-action-btn";
-    retryBtn.textContent = "Retry";
+    retryBtn.textContent = "Reintentar";
     retryBtn.addEventListener("click", () => {
       void ipcRenderer.invoke("openpets:default-pet-chat-voice-retry").catch(() => undefined);
     });
@@ -207,7 +207,7 @@ export function renderChatVoiceControls(options: {
     const muteBtn = document.createElement("button");
     muteBtn.type = "button";
     muteBtn.className = "chat-voice-action-btn";
-    muteBtn.textContent = isMuted ? "Unmute" : "Mute";
+    muteBtn.textContent = isMuted ? "Activar micro" : "Silenciar";
     muteBtn.addEventListener("click", () => {
       if (isMuted) {
         void ipcRenderer.invoke("openpets:default-pet-chat-voice-unmute").catch(() => undefined);
@@ -221,7 +221,7 @@ export function renderChatVoiceControls(options: {
       const interruptBtn = document.createElement("button");
       interruptBtn.type = "button";
       interruptBtn.className = "chat-voice-action-btn";
-      interruptBtn.textContent = "Interrupt";
+      interruptBtn.textContent = "Interrumpir";
       interruptBtn.addEventListener("click", () => {
         void ipcRenderer.invoke("openpets:default-pet-chat-voice-interrupt").catch(() => undefined);
       });
@@ -233,7 +233,7 @@ export function renderChatVoiceControls(options: {
     const endBtn = document.createElement("button");
     endBtn.type = "button";
     endBtn.className = "chat-voice-action-btn is-end";
-    endBtn.textContent = "End";
+    endBtn.textContent = "Terminar";
     endBtn.addEventListener("click", () => {
       void ipcRenderer.invoke("openpets:default-pet-chat-voice-end").catch(() => undefined);
     });
@@ -242,10 +242,10 @@ export function renderChatVoiceControls(options: {
 }
 
 export function formatVoiceStatusText(voiceSnapshot: VoiceSnapshot): string {
-  if (voiceSnapshot.muted) return "Muted";
-  if (voiceSnapshot.activity === "listening") return "Listening...";
-  if (voiceSnapshot.activity === "thinking") return "Thinking...";
-  if (voiceSnapshot.activity === "acting") return "Acting...";
-  if (voiceSnapshot.activity === "speaking") return "Speaking...";
-  return "Voice active";
+  if (voiceSnapshot.muted) return "Silenciado";
+  if (voiceSnapshot.activity === "listening") return "Escuchando…";
+  if (voiceSnapshot.activity === "thinking") return "Pensando…";
+  if (voiceSnapshot.activity === "acting") return "Actuando…";
+  if (voiceSnapshot.activity === "speaking") return "Hablando…";
+  return "Voz activa";
 }

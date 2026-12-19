@@ -63,7 +63,7 @@ export function createInstalledMotionRender(options: {
       spriteVersion: 1,
       paused: options.paused,
       motionSpeed: options.motionSpeed,
-      title: "OpenPets Pet",
+      title: "Chibi Desk — Mascota",
       styles,
       bodyHtml: options.bodyHtml,
     }),

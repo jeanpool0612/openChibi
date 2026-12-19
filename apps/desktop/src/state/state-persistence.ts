@@ -4,8 +4,10 @@ import { app } from "electron";
 
 import {
   defaultPetAssistantPersonality,
+  isLegacyUpstreamPetName,
   normalizePetAssistantPersonality,
   petAssistantPersonalityLimits,
+  upgradeLegacyUpstreamPersonality,
   validatePetAssistantPersonalityPatch,
 } from "../assistant/pet-assistant-personality.js";
 import { builtInPet, bundledOptionalPets, legacyBuiltInPetId } from "../pets/built-in-pet.js";
@@ -172,6 +174,9 @@ function migrateLegacyBuiltInPet(record: Record<string, unknown>): Record<string
       ...(preferences.petHorizontalFlip === undefined ? {} : { petHorizontalFlip: renameKeys(preferences.petHorizontalFlip) }),
       // Classic outfit choices do not exist on the Motion built-in.
       ...(isRecord(preferences.petWardrobePreferences) ? { petWardrobePreferences: withoutKey(preferences.petWardrobePreferences, legacyBuiltInPetId) } : {}),
+      ...(isRecord(preferences.personality)
+        ? { personality: upgradeLegacyUpstreamPersonality(normalizePetAssistantPersonality(preferences.personality)) }
+        : {}),
     };
   }
 
@@ -180,10 +185,35 @@ function migrateLegacyBuiltInPet(record: Record<string, unknown>): Record<string
   }
 
   if (isRecord(record.companions) && Array.isArray(record.companions.companions)) {
+    const installedPets = isRecord(migrated.pets) && Array.isArray(migrated.pets.installed) ? migrated.pets.installed : [];
+    const displayNameForPetId = (petId: unknown): string => {
+      if (petId === builtInPet.id) return builtInPet.displayName;
+      const optionalMatch = bundledOptionalPets.find((pet) => pet.id === petId);
+      if (optionalMatch) return optionalMatch.displayName;
+      const installedMatch = installedPets.find((pet) => isRecord(pet) && pet.id === petId && typeof pet.displayName === "string");
+      return isRecord(installedMatch) && typeof installedMatch.displayName === "string" && installedMatch.displayName.trim()
+        ? installedMatch.displayName.trim()
+        : builtInPet.displayName;
+    };
     const hasLegacyCompanion = record.companions.companions.some((companion) => isRecord(companion) && companion.petId === legacyBuiltInPetId);
     const companions = record.companions.companions
       .filter((companion) => !(hasLegacyCompanion && isRecord(companion) && companion.petId === builtInPet.id))
-      .map((companion) => isRecord(companion) ? { ...companion, petId: renameId(companion.petId) } : companion);
+      .map((companion) => {
+        if (!isRecord(companion)) return companion;
+        const petId = renameId(companion.petId);
+        const fallbackName = displayNameForPetId(petId);
+        const displayName = isLegacyUpstreamPetName(companion.displayName) ? fallbackName : companion.displayName;
+        const effectiveName = typeof displayName === "string" && displayName.trim() ? displayName.trim() : fallbackName;
+        const personality = isRecord(companion.personality)
+          ? upgradeLegacyUpstreamPersonality(normalizePetAssistantPersonality(companion.personality), effectiveName)
+          : companion.personality;
+        return {
+          ...companion,
+          petId,
+          displayName,
+          ...(personality === undefined ? {} : { personality }),
+        };
+      });
     migrated.companions = { ...record.companions, companions };
   }
   return migrated;

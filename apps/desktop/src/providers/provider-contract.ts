@@ -147,7 +147,7 @@ export type ProviderPreset = {
 
 export const providerPresets: readonly ProviderPreset[] = Object.freeze([
   { id: "strata", label: "Strata (IA local)", adapter: "openai-compatible-text", model: "inkling-2-mini-sq-15", baseUrl: "http://127.0.0.1:8080/v1", reasoningEffort: "low", credentialMode: "required" },
-  { id: "openrouter", label: "OpenRouter", adapter: "openai-compatible-text", model: "openai/gpt-4o-mini", baseUrl: "https://openrouter.ai/api/v1", credentialMode: "required", suggestedHeaders: [{ name: "HTTP-Referer", value: "https://openpets.dev" }, { name: "X-Title", value: "OpenPets Desktop" }] },
+  { id: "openrouter", label: "OpenRouter", adapter: "openai-compatible-text", model: "openai/gpt-4o-mini", baseUrl: "https://openrouter.ai/api/v1", credentialMode: "required", suggestedHeaders: [{ name: "HTTP-Referer", value: "https://github.com/jeanpool0612/openChibi" }, { name: "X-Title", value: "Chibi Desk" }] },
   { id: "openai", label: "OpenAI", adapter: "openai-realtime", model: "gpt-4o-mini", realtimeModel: "gpt-realtime-2.1", baseUrl: "https://api.openai.com/v1", credentialMode: "required" },
   { id: "anthropic", label: "Anthropic", adapter: "anthropic-text", model: "claude-haiku-4-5-20251001", baseUrl: "https://api.anthropic.com", credentialMode: "required" },
   { id: "ollama", label: "Ollama", adapter: "openai-compatible-text", model: "llama3.2", baseUrl: "http://127.0.0.1:11434/v1", credentialMode: "none" },

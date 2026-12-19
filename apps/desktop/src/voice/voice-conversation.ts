@@ -15,7 +15,7 @@ export function createDefaultVoiceRealtimeSessionConfig(model = VOICE_REALTIME_M
   return {
     type: "realtime",
     model,
-    instructions: "You are the OpenPets Pet Assistant.",
+    instructions: "Eres Chibi, el asistente de escritorio de Chibi Desk. Responde siempre en el idioma del usuario; por defecto, español de España.",
     output_modalities: ["audio"],
     audio: {
       input: {

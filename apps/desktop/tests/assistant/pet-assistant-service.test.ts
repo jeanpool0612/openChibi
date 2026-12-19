@@ -279,7 +279,7 @@ function testArchive(initial: readonly PetAssistantArchivedMessage[] = [], appen
   assert.ok(system.startsWith(PET_ASSISTANT_HOST_RULES));
   assert.ok(system.indexOf("[BEGIN OPENPETS PET PERSONALITY DATA]") > PET_ASSISTANT_HOST_RULES.length);
   assert.equal((system.match(/\[END OPENPETS PET PERSONALITY DATA\]/g) ?? []).length, 1, "owner text must not forge a second closing marker");
-  assert.match(system, /communication preferences only/);
+  assert.match(system, /preferencias de comunicación/);
 }
 
 // Structured rejected results remain authoritative even when model text claims success.

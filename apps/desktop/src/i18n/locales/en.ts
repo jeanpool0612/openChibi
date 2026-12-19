@@ -1534,6 +1534,7 @@ export const en = {
   "settings.providers.role.tts.subtitle": "Speaks replies out loud",
 
   "settings.providers.status.ready": "Ready",
+  "settings.providers.status.unreachable": "Offline",
   "settings.providers.status.off": "Off",
   "settings.providers.status.unsupported": "Unsupported",
 
@@ -1600,6 +1601,8 @@ export const en = {
   "settings.providers.modal.key.optional": "Key optional (local endpoint)",
   "settings.providers.modal.key.optionalPlaceholder": "Enter API key if your local gateway requires authentication...",
   "settings.providers.modal.key.optionalBody": "Local endpoints running on your computer typically do not require an API key.",
+  "settings.providers.modal.key.remoteWarning": "Key likely required (remote server)",
+  "settings.providers.modal.key.remoteWarningBody": "This URL is not 127.0.0.1 or localhost. Remote or network servers usually require an API key.",
   "settings.providers.modal.key.stored": "Credential Stored",
   "settings.providers.modal.key.required": "Required for cloud requests",
   "settings.providers.modal.key.placeholderNew": "Paste API key (e.g. sk-or-v1-...)",

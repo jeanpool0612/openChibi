@@ -1,8 +1,10 @@
 import { normalizeDefaultPetPositionState, normalizePosition, type DefaultPetPosition, type DefaultPetPositionState } from "../pets/default-pet-position-state.js";
 import {
   defaultPetAssistantPersonality,
+  isLegacyUpstreamPetName,
   mergePetAssistantPersonality,
   normalizePetAssistantPersonality,
+  upgradeLegacyUpstreamPersonality,
   validatePetAssistantPersonalityPatch,
   type PetAssistantPersonality,
   type PetAssistantPersonalityPatch,
@@ -97,12 +99,14 @@ export function normalizeCompanions(
     const perMonitorPositions = positionState.perMonitorPositions
       ?? (ownsLegacyMonitorHistory ? legacy.defaultPosition?.perMonitorPositions : undefined);
     const importedName = !saved && isLegacyPrimary ? legacyPersonalName(legacy) : null;
-    const displayName = typeof entry?.displayName === "string" && entry.displayName.trim()
-      ? entry.displayName
-      : importedName ?? pet.displayName;
-    const personality = entry
+    const savedDisplayName = typeof entry?.displayName === "string" ? entry.displayName.trim() : "";
+    const displayName = savedDisplayName && !isLegacyUpstreamPetName(savedDisplayName)
+      ? savedDisplayName
+      : (importedName && !isLegacyUpstreamPetName(importedName) ? importedName : pet.displayName);
+    const rawPersonality = entry
       ? normalizePetAssistantPersonality(entry.personality)
       : !saved && isLegacyPrimary ? legacy.personality : defaultPetAssistantPersonality;
+    const personality = upgradeLegacyUpstreamPersonality(rawPersonality, displayName);
     companions.push({
       id,
       petId: pet.id,
