@@ -330,6 +330,7 @@ export type ControlCenterSettingsPreferences = Pick<
   | "autoUpdatePlugins"
   | "autoUpdatePets"
   | "appUpdateChannel"
+  | "petWindowDiagnosticsEnabled"
 > & {
   readonly locale?: LocalePreference;
 };
@@ -365,6 +366,7 @@ export type ControlCenterPreferencePatch = {
   readonly autoUpdatePlugins?: boolean;
   readonly autoUpdatePets?: boolean;
   readonly appUpdateChannel?: AppUpdateChannel;
+  readonly petWindowDiagnosticsEnabled?: boolean;
 };
 
 export type ControlCenterSettingsStateSnapshot = {
@@ -1140,6 +1142,10 @@ export interface ControlCenterInvokeMap {
     readonly args: readonly [];
     readonly result: ControlCenterTestSpeechBubbleResult;
   };
+  "openpets:open-logs-folder": {
+    readonly args: readonly [];
+    readonly result: void;
+  };
   "openpets:get-update-status": {
     readonly args: readonly [];
     readonly result: UpdateStatus;
@@ -1904,6 +1910,7 @@ export interface ControlCenterApi {
   readonly getLaunchAtLogin: InvokeMethod<"openpets:get-launch-at-login">;
   readonly setLaunchAtLogin: InvokeMethod<"openpets:set-launch-at-login">;
   readonly showTestSpeechBubble: InvokeMethod<"openpets:show-test-speech-bubble">;
+  readonly openLogsFolder: InvokeMethod<"openpets:open-logs-folder">;
   readonly getUpdateStatus: InvokeMethod<"openpets:get-update-status">;
   readonly checkForUpdates: InvokeMethod<"openpets:check-for-updates">;
   readonly openUpdateReleasePage: InvokeMethod<"openpets:open-update-release-page">;

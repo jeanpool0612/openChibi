@@ -11,6 +11,7 @@ import { getActiveLocale, setLocaleFromPreference } from "../i18n/index.js";
 import { debug } from "../shared/logger.js";
 import { applyRoamingToAllPets } from "../pets/pet-roaming-controller.js";
 import { refreshPetGazePreference } from "../pets/pet-window.js";
+import { setPetWindowDiagnosticsEnabled } from "../pets/pet-window-diagnostics.js";
 import { refreshAllPetWindows } from "../pets/pet-window-refresh.js";
 import {
   getPluginPlatformSettings,
@@ -91,6 +92,7 @@ export interface UnifiedSettingsSnapshot {
   readonly autoUpdatePlugins: boolean;
   readonly autoUpdatePets: boolean;
   readonly appUpdateChannel: OpenPetsStateV1["preferences"]["appUpdateChannel"];
+  readonly petWindowDiagnosticsEnabled: boolean;
   readonly allowPluginAudio: boolean;
   readonly allowDynamicSpeech: boolean;
   readonly allowPluginVoice: boolean;
@@ -132,6 +134,7 @@ export function getUnifiedSettingsSnapshot(): UnifiedSettingsSnapshot {
     autoUpdatePlugins: preferences.autoUpdatePlugins,
     autoUpdatePets: preferences.autoUpdatePets,
     appUpdateChannel: preferences.appUpdateChannel,
+    petWindowDiagnosticsEnabled: preferences.petWindowDiagnosticsEnabled,
     allowPluginAudio: platform.allowPluginAudio,
     allowDynamicSpeech: platform.allowDynamicSpeech,
     allowPluginVoice: platform.allowPluginVoice,
@@ -226,6 +229,10 @@ export function applyPreferencesPatch(patch: unknown): OpenPetsStateV1 {
 
   if (state.preferences.idleCursorGazeEnabled !== previous.idleCursorGazeEnabled) {
     refreshPetGazePreference();
+  }
+
+  if (state.preferences.petWindowDiagnosticsEnabled !== previous.petWindowDiagnosticsEnabled) {
+    setPetWindowDiagnosticsEnabled(state.preferences.petWindowDiagnosticsEnabled);
   }
 
   const localeChanged = setLocaleFromPreference(state.preferences.locale) !== previousLocale;

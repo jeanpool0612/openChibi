@@ -232,6 +232,7 @@ export function createDefaultState(): OpenPetsStateV1 {
       autoUpdatePlugins: defaultAutoUpdatePlugins,
       autoUpdatePets: defaultAutoUpdatePets,
       appUpdateChannel: defaultAppUpdateChannel,
+      petWindowDiagnosticsEnabled: false,
     },
     pets: {
       installed: [builtInPet],
@@ -315,5 +316,8 @@ export function normalizePreferences(value: Partial<OpenPetsStateV1["preferences
       ? value.autoUpdatePets
       : defaultState.preferences.autoUpdatePets,
     appUpdateChannel: normalizeAppUpdateChannel(value.appUpdateChannel),
+    petWindowDiagnosticsEnabled: typeof value.petWindowDiagnosticsEnabled === "boolean"
+      ? value.petWindowDiagnosticsEnabled
+      : defaultState.preferences.petWindowDiagnosticsEnabled,
   };
 }

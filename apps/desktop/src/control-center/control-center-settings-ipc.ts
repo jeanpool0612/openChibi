@@ -26,6 +26,7 @@ export function installControlCenterSettingsIpcHandlers(options: {
   readonly isDefaultPetAwayForLan: () => boolean;
   readonly hasTransientPluginBubble: () => boolean;
   readonly showTestSpeechBubble: () => ControlCenterTestSpeechBubbleResult;
+  readonly openLogsFolder: () => Promise<void>;
   readonly logDebug: (message: string, fields: Record<string, unknown>) => void;
 }): void {
   options.registerHandle("openpets:get-settings-state", () => options.getSettingsStateSnapshot());
@@ -61,4 +62,6 @@ export function installControlCenterSettingsIpcHandlers(options: {
     options.logDebug("test speech bubble requested", { shown: result.shown, reason: result.reason });
     return result;
   });
+
+  options.registerHandle("openpets:open-logs-folder", () => options.openLogsFolder());
 }

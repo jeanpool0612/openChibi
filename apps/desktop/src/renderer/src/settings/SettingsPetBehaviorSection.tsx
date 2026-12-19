@@ -308,6 +308,29 @@ export function SettingsPetBehaviorSection({
           />
         )}
       </SettingsGroup>
+
+      <SettingsGroup title={t("cc.settings.group.diagnostics")}>
+        {toggleRow(
+          "settings.petDiagnostics.label",
+          t("settings.petDiagnostics.description"),
+          preferences.petWindowDiagnosticsEnabled,
+          (checked) => patchPreferences({ petWindowDiagnosticsEnabled: checked }, "settings.toast.petDiagnosticsSaved"),
+        )}
+        <SettingRow
+          label={t("settings.petDiagnostics.openLogs.title")}
+          description={t("settings.petDiagnostics.openLogs.description")}
+          control={(
+            <Button
+              variant="secondary"
+              size="compact"
+              disabled={!!busy}
+              onClick={() => void api.openLogsFolder()}
+            >
+              {t("settings.petDiagnostics.openLogs.action")}
+            </Button>
+          )}
+        />
+      </SettingsGroup>
     </>
   );
 }

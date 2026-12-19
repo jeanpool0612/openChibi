@@ -185,6 +185,8 @@ export interface OpenPetsStateV1 {
     readonly autoUpdatePets: boolean;
     /** Release channel for desktop app updates ("stable" or "beta"). */
     readonly appUpdateChannel: AppUpdateChannel;
+    /** Verbose pet window lifecycle diagnostics written to the app log file. */
+    readonly petWindowDiagnosticsEnabled: boolean;
   };
   readonly pets: {
     readonly installed: readonly InstalledPetState[];

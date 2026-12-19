@@ -44,7 +44,7 @@ import { setCrossDisplayRoamingEnabled } from "../platform/display.js";
 import { openExternalUrl } from "../platform/external-url-opener.js";
 import { getFullscreenStatus } from "../platform/window-tracker.js";
 import { getPluginService } from "../plugins/plugin-service.js";
-import { debug, error as logError, warn } from "../shared/logger.js";
+import { debug, error as logError, openLogsFolder, warn } from "../shared/logger.js";
 import { getCompanionSnapshot, setPluginPresenter, updateCompanion } from "../state/companions-state.js";
 import {
   bubbleDurationScaleOptions,
@@ -243,6 +243,7 @@ function getSettingsStateSnapshot(): {
     | "autoUpdatePlugins"
     | "autoUpdatePets"
     | "appUpdateChannel"
+    | "petWindowDiagnosticsEnabled"
   >;
   petScaleOptions: typeof petScaleOptions;
   hudScaleOptions: typeof hudScaleOptions;
@@ -288,6 +289,7 @@ function getSettingsStateSnapshot(): {
       autoUpdatePlugins: state.preferences.autoUpdatePlugins,
       autoUpdatePets: state.preferences.autoUpdatePets,
       appUpdateChannel: state.preferences.appUpdateChannel,
+      petWindowDiagnosticsEnabled: state.preferences.petWindowDiagnosticsEnabled,
     },
     petScaleOptions,
     hudScaleOptions,
@@ -492,6 +494,7 @@ export function installInternalUiHandlers(): void {
     isDefaultPetAwayForLan,
     hasTransientPluginBubble: () => Boolean(getDefaultPetPluginBubbles()?.transient),
     showTestSpeechBubble: () => applyExternalPetSay(t("settings.general.bubbleTest.message"), "waving"),
+    openLogsFolder,
     logDebug: (message, fields) => debug("ui", message, fields),
   });
 

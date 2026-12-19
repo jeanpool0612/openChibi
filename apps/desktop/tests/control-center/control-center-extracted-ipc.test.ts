@@ -65,6 +65,7 @@ test("extracted Control Center IPC routes enforce sender authorization and bound
     isDefaultPetAwayForLan: () => away,
     hasTransientPluginBubble: () => false,
     showTestSpeechBubble: () => ({ shown: true }),
+    openLogsFolder: async () => {},
     logDebug: () => {},
   });
 

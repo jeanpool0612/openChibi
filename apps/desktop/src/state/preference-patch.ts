@@ -43,6 +43,7 @@ export type PreferencePatch = {
   autoUpdatePlugins?: boolean;
   autoUpdatePets?: boolean;
   appUpdateChannel?: AppUpdateChannel;
+  petWindowDiagnosticsEnabled?: boolean;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -224,6 +225,13 @@ export function validatePreferencePatch(value: unknown): PreferencePatch {
     const channel = normalizeAppUpdateChannel(value.appUpdateChannel);
     if (channel !== value.appUpdateChannel) throw new Error("Invalid app update channel value.");
     patch.appUpdateChannel = channel;
+  }
+
+  if ("petWindowDiagnosticsEnabled" in value) {
+    if (typeof value.petWindowDiagnosticsEnabled !== "boolean") {
+      throw new Error("Invalid pet-window-diagnostics-enabled value.");
+    }
+    patch.petWindowDiagnosticsEnabled = value.petWindowDiagnosticsEnabled;
   }
 
   return patch;

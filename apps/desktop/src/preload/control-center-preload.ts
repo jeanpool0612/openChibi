@@ -66,6 +66,7 @@ const api: ControlCenterApi = {
   getLaunchAtLogin: () => invoke("openpets:get-launch-at-login"),
   setLaunchAtLogin: (enabled) => invoke("openpets:set-launch-at-login", enabled),
   showTestSpeechBubble: () => invoke("openpets:show-test-speech-bubble"),
+  openLogsFolder: () => invoke("openpets:open-logs-folder"),
   getUpdateStatus: () => invoke("openpets:get-update-status"),
   checkForUpdates: () => invoke("openpets:check-for-updates"),
   openUpdateReleasePage: (version) => invoke("openpets:open-update-release-page", version),
