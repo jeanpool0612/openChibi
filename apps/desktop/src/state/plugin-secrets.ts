@@ -58,6 +58,28 @@ export class PluginSecretsStore {
     this.#write();
   }
 
+  /**
+   * Returns true if at least one persisted secret cannot be decrypted on this
+   * machine (e.g. a portable USB profile moved to a different Windows PC where
+   * DPAPI safeStorage keys differ).
+   */
+  hasUnreadableSecrets(pluginId?: string): boolean {
+    const owners = pluginId ? [pluginId] : Object.keys(this.#data);
+    for (const owner of owners) {
+      const entries = this.#data[owner];
+      if (!entries) continue;
+      for (const encrypted of Object.values(entries)) {
+        if (!encrypted) continue;
+        try {
+          safeStorage.decryptString(Buffer.from(encrypted, "base64"));
+        } catch {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   #read(): SecretsFile {
     try {
       if (!existsSync(this.#path)) return {};

@@ -7,6 +7,7 @@ import type {
   ControlCenterGlobalShortcutSnapshot,
   ControlCenterLaunchAtLoginState,
   ControlCenterOptionItem,
+  ControlCenterPortableStatus,
   ControlCenterPreferencePatch,
   ControlCenterSettingsPreferences,
   ControlCenterSettingsStateSnapshot,
@@ -24,6 +25,7 @@ export type SettingsPreferences = ControlCenterSettingsPreferences;
 export type SettingsState = ControlCenterSettingsStateSnapshot;
 export type PreferencePatch = ControlCenterPreferencePatch;
 export type LaunchAtLoginState = ControlCenterLaunchAtLoginState;
+export type PortableStatus = ControlCenterPortableStatus;
 
 export type { UpdateStatus } from "../../../updates/update-contract.js";
 

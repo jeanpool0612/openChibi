@@ -396,6 +396,14 @@ export type ControlCenterLaunchAtLoginState = {
   readonly enabled: boolean;
 };
 
+export type ControlCenterPortableStatus = {
+  readonly active: boolean;
+  readonly dataDir: string | null;
+  readonly showApiKeyNotice: boolean;
+  readonly isNewMachine: boolean;
+  readonly hasUnreadableSecrets: boolean;
+};
+
 export type ControlCenterTestSpeechBubbleResult = {
   readonly shown: boolean;
   readonly reason?: string;
@@ -1145,6 +1153,18 @@ export interface ControlCenterInvokeMap {
     readonly result: ControlCenterTestSpeechBubbleResult;
   };
   "openpets:open-logs-folder": {
+    readonly args: readonly [];
+    readonly result: void;
+  };
+  "openpets:get-portable-status": {
+    readonly args: readonly [];
+    readonly result: ControlCenterPortableStatus;
+  };
+  "openpets:dismiss-portable-notice": {
+    readonly args: readonly [];
+    readonly result: ControlCenterPortableStatus;
+  };
+  "openpets:open-portable-data-folder": {
     readonly args: readonly [];
     readonly result: void;
   };
@@ -1913,6 +1933,9 @@ export interface ControlCenterApi {
   readonly setLaunchAtLogin: InvokeMethod<"openpets:set-launch-at-login">;
   readonly showTestSpeechBubble: InvokeMethod<"openpets:show-test-speech-bubble">;
   readonly openLogsFolder: InvokeMethod<"openpets:open-logs-folder">;
+  readonly getPortableStatus: InvokeMethod<"openpets:get-portable-status">;
+  readonly dismissPortableNotice: InvokeMethod<"openpets:dismiss-portable-notice">;
+  readonly openPortableDataFolder: InvokeMethod<"openpets:open-portable-data-folder">;
   readonly getUpdateStatus: InvokeMethod<"openpets:get-update-status">;
   readonly checkForUpdates: InvokeMethod<"openpets:check-for-updates">;
   readonly openUpdateReleasePage: InvokeMethod<"openpets:open-update-release-page">;

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { IconSparkles, IconX } from "@tabler/icons-react";
-import type { ControlCenterApi } from "../../ipc/control-center-ipc-contract.js";
+import { IconKey, IconSparkles, IconX } from "@tabler/icons-react";
+import type { ControlCenterApi, ControlCenterPortableStatus } from "../../ipc/control-center-ipc-contract.js";
 import type {
   AnnouncementAction,
   AnnouncementActionSlot,
@@ -44,9 +44,15 @@ function ControlCenter() {
   const { t } = useI18n();
   const [remoteTokenHandoff, setRemoteTokenHandoff] = useState<RemoteTokenHandoffState>(null);
   const [localAiSetupOpen, setLocalAiSetupOpen] = useState(false);
+  const [portableStatus, setPortableStatus] = useState<ControlCenterPortableStatus | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    void api.getPortableStatus()
+      .then((status) => {
+        if (!cancelled) setPortableStatus(status);
+      })
+      .catch(() => undefined);
     void api.probeLocalAiSetup()
       .then((result) => {
         if (!cancelled && !result.onboardingCompleted && !result.hasConfiguredBrain) {
@@ -148,6 +154,53 @@ function ControlCenter() {
       onNavigate={router.navigateToRoute}
     >
       {pets.error && <div className="error cc-banner">{pets.error}</div>}
+      {portableStatus?.active && portableStatus.showApiKeyNotice && (
+        <div
+          className="cc-banner flex flex-wrap items-center justify-between gap-3"
+          role="status"
+          aria-live="polite"
+          data-portable-api-key-notice="true"
+          style={{
+            background: "rgba(37, 99, 235, 0.14)",
+            border: "1px solid rgba(96, 165, 250, 0.4)",
+            borderRadius: 12,
+            padding: "12px 14px",
+            marginBottom: 12,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "flex-start", gap: 10, flex: "1 1 320px" }}>
+            <IconKey size={18} style={{ flexShrink: 0, marginTop: 2, color: "#60a5fa" }} aria-hidden="true" />
+            <div style={{ fontSize: 13, lineHeight: 1.45 }}>
+              <strong>Modo portable activo</strong>
+              {portableStatus.dataDir ? ` (${portableStatus.dataDir})` : ""}:{" "}
+              {portableStatus.isNewMachine || portableStatus.hasUnreadableSecrets
+                ? "Has abierto Chibi Desk portable en un equipo distinto. "
+                : ""}
+              La clave de API se cifra por equipo con la seguridad de Windows, así que tendrás que volver a introducirla en cada PC donde uses el USB.
+            </div>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <Button
+              variant="secondary"
+              size="compact"
+              onClick={() => router.openAssistantProviders()}
+            >
+              Ir a Proveedores
+            </Button>
+            <Button
+              variant="primary"
+              size="compact"
+              onClick={() => {
+                void api.dismissPortableNotice()
+                  .then((next) => setPortableStatus(next))
+                  .catch(() => setPortableStatus((prev) => (prev ? { ...prev, showApiKeyNotice: false } : prev)));
+              }}
+            >
+              Entendido
+            </Button>
+          </div>
+        </div>
+      )}
       {unlocks.unlockNotice && (
         <div className="cc-unlock-banner" role="status" aria-live="polite">
           <IconSparkles className="cc-unlock-banner-icon" size={18} aria-hidden="true" />

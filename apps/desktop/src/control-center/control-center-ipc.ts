@@ -4,7 +4,13 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, shell, type IpcMainInvo
 
 import { getAppLauncherService, pickAppLauncherTarget } from "../app-launcher/app-launcher-runtime.js";
 import { getGlobalShortcutSnapshot, type GlobalShortcutSnapshot } from "../app/global-shortcut-service.js";
+import {
+  acknowledgePortableApiKeyNotice,
+  buildPortableStatusSnapshot,
+  getPortableModeContext,
+} from "../app/portable-mode.js";
 import { applyPreferencesPatch, subscribeSettingsChanged } from "../app/preferences-coordinator.js";
+import { PluginSecretsStore } from "../state/plugin-secrets.js";
 import { clearConversationHistory, deleteConversationHistoryMessage, getConversationHistory } from "../assistant/pet-assistant-history-ipc.js";
 import { getPetAssistantConversationController } from "../assistant/pet-assistant-host.js";
 import { getActiveLocale, getActiveMessages, LOCALE_LABELS, SUPPORTED_LOCALES, t, type Locale, type LocalePreference } from "../i18n/index.js";
@@ -497,6 +503,37 @@ export function installInternalUiHandlers(): void {
     hasTransientPluginBubble: () => Boolean(getDefaultPetPluginBubbles()?.transient),
     showTestSpeechBubble: () => applyExternalPetSay(t("settings.general.bubbleTest.message"), "waving"),
     openLogsFolder,
+    getPortableStatus: () => {
+      const context = getPortableModeContext();
+      const userDataDir = app.getPath("userData");
+      const hasUnreadableSecrets = context.active
+        ? new PluginSecretsStore(userDataDir).hasUnreadableSecrets()
+        : false;
+      return buildPortableStatusSnapshot({
+        context,
+        userDataDir,
+        hasUnreadableSecrets,
+      });
+    },
+    dismissPortableNotice: () => {
+      const context = getPortableModeContext();
+      const userDataDir = app.getPath("userData");
+      if (context.active) {
+        acknowledgePortableApiKeyNotice(userDataDir);
+      }
+      return {
+        ...buildPortableStatusSnapshot({
+          context,
+          userDataDir,
+          hasUnreadableSecrets: false,
+        }),
+        showApiKeyNotice: false,
+      };
+    },
+    openPortableDataFolder: async () => {
+      const target = getPortableModeContext().dataDir ?? app.getPath("userData");
+      await shell.openPath(target);
+    },
     logDebug: (message, fields) => debug("ui", message, fields),
   });
 

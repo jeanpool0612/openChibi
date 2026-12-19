@@ -10,6 +10,7 @@ import { SettingsUpdatesSection } from "./SettingsUpdatesSection.js";
 import type {
   AppearanceTheme,
   LaunchAtLoginState,
+  PortableStatus,
   PreferencePatch,
   SettingsState,
   UnifiedUpdateSnapshot,
@@ -21,6 +22,7 @@ export function SettingsGeneralSection({
   api,
   settings,
   launchAtLogin,
+  portableStatus,
   updateStatus,
   unifiedUpdates,
   busy,
@@ -34,6 +36,7 @@ export function SettingsGeneralSection({
   readonly api: ControlCenterApi;
   readonly settings: SettingsState | null;
   readonly launchAtLogin: LaunchAtLoginState | null;
+  readonly portableStatus?: PortableStatus | null;
   readonly updateStatus: UpdateStatus | null;
   readonly unifiedUpdates: UnifiedUpdateSnapshot | null;
   readonly busy: string;
@@ -64,20 +67,36 @@ export function SettingsGeneralSection({
   return (
     <>
       <SettingsGroup title={t("cc.settings.group.app")}>
-        <SettingRow
-          label={launchTitle}
-          description={launchAtLogin?.supported
-            ? t("settings.general.launchAtLogin.supported")
-            : t("settings.general.launchAtLogin.unsupported")}
-          control={(
-            <Switch
-              label={launchTitle}
-              checked={launchAtLogin?.enabled ?? false}
-              disabled={!launchAtLogin?.supported || !!busy}
-              onChange={onSetLaunchAtLogin}
-            />
-          )}
-        />
+        {portableStatus?.active ? (
+          <SettingRow
+            label="Modo portable (USB)"
+            description={`Datos guardados junto al ejecutable (${portableStatus.dataDir ?? "data\\"}). El inicio con Windows y el registro de desinstalación están desactivados; las claves de API se cifran por equipo.`}
+            control={(
+              <Button
+                variant="secondary"
+                size="compact"
+                onClick={() => void api.openPortableDataFolder()}
+              >
+                Abrir carpeta data
+              </Button>
+            )}
+          />
+        ) : (
+          <SettingRow
+            label={launchTitle}
+            description={launchAtLogin?.supported
+              ? t("settings.general.launchAtLogin.supported")
+              : t("settings.general.launchAtLogin.unsupported")}
+            control={(
+              <Switch
+                label={launchTitle}
+                checked={launchAtLogin?.enabled ?? false}
+                disabled={!launchAtLogin?.supported || !!busy}
+                onChange={onSetLaunchAtLogin}
+              />
+            )}
+          />
+        )}
         <SettingRow
           label={showTitle}
           description={t("settings.general.showOnLaunch.description")}
@@ -142,7 +161,7 @@ export function SettingsGeneralSection({
 
       <AppLaunchersSection api={api} />
 
-      <SettingsAboutSection version={updateStatus?.currentVersion} />
+      <SettingsAboutSection version={updateStatus?.currentVersion} portableActive={Boolean(portableStatus?.active)} />
     </>
   );
 }

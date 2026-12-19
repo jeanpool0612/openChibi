@@ -52,6 +52,7 @@ export function SettingsPage({
             api={store.api}
             settings={store.settings}
             launchAtLogin={store.launchAtLogin}
+            portableStatus={store.portableStatus}
             updateStatus={updateStatus}
             unifiedUpdates={store.unifiedUpdates}
             busy={store.busy}

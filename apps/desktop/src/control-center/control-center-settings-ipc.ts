@@ -1,8 +1,10 @@
+import { isPortableMode } from "../app/portable-mode.js";
 import type {
   ControlCenterFullscreenStatus,
   ControlCenterI18nSnapshot,
   ControlCenterLanStatusSnapshot,
   ControlCenterLaunchAtLoginState,
+  ControlCenterPortableStatus,
   ControlCenterSettingsStateSnapshot,
   ControlCenterTestSpeechBubbleResult,
   TypedControlCenterRegisterHandle,
@@ -10,6 +12,7 @@ import type {
 import type { OpenPetsStateV1 } from "../state/app-state-types.js";
 
 export function isLaunchAtLoginSupported(): boolean {
+  if (isPortableMode()) return false;
   return process.platform === "darwin" || process.platform === "win32";
 }
 
@@ -27,6 +30,9 @@ export function installControlCenterSettingsIpcHandlers(options: {
   readonly hasTransientPluginBubble: () => boolean;
   readonly showTestSpeechBubble: () => ControlCenterTestSpeechBubbleResult;
   readonly openLogsFolder: () => Promise<void>;
+  readonly getPortableStatus: () => ControlCenterPortableStatus;
+  readonly dismissPortableNotice: () => ControlCenterPortableStatus;
+  readonly openPortableDataFolder: () => Promise<void>;
   readonly logDebug: (message: string, fields: Record<string, unknown>) => void;
 }): void {
   options.registerHandle("openpets:get-settings-state", () => options.getSettingsStateSnapshot());
@@ -64,4 +70,7 @@ export function installControlCenterSettingsIpcHandlers(options: {
   });
 
   options.registerHandle("openpets:open-logs-folder", () => options.openLogsFolder());
+  options.registerHandle("openpets:get-portable-status", () => options.getPortableStatus());
+  options.registerHandle("openpets:dismiss-portable-notice", () => options.dismissPortableNotice());
+  options.registerHandle("openpets:open-portable-data-folder", () => options.openPortableDataFolder());
 }

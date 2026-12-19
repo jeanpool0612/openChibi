@@ -5,7 +5,7 @@ import { useLatestRequest } from "../hooks/useLatestRequest.js";
 import { useTransientToast } from "../hooks/useTransientToast.js";
 import { useAppSettings } from "./AppSettingsContext.js";
 import type { VoiceDevicesSnapshot } from "./general/index.js";
-import type { LaunchAtLoginState, PreferencePatch, UnifiedUpdateSnapshot } from "./settings-types.js";
+import type { LaunchAtLoginState, PortableStatus, PreferencePatch, UnifiedUpdateSnapshot } from "./settings-types.js";
 
 /**
  * Coordinates Settings page state, auxiliary host fetches (launch at login,
@@ -23,6 +23,7 @@ export function useSettingsStore(t: (key: string, vars?: Record<string, string |
   const api = controlCenterApi();
 
   const [launchAtLogin, setLaunchAtLogin] = useState<LaunchAtLoginState | null>(null);
+  const [portableStatus, setPortableStatus] = useState<PortableStatus | null>(null);
   const [unifiedUpdates, setUnifiedUpdates] = useState<UnifiedUpdateSnapshot | null>(null);
   const [moverActive, setMoverActive] = useState(false);
   const [voiceDevices, setVoiceDevices] = useState<VoiceDevicesSnapshot | null>(null);
@@ -52,13 +53,15 @@ export function useSettingsStore(t: (key: string, vars?: Record<string, string |
 
   const loadAuxiliarySettings = useCallback(async () => {
     const reqId = auxRequests.begin();
-    const [nextLaunch, nextVoiceDevices] = await Promise.all([
+    const [nextLaunch, nextPortable, nextVoiceDevices] = await Promise.all([
       api.getLaunchAtLogin(),
+      api.getPortableStatus().catch(() => null),
       api.getVoiceDevices().catch(() => null),
       refreshMoverState(),
     ]);
     if (!auxRequests.isCurrent(reqId)) return;
     setLaunchAtLogin(nextLaunch);
+    setPortableStatus(nextPortable);
     setVoiceDevices(nextVoiceDevices);
   }, [api, auxRequests, refreshMoverState]);
 
@@ -232,6 +235,7 @@ export function useSettingsStore(t: (key: string, vars?: Record<string, string |
     settings,
     applySettingsSnapshot,
     launchAtLogin,
+    portableStatus,
     unifiedUpdates,
     moverActive,
     voiceDevices,

@@ -66,6 +66,21 @@ test("extracted Control Center IPC routes enforce sender authorization and bound
     hasTransientPluginBubble: () => false,
     showTestSpeechBubble: () => ({ shown: true }),
     openLogsFolder: async () => {},
+    getPortableStatus: () => ({
+      active: false,
+      dataDir: null,
+      showApiKeyNotice: false,
+      isNewMachine: false,
+      hasUnreadableSecrets: false,
+    }),
+    dismissPortableNotice: () => ({
+      active: false,
+      dataDir: null,
+      showApiKeyNotice: false,
+      isNewMachine: false,
+      hasUnreadableSecrets: false,
+    }),
+    openPortableDataFolder: async () => {},
     logDebug: () => {},
   });
 

@@ -4,8 +4,15 @@ import logoUrl from "../../../../assets/openpets-logo.webp";
 import { SettingRow, SettingsGroup } from "../shell/page-kit.js";
 
 /** Branding, privacy, and mandatory MIT attribution section inside Settings > General. */
-export function SettingsAboutSection({ version }: { readonly version?: string }) {
+export function SettingsAboutSection({
+  version,
+  portableActive = false,
+}: {
+  readonly version?: string;
+  readonly portableActive?: boolean;
+}) {
   const coreLabel = version ? ` (núcleo OpenPets ${version})` : "";
+  const modeLabel = portableActive ? " · Modo portable" : "";
 
   return (
     <SettingsGroup
@@ -14,7 +21,7 @@ export function SettingsAboutSection({ version }: { readonly version?: string })
     >
       <SettingRow
         label="Chibi Desk"
-        description={`Versión v0.1.0${coreLabel} · Creado por Jeanpool Figueroa (Chibi Games)`}
+        description={`Versión v0.2.0${coreLabel}${modeLabel} · Creado por Jeanpool Figueroa (Chibi Games)`}
         control={(
           <img
             src={logoUrl}

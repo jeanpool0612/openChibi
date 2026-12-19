@@ -90,6 +90,7 @@ import { reclampAgentPetWindows } from "../pets/agent-pet-controller.js";
 import { reclampLanVisitingPetWindows } from "../lan/lan-pet-controller.js";
 import { PetDisplayCoordinator } from "../pets/pet-display-coordinator.js";
 import { prepareCaptureSessionBeforeReady, resolveCaptureSessionDir, startCaptureSession } from "./capture-session.js";
+import { configurePortableModeBeforeReady } from "./portable-mode.js";
 import { readOzonePlatformSwitch } from "../platform/startup-backend-policy.js";
 import { removePetActivitiesForPet, resetPetActivitiesForPet, startPetActivities, stopPetActivities, suspendPetActivities } from "../pets/pet-activities.js";
 import { markOutfitRefresh, recoverAllPetWindowsAfterSystemEvent, suspendPetBodies } from "../pets/pet-window.js";
@@ -194,6 +195,10 @@ if (layerShellBackend) {
 protocol.registerSchemesAsPrivileged([
   { scheme: sessionMediaScheme, privileges: { stream: true, supportFetchAPI: true, corsEnabled: true } },
 ]);
+
+// Portable mode (USB / standalone .exe): redirect userData to `<exeDir>/data`
+// before the single-instance lock, logging, and state store initialize.
+const portableModeContext = configurePortableModeBeforeReady(app);
 
 // Dev-only screenshot session (docs/screenshots.md): an isolated profile, so
 // this must precede the single-instance lock, which is scoped to userData.
@@ -481,12 +486,19 @@ if (!gotSingleInstanceLock) {
       }
       broadcastDashboardRefresh();
     });
-    try {
-      app.setAsDefaultProtocolClient("openpets");
-    } catch (error) {
-      warn("app", "Teams enrollment protocol registration unavailable", {
-        reason: error instanceof Error ? error.message : "registration_failed",
+    if (portableModeContext.active) {
+      info("app", "portable mode active", {
+        source: portableModeContext.source,
+        dataDir: app.getPath("userData"),
       });
+    } else {
+      try {
+        app.setAsDefaultProtocolClient("openpets");
+      } catch (error) {
+        warn("app", "Teams enrollment protocol registration unavailable", {
+          reason: error instanceof Error ? error.message : "registration_failed",
+        });
+      }
     }
     try {
       const migration = await migrateLegacyCodexV2ImportsAtStartup();
