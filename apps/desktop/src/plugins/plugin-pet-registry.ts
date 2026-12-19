@@ -4,6 +4,7 @@ import { getCompanionCarrier, listCompanionCarriers } from "../pets/companion-ca
 import { defaultPetWindowSize, getDefaultPetInitialPosition, type Point } from "../platform/display.js";
 import { motionCancelMove, motionClearOwner, motionClearAutomaticMovementForOwner, motionMoveTo, motionSetAutomaticMovement, motionSetFollowCursor, motionSetPhysics, type MotionOwner, type WindowAccessor } from "../pets/pet-motion-engine.js";
 import { isPetWindowDragging, setPetWindowScale } from "../pets/pet-window.js";
+import { recordPetWindowDiagnostic } from "../pets/pet-window-diagnostics.js";
 import type { PluginPetState } from "./plugin-sdk-bridge.js";
 
 type Carrier = NonNullable<ReturnType<typeof getCompanionCarrier>>;
@@ -36,8 +37,14 @@ export function clearPluginMovementOwner(owner: MotionOwner): void {
   motionClearOwner(owner);
   motionClearAutomaticMovementForOwner(ownerKey(owner));
 }
-export function showPluginPet(id: string): void { requireCarrier(id).showDefaultPet(); }
-export function hidePluginPet(id: string): void { requireCarrier(id).hideDefaultPet(); }
+export function showPluginPet(id: string): void {
+  recordPetWindowDiagnostic("plugin-pet-show", { companionId: id }, "info");
+  requireCarrier(id).showDefaultPet();
+}
+export function hidePluginPet(id: string): void {
+  recordPetWindowDiagnostic("plugin-pet-hide", { companionId: id }, "warn");
+  requireCarrier(id).hideDefaultPet();
+}
 export function setPluginPetScale(id: string, scale: number): void { setPetWindowScale(requireWindow(id), scale); }
 export async function movePluginPetBy(id: string, opts: { x: number; y: number; durationMs?: number }, owner: MotionOwner): Promise<void> {
   const [x, y] = requireWindow(id).getPosition();

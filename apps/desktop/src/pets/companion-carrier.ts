@@ -15,8 +15,10 @@ import {
   loadPersistentPetContent,
   readWindowPosition,
   recoverPetMouseInterop,
+  setPetWindowRecoveryHandler,
   showPetWindowInactive,
 } from "./pet-window.js";
+import { recordPetWindowDiagnostic } from "./pet-window-diagnostics.js";
 import type { CompanionRecord } from "../state/companion-state.js";
 import type { DefaultPetPositionState } from "./default-pet-position-state.js";
 import { createCompanionMovementController, type PetMoveOptions, type PetWanderOptions } from "./companion-movement.js";
@@ -131,17 +133,17 @@ export function createPetController(port: PetControllerPort) {
 
   function hideDefaultPet(): void {
     port.setVisibleIntent(false);
-    hideDefaultPetWindow();
+    hideDefaultPetWindow("user");
   }
 
   function hideDefaultPetTemporarily(): void {
-    if (hideDefaultPetWindow()) {
+    if (hideDefaultPetWindow("temporary")) {
       refreshTrayMenuAfterVisibilityChange();
     }
   }
 
   function hideDefaultPetForLan(): void {
-    hideDefaultPetWindow();
+    hideDefaultPetWindow("lan-away");
   }
 
   /** Apply canonical companion changes without persisting visibility or the outgoing position. */
@@ -159,7 +161,7 @@ export function createPetController(port: PetControllerPort) {
     }
     if (!primary.visible || away) {
       if (defaultPetWindow && !defaultPetWindow.isDestroyed()) {
-        hidePetWindow(defaultPetWindow);
+        hidePetWindow(defaultPetWindow, away ? "sync-lan-away" : "sync-hidden");
         unregisterRoamingPet(port.motionHandleId);
         port.collapseChatWindow(defaultPetWindow);
       }
@@ -174,7 +176,7 @@ export function createPetController(port: PetControllerPort) {
     }
   }
 
-  function hideDefaultPetWindow(): boolean {
+  function hideDefaultPetWindow(reason = "host"): boolean {
     if (!defaultPetWindow || defaultPetWindow.isDestroyed()) {
       debug("pet.default", "hide skipped", { reason: "no-window" });
       return false;
@@ -182,7 +184,7 @@ export function createPetController(port: PetControllerPort) {
     const window = defaultPetWindow;
     const wasVisible = window.isVisible();
     const hidePosition = wasVisible ? readWindowPosition(window) : null;
-    hidePetWindow(window);
+    hidePetWindow(window, reason);
     unregisterRoamingPet(port.motionHandleId);
     port.collapseChatWindow(window);
     if (!hidePosition || window.isDestroyed()) return wasVisible;
@@ -343,8 +345,14 @@ export function createPetController(port: PetControllerPort) {
       };
       window.on("close", (event) => {
         if (defaultPetWindow !== window) return;
+        recordPetWindowDiagnostic("default-window-close-intercepted", { windowId: window.id, petId: port.getPetId() }, "warn");
         event.preventDefault();
         hideDefaultPetTemporarily();
+      });
+      setPetWindowRecoveryHandler(window, (reason) => {
+        if (disposed || defaultPetWindow !== window || window.isDestroyed()) return;
+        recordPetWindowDiagnostic("default-window-recovery-reload", { windowId: window.id, petId: port.getPetId(), reason }, "warn");
+        refreshDefaultPetContent();
       });
       window.on("closed", () => {
         if (defaultPetWindow !== window) return;

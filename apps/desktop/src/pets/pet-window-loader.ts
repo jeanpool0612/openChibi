@@ -20,6 +20,11 @@ import {
   preparePetAppearance,
   rememberPetRenderGeometry,
 } from "./pet-window-body-bridge.js";
+import {
+  recordPetWindowDiagnostic,
+  resolvePetAlwaysOnTopLevel,
+  snapshotPetWindowState,
+} from "./pet-window-diagnostics.js";
 import { createPetWindowDocumentStorage } from "./pet-window-document-storage.js";
 import { updatePetGazeConfiguration } from "./pet-window-gaze.js";
 import { applyPetWindowScaleOverride } from "./pet-window-media.js";
@@ -201,7 +206,16 @@ function applyPetWindowFocusPolicy(window: BrowserWindow, hasInteractiveInput: b
   try {
     window.setFocusable(focusable);
     record.focusPolicy = focusable;
-    debug("pet.window", "focus policy applied", { windowId: window.id, focusable, hasInteractiveInput, platform: process.platform, effectiveWaylandBackend });
+    if (process.platform === "win32" && !record.layerShellBackend && window.isVisible()) {
+      window.setAlwaysOnTop(true, resolvePetAlwaysOnTopLevel(process.platform));
+    }
+    recordPetWindowDiagnostic("focus-policy-changed", {
+      focusable,
+      hasInteractiveInput,
+      platform: process.platform,
+      effectiveWaylandBackend,
+      state: snapshotPetWindowState(window),
+    }, "trace");
   } catch (error) {
     logError("pet.window", "focus policy failed", error instanceof Error ? error : { windowId: window.id, focusable, hasInteractiveInput, error });
   }

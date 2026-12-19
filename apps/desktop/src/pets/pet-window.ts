@@ -44,6 +44,13 @@ import {
 } from "./pet-window-registry.js";
 import { ensurePinnedHudLayoutListener } from "./pet-window-shape-linux.js";
 import { installPetBodyState, setCompanionPresentationBlocked } from "./pet-window-body-bridge.js";
+import {
+  createRendererRecoveryBudget,
+  recordPetWindowDiagnostic,
+  resolvePetAlwaysOnTopLevel,
+  shouldResetAlwaysOnTopBeforeReassert,
+  snapshotPetWindowState,
+} from "./pet-window-diagnostics.js";
 import { loadExplicitPetContent, loadPersistentPetContent } from "./pet-window-loader.js";
 
 export type {
@@ -107,31 +114,109 @@ export {
 
 let petWindowAlwaysOnTopTimer: NodeJS.Timeout | null = null;
 let petWindowOverlaySuppressed = false;
+let overlaySuppressorWindow: BrowserWindow | null = null;
 
-export function setPetWindowOverlaySuppressed(suppressed: boolean): void {
-  petWindowOverlaySuppressed = suppressed;
-  reassertAllPetWindows();
+function isOverlaySuppressionActive(): boolean {
+  if (!petWindowOverlaySuppressed) return false;
+  if (overlaySuppressorWindow) {
+    const stale = overlaySuppressorWindow.isDestroyed()
+      || !overlaySuppressorWindow.isVisible()
+      || overlaySuppressorWindow.isMinimized()
+      || !overlaySuppressorWindow.isFocused();
+    if (stale) {
+      recordPetWindowDiagnostic("overlay-suppressed-stale-cleared", {
+        ownerDestroyed: overlaySuppressorWindow.isDestroyed(),
+        trackedCount: trackedPetWindows.size,
+      }, "warn");
+      petWindowOverlaySuppressed = false;
+      overlaySuppressorWindow = null;
+      return false;
+    }
+  }
+  return true;
 }
 
-function reassertAllPetWindows(): void {
+export function setPetWindowOverlaySuppressed(
+  suppressed: boolean,
+  reason = "unspecified",
+  ownerWindow?: BrowserWindow | null,
+): void {
+  const previous = petWindowOverlaySuppressed;
+  petWindowOverlaySuppressed = suppressed;
+  overlaySuppressorWindow = suppressed ? (ownerWindow ?? overlaySuppressorWindow) : null;
+  if (previous !== suppressed) {
+    recordPetWindowDiagnostic("overlay-suppressed-changed", {
+      suppressed,
+      reason,
+      ownerWindowId: ownerWindow && !ownerWindow.isDestroyed() ? ownerWindow.id : null,
+      trackedCount: trackedPetWindows.size,
+    }, "info");
+  }
+  reassertAllPetWindows(`overlay-suppressed:${reason}`, !suppressed);
+}
+
+export function setPetWindowRecoveryHandler(window: BrowserWindow, handler: (reason: string) => void): void {
+  ensurePetWindowRecord(window).recoveryHandler = handler;
+}
+
+export function recoverAllPetWindowsAfterSystemEvent(
+  reason: string,
+  options: { readonly reloadContent?: boolean } = {},
+): void {
+  recordPetWindowDiagnostic("system-recovery", {
+    reason,
+    reloadContent: Boolean(options.reloadContent),
+    trackedCount: trackedPetWindows.size,
+  }, options.reloadContent ? "warn" : "trace");
   for (const candidate of [...trackedPetWindows]) {
     if (candidate.isDestroyed()) {
       trackedPetWindows.delete(candidate);
       continue;
     }
     if (!candidate.isVisible()) continue;
-    applyPetAlwaysOnTop(candidate);
+    if (candidate.isMinimized()) {
+      recordPetWindowDiagnostic("window-unexpectedly-minimized-restoring", {
+        reason,
+        state: snapshotPetWindowState(candidate),
+      }, "warn");
+      candidate.restore();
+    }
+    applyPetAlwaysOnTop(candidate, reason, { moveTop: true });
+    if (!candidate.webContents.isDestroyed()) {
+      candidate.webContents.invalidate();
+    }
+    if (options.reloadContent) {
+      const record = getPetWindowRecord(candidate);
+      if (record?.recoveryHandler) {
+        recordPetWindowDiagnostic("window-content-recovery", {
+          reason,
+          windowId: candidate.id,
+        }, "warn");
+        record.recoveryHandler(reason);
+      }
+    }
+  }
+}
+
+function reassertAllPetWindows(reason = "reassert", moveTop = false): void {
+  for (const candidate of [...trackedPetWindows]) {
+    if (candidate.isDestroyed()) {
+      trackedPetWindows.delete(candidate);
+      continue;
+    }
+    if (!candidate.isVisible()) continue;
+    applyPetAlwaysOnTop(candidate, reason, { moveTop });
   }
 }
 
 function ensurePetWindowAlwaysOnTopTimer(): void {
   if (petWindowAlwaysOnTopTimer) return;
-  const cadence = process.platform === "win32" ? 1_000 : 2_000;
+  const cadence = process.platform === "win32" ? 3_000 : 2_000;
   petWindowAlwaysOnTopTimer = setInterval(() => {
     for (const candidate of [...trackedPetWindows]) {
       if (candidate.isDestroyed()) trackedPetWindows.delete(candidate);
     }
-    reassertAllPetWindows();
+    reassertAllPetWindows("watchdog-timer", false);
     if (trackedPetWindows.size === 0 && petWindowAlwaysOnTopTimer) {
       clearInterval(petWindowAlwaysOnTopTimer);
       petWindowAlwaysOnTopTimer = null;
@@ -150,14 +235,14 @@ export function createPersistentPetWindow(options: AgentPetWindowOptions, dismis
 
 function createExplicitPetWindow(options: AgentPetWindowOptions, persistent: boolean, dismissToken?: string): BrowserWindow {
   const window = createBasePetWindow(
-    `OpenPets — ${options.displayName}`,
+    `Chibi Desk — ${options.displayName}`,
     options.position,
     {},
     (fallbackPosition, wasVisible) => {
       // layer-shell backend failed asynchronously — rebuild as a normal window
       // at the pet's latest tracked position, not its original spawn point.
       info("pet.window", "layer-shell failed; rebuilding agent pet as a normal window", { petId: options.petId, position: fallbackPosition, wasVisible });
-      const replacement = createBasePetWindowWithMode(`OpenPets — ${options.displayName}`, fallbackPosition, {}, false);
+      const replacement = createBasePetWindowWithMode(`Chibi Desk — ${options.displayName}`, fallbackPosition, {}, false);
       installAgentPetWindow(replacement, options, persistent, dismissToken);
       options.onWindowReplaced?.(replacement);
       if (wasVisible) showPetWindowInactive(replacement);
@@ -254,12 +339,12 @@ function showPetWindowNow(window: BrowserWindow): void {
   const showWindow = (): void => {
     window.showInactive();
     if (process.platform === "win32" && !window.isDestroyed()) {
-      window.setAlwaysOnTop(true, "screen-saver");
-      window.moveTop();
+      applyPetAlwaysOnTop(window, "show-now", { moveTop: true });
       if (!window.webContents.isDestroyed()) {
         window.webContents.invalidate();
       }
     }
+    recordPetWindowDiagnostic("window-show-now", { state: snapshotPetWindowState(window) }, "info");
   };
   const visibility = getPetWindowRecord(window)?.bodyVisibility;
   if (visibility) visibility.show(showWindow);
@@ -267,8 +352,9 @@ function showPetWindowNow(window: BrowserWindow): void {
 }
 
 /** Invalidates a pending readiness-gated show before hiding a reusable carrier. */
-export function hidePetWindow(window: BrowserWindow): void {
+export function hidePetWindow(window: BrowserWindow, reason = "host"): void {
   if (window.isDestroyed()) return;
+  recordPetWindowDiagnostic("window-hide-requested", { reason, state: snapshotPetWindowState(window) }, "info");
   getPetWindowShowCoordinator(window).cancel();
   cancelPetWindowX11MapLifecycle(window);
   const visibility = getPetWindowRecord(window)?.bodyVisibility;
@@ -352,20 +438,55 @@ function createBasePetWindowWithMode(
   });
   window.once("closed", () => {
     cancelPetWindowX11MapLifecycle(window);
+    if (record.recoveryTimer) {
+      clearTimeout(record.recoveryTimer);
+      record.recoveryTimer = undefined;
+    }
     trackedPetWindows.delete(window);
+    recordPetWindowDiagnostic("window-closed", { windowId: window.id, title }, "info");
   });
   pinPetWindowZoom(window);
 
   record.focusPolicy = focusable;
-  applyPetAlwaysOnTop(window);
-  window.on("show", () => reassertAllPetWindows());
-  window.on("restore", () => reassertAllPetWindows());
+  record.recoveryBudget = createRendererRecoveryBudget();
+  recordPetWindowDiagnostic("window-created", {
+    title,
+    position,
+    focusable,
+    useLayerShell,
+    state: snapshotPetWindowState(window),
+  }, "info");
+  applyPetAlwaysOnTop(window, "create");
+  window.on("show", () => {
+    recordPetWindowDiagnostic("window-event-show", { state: snapshotPetWindowState(window) }, "trace");
+    reassertAllPetWindows("window-show", true);
+  });
+  window.on("hide", () => {
+    recordPetWindowDiagnostic("window-event-hide", { state: snapshotPetWindowState(window) }, "info");
+  });
+  window.on("minimize", () => {
+    recordPetWindowDiagnostic("window-event-minimize", { state: snapshotPetWindowState(window) }, "warn");
+  });
+  window.on("restore", () => {
+    recordPetWindowDiagnostic("window-event-restore", { state: snapshotPetWindowState(window) }, "info");
+    reassertAllPetWindows("window-restore", true);
+  });
   window.on("focus", () => {
     // A pet taking focus can pull keyboard focus away from Control Center.
-    debug("pet.window", "pet window focused", { windowId: window.id });
-    reassertAllPetWindows();
+    recordPetWindowDiagnostic("window-event-focus", { state: snapshotPetWindowState(window) }, "trace");
+    reassertAllPetWindows("window-focus", false);
   });
-  window.on("blur", () => reassertAllPetWindows());
+  window.on("blur", () => {
+    recordPetWindowDiagnostic("window-event-blur", { state: snapshotPetWindowState(window) }, "trace");
+    reassertAllPetWindows("window-blur", true);
+  });
+  window.on("unresponsive", () => {
+    recordPetWindowDiagnostic("window-unresponsive", { state: snapshotPetWindowState(window) }, "warn");
+  });
+  window.on("responsive", () => {
+    recordPetWindowDiagnostic("window-responsive", { state: snapshotPetWindowState(window) }, "info");
+    reassertAllPetWindows("window-responsive", true);
+  });
 
   // Show the pet window on all macOS Spaces (desktop workspaces).
   // Without this, the window is bound to the Space where it was created
@@ -388,8 +509,47 @@ function createBasePetWindowWithMode(
     else debug("pet.window", "renderer console", fields);
   });
   window.webContents.on("render-process-gone", (_event, details) => {
-    logError("pet.window", "renderer process gone", { windowId: window.id, details });
+    recordPetWindowDiagnostic("render-process-gone", {
+      windowId: window.id,
+      details,
+      state: snapshotPetWindowState(window),
+    }, "error");
     console.error("Default pet renderer process gone.", details);
+    if (details.reason === "clean-exit" || window.isDestroyed()) return;
+    const delayMs = record.recoveryBudget?.recordFailure() ?? null;
+    if (delayMs === null) {
+      recordPetWindowDiagnostic("renderer-recovery-budget-exhausted", {
+        windowId: window.id,
+        reason: details.reason,
+      }, "error");
+      return;
+    }
+    if (record.recoveryTimer) clearTimeout(record.recoveryTimer);
+    recordPetWindowDiagnostic("renderer-recovery-scheduled", {
+      windowId: window.id,
+      delayMs,
+      reason: details.reason,
+    }, "warn");
+    record.recoveryTimer = setTimeout(() => {
+      record.recoveryTimer = undefined;
+      if (window.isDestroyed()) return;
+      recordPetWindowDiagnostic("renderer-recovery-executing", {
+        windowId: window.id,
+        state: snapshotPetWindowState(window),
+      }, "warn");
+      if (record.recoveryHandler) {
+        record.recoveryHandler(`render-process-gone:${details.reason}`);
+      } else if (!window.webContents.isDestroyed()) {
+        window.webContents.reload();
+      }
+      if (window.isVisible()) {
+        applyPetAlwaysOnTop(window, "renderer-recovery", { moveTop: true });
+        if (!window.webContents.isDestroyed()) {
+          window.webContents.invalidate();
+        }
+      }
+    }, delayMs);
+    record.recoveryTimer.unref?.();
   });
 
   if (useLayerShell) {
@@ -430,12 +590,20 @@ function createBasePetWindowWithMode(
   return window;
 }
 
-function applyPetAlwaysOnTop(window: BrowserWindow): void {
+function applyPetAlwaysOnTop(
+  window: BrowserWindow,
+  reason = "reassert",
+  options: { readonly moveTop?: boolean } = {},
+): void {
   if (window.isDestroyed()) return;
   const record = ensurePetWindowRecord(window);
 
-  if (petWindowOverlaySuppressed) {
+  if (isOverlaySuppressionActive()) {
     if (!record.layerShellBackend && window.isAlwaysOnTop()) {
+      recordPetWindowDiagnostic("always-on-top-suppressed", {
+        windowId: window.id,
+        reason,
+      }, "trace");
       window.setAlwaysOnTop(false);
     }
     return;
@@ -453,15 +621,30 @@ function applyPetAlwaysOnTop(window: BrowserWindow): void {
   }
 
   try {
-    if (process.platform === "win32" && window.isAlwaysOnTop()) {
+    const wasAlwaysOnTop = window.isAlwaysOnTop();
+    const level = resolvePetAlwaysOnTopLevel(process.platform);
+    if (!wasAlwaysOnTop && window.isVisible() && reason !== "create") {
+      recordPetWindowDiagnostic("always-on-top-lost", {
+        reason,
+        level,
+        state: snapshotPetWindowState(window),
+      }, "warn");
+    }
+    if (shouldResetAlwaysOnTopBeforeReassert(process.platform) && wasAlwaysOnTop) {
       window.setAlwaysOnTop(false);
     }
-    window.setAlwaysOnTop(true, process.platform === "linux" ? "screen-saver" : "floating");
+    window.setAlwaysOnTop(true, level);
+    if (process.platform === "win32" && window.isVisible() && (options.moveTop || !wasAlwaysOnTop)) {
+      window.moveTop();
+      if (!wasAlwaysOnTop && !window.webContents.isDestroyed()) {
+        window.webContents.invalidate();
+      }
+    }
     if (process.platform === "linux") {
       window.setVisibleOnAllWorkspaces(true);
     }
   } catch (error) {
-    logError("pet.window", "always-on-top could not be honored", { windowId: window.id, platform: process.platform, error: error instanceof Error ? error.message : String(error) });
+    logError("pet.window", "always-on-top could not be honored", { windowId: window.id, platform: process.platform, reason, error: error instanceof Error ? error.message : String(error) });
   }
 }
 

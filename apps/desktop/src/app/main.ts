@@ -92,7 +92,8 @@ import { PetDisplayCoordinator } from "../pets/pet-display-coordinator.js";
 import { prepareCaptureSessionBeforeReady, resolveCaptureSessionDir, startCaptureSession } from "./capture-session.js";
 import { readOzonePlatformSwitch } from "../platform/startup-backend-policy.js";
 import { removePetActivitiesForPet, resetPetActivitiesForPet, startPetActivities, stopPetActivities, suspendPetActivities } from "../pets/pet-activities.js";
-import { markOutfitRefresh, suspendPetBodies } from "../pets/pet-window.js";
+import { markOutfitRefresh, recoverAllPetWindowsAfterSystemEvent, suspendPetBodies } from "../pets/pet-window.js";
+import { recordPetWindowDiagnostic, setPetWindowDiagnosticsEnabled } from "../pets/pet-window-diagnostics.js";
 import { setPetWardrobeChangeHandler } from "../pets/pet-wardrobe.js";
 import { refreshPetWindowsForPetId } from "../pets/pet-window-refresh.js";
 import { startCompanionRuntime } from "../pets/companion-runtime.js";
@@ -198,14 +199,28 @@ if (captureSessionDir) {
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 
 const onPetSystemSuspend = () => {
+  recordPetWindowDiagnostic("power-suspend", {}, "info");
   shutdownPetFetch();
   suspendPetActivities(true);
   suspendPetBodies(true);
 };
 const onPetSystemResume = () => {
+  recordPetWindowDiagnostic("power-resume", {}, "info");
   suspendPetActivities(false);
   suspendPetBodies(false);
+  recoverAllPetWindowsAfterSystemEvent("power-resume");
+  const settleTimer = setTimeout(() => recoverAllPetWindowsAfterSystemEvent("power-resume+500ms"), 500);
+  settleTimer.unref?.();
   getUpdateCoordinator()?.onPowerResume();
+};
+const onPetScreenLocked = () => {
+  recordPetWindowDiagnostic("screen-locked", {}, "info");
+};
+const onPetScreenUnlocked = () => {
+  recordPetWindowDiagnostic("screen-unlocked", {}, "info");
+  recoverAllPetWindowsAfterSystemEvent("screen-unlocked");
+  const settleTimer = setTimeout(() => recoverAllPetWindowsAfterSystemEvent("screen-unlocked+500ms"), 500);
+  settleTimer.unref?.();
 };
 
 if (!gotSingleInstanceLock) {
@@ -378,6 +393,31 @@ if (!gotSingleInstanceLock) {
     powerMonitorScope.dispose();
     powerMonitorScope.addListener(powerMonitor, "suspend", onPetSystemSuspend);
     powerMonitorScope.addListener(powerMonitor, "resume", onPetSystemResume);
+    powerMonitorScope.addListener(powerMonitor, "lock-screen", onPetScreenLocked);
+    powerMonitorScope.addListener(powerMonitor, "unlock-screen", onPetScreenUnlocked);
+    powerMonitorScope.addListener(app, "child-process-gone", (_event, rawDetails) => {
+      const details = (rawDetails && typeof rawDetails === "object" ? rawDetails : {}) as {
+        readonly type?: string;
+        readonly reason?: string;
+        readonly exitCode?: number;
+        readonly serviceName?: string;
+        readonly name?: string;
+      };
+      recordPetWindowDiagnostic("child-process-gone", {
+        type: details.type,
+        reason: details.reason,
+        exitCode: details.exitCode,
+        serviceName: details.serviceName,
+        name: details.name,
+      }, details.type === "GPU" ? "error" : "warn");
+      if (details.type === "GPU") {
+        const gpuRecoveryTimer = setTimeout(() => {
+          recoverAllPetWindowsAfterSystemEvent(`gpu-process-gone:${details.reason ?? "unknown"}`, { reloadContent: true });
+        }, 250);
+        gpuRecoveryTimer.unref?.();
+      }
+    });
+    setPetWindowDiagnosticsEnabled(getAppStateSnapshot().preferences.petWindowDiagnosticsEnabled);
     getSharedVoiceDeviceService({
       enumerate: enumerateTrustedVoiceDevices,
       probeOutputSelection: probeTrustedVoiceOutput,
@@ -421,7 +461,16 @@ if (!gotSingleInstanceLock) {
       });
     startRoamingFullscreenTracking();
     startPetFullscreenHiding();
-    stopFullscreenUiRefresh = subscribeFullscreenStatus(() => broadcastDashboardRefresh());
+    let lastFullscreenStatus: string = "unknown";
+    stopFullscreenUiRefresh = subscribeFullscreenStatus((status) => {
+      const previous = lastFullscreenStatus;
+      lastFullscreenStatus = status;
+      recordPetWindowDiagnostic("fullscreen-status-changed", { previous, status }, "trace");
+      if (process.platform === "win32" && previous === "fullscreen" && status === "clear") {
+        recoverAllPetWindowsAfterSystemEvent("fullscreen-exit");
+      }
+      broadcastDashboardRefresh();
+    });
     try {
       app.setAsDefaultProtocolClient("openpets");
     } catch (error) {
@@ -484,7 +533,16 @@ if (!gotSingleInstanceLock) {
       displaySource: screen,
       powerSource: powerMonitor,
       invalidateDisplayCache,
-      reclampDefaultPetWindow,
+      reclampDefaultPetWindow: (reason, changedDisplay) => {
+        recordPetWindowDiagnostic("display-change", {
+          reason,
+          displayId: changedDisplay?.id,
+          bounds: changedDisplay?.bounds,
+          scaleFactor: changedDisplay?.scaleFactor,
+        }, "trace");
+        reclampDefaultPetWindow(reason, changedDisplay);
+        recoverAllPetWindowsAfterSystemEvent(`display:${reason}`);
+      },
       reclampAgentPetWindows,
       reclampPinnedPetWindows,
       reclampLanVisitingPetWindows,

@@ -207,8 +207,8 @@ export function openControlCenterWindow(route: ControlCenterRoute = "dashboard")
 
 export function openControlCenterWindowTarget(target: ControlCenterRouteTarget): void {
   const safeTarget = normalizeControlCenterRouteTarget(target);
-  setPetWindowOverlaySuppressed(true);
   if (controlCenterWindow && !controlCenterWindow.isDestroyed()) {
+    setPetWindowOverlaySuppressed(true, "control-center-reopen", controlCenterWindow);
     syncDockVisibilityForInternalUi();
     bringControlCenterToFront(controlCenterWindow);
     routeControlCenterWindow(controlCenterWindow, safeTarget);
@@ -278,23 +278,31 @@ export function openControlCenterWindowTarget(target: ControlCenterRouteTarget):
       clearTimeout(timer);
     }
     pendingOverviewBroadcasts.clear();
-    setPetWindowOverlaySuppressed(false);
+    setPetWindowOverlaySuppressed(false, "control-center-closed");
     syncDockVisibilityForInternalUi();
   });
   window.on("focus", () => {
     debug("ui", "control center focused", {});
-    setPetWindowOverlaySuppressed(true);
+    setPetWindowOverlaySuppressed(true, "control-center-focus", window);
     window.moveTop();
   });
   window.on("blur", () => {
     debug("ui", "control center blurred", { focusedWindowId: BrowserWindow.getFocusedWindow()?.id ?? null });
-    setPetWindowOverlaySuppressed(false);
+    setPetWindowOverlaySuppressed(false, "control-center-blur");
+  });
+  window.on("minimize", () => {
+    debug("ui", "control center minimized", {});
+    setPetWindowOverlaySuppressed(false, "control-center-minimize");
+  });
+  window.on("hide", () => {
+    debug("ui", "control center hidden", {});
+    setPetWindowOverlaySuppressed(false, "control-center-hide");
   });
   let shownOnInitialLoad = false;
   const showInitialWindow = () => {
     if (shownOnInitialLoad || window.isDestroyed()) return;
     shownOnInitialLoad = true;
-    setPetWindowOverlaySuppressed(true);
+    setPetWindowOverlaySuppressed(true, "control-center-initial-show", window);
     bringControlCenterToFront(window);
   };
   const showFallbackTimer = setTimeout(showInitialWindow, 1_200);

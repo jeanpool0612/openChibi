@@ -12,6 +12,7 @@ import type { createPetWindowDocumentStorage } from "./pet-window-document-stora
 import type { PetWindowShowCoordinator } from "./pet-window-show-coordinator.js";
 import type { PetContentRender } from "./pet-window-types.js";
 import type { PetCarrierMode } from "./pet-carrier-surface.js";
+import type { RendererRecoveryBudget } from "./pet-window-diagnostics.js";
 
 export interface PetWindowSurfacePort {
   readonly bindCarrierSurface: (window: BrowserWindow) => void;
@@ -116,6 +117,9 @@ export interface PetWindowRecord {
   companionPresentationBlocks?: { drag: boolean; activity: boolean; fetch: Set<symbol> };
   pendingContentCommit?: PendingPetContentCommit;
   loggedWaylandTopmost: boolean;
+  recoveryHandler?: (reason: string) => void;
+  recoveryBudget?: RendererRecoveryBudget;
+  recoveryTimer?: NodeJS.Timeout;
 }
 
 const petWindowRecords = new WeakMap<BrowserWindow, PetWindowRecord>();
