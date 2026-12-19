@@ -6,9 +6,16 @@ import { openExternalUrl } from "../platform/external-url-opener.js";
 import { debug, info, warn } from "../shared/logger.js";
 import { getAppStateSnapshot } from "../state/state-store.js";
 import type { ManagerCheckInOffer } from "../teams/manager-check-in-service.js";
+import type { CompanionStateHandle } from "@open-pets/plugin-sdk/companion";
 import type { MotionContextReaction } from "@open-pets/pet-format/motion";
 import { petBodyContext } from "./pet-body-state.js";
 import { createClickGreeter } from "./pet-click-greeting.js";
+import {
+  IDLE_SLEEP_DISMISS_TOKEN,
+  IDLE_SLEEP_OWNER_PLUGIN_ID,
+  isTimerOrFocusPluginId,
+} from "./pet-idle-sleep.js";
+import { motionSetWindowResting } from "./pet-motion-engine.js";
 import { createPetTransientPresentation, type PetTransientPresentation } from "./pet-transient-presentation.js";
 import type { PetCloudIcon } from "./pet-icon-cloud.js";
 import {
@@ -17,6 +24,7 @@ import {
   getCompanionPresentation,
   getTransientDisplayDurationMs,
   getTransientReactionAnimationMs,
+  hasNonSleepCompanionPresentationClaim,
   isPetWindowDragging,
   mergePetTransientDisplay,
   setPetReactionState,
@@ -25,6 +33,7 @@ import {
   type PetStatusBadgeReaction,
   type PetTransientDisplay,
 } from "./pet-window.js";
+import { getPetWindowRecord, getPetWindowSurfacePort } from "./pet-window-registry.js";
 import { PetBubbleArbiter, type ActiveBubble, type PetBubbleSink } from "./plugin-bubble-arbiter.js";
 
 export interface AgentPresentationToken {
@@ -42,6 +51,7 @@ export interface CompanionPresentationBridgeDeps {
   readonly refreshContent: () => void;
   readonly openManagerCheckIn: () => void;
   readonly openChat?: () => void;
+  readonly onWakeRequested?: (reason: string) => void;
 }
 
 const managerCheckInBubblePluginId = "openpets.manager-check-ins";
@@ -58,6 +68,85 @@ function getDefaultTransientDisplayDurationMs(transientDisplay: PetTransientDisp
 export function createCompanionPresentationBridge(deps: CompanionPresentationBridgeDeps) {
   let underlyingBodyContext: MotionContextReaction | "idle" = "idle";
   const clickGreeter = createClickGreeter();
+  let idleSleeping = false;
+  let idleSleepGeneration = 0;
+  let idleSleepStateHandle: CompanionStateHandle | null = null;
+
+  function wakeFromExternalEvent(reason: string): void {
+    if (!idleSleeping) return;
+    if (deps.onWakeRequested) {
+      deps.onWakeRequested(reason);
+    } else {
+      setIdleSleeping(false);
+    }
+  }
+
+  function setIdleSleeping(next: boolean): void {
+    if (deps.isDisposed() || idleSleeping === next) return;
+    idleSleeping = next;
+    const generation = ++idleSleepGeneration;
+    const window = deps.getWindow();
+    if (next) {
+      if (window && !window.isDestroyed()) {
+        motionSetWindowResting(window, true);
+        try {
+          const presentation = getCompanionPresentation(window, deps.motionHandleId);
+          void presentation.holdState({ pluginId: IDLE_SLEEP_OWNER_PLUGIN_ID, generation }, "resting")
+            .then((handle) => {
+              if (!idleSleeping || idleSleepGeneration !== generation || deps.isDisposed()) {
+                void handle.release().catch((error: unknown) => {
+                  debug("pet.default", "stale idle sleep handle release failed", { error: error instanceof Error ? error.message : String(error) });
+                });
+                return;
+              }
+              idleSleepStateHandle = handle;
+            })
+            .catch((error: unknown) => {
+              debug("pet.default", "idle sleep semantic resting unavailable; using generic sleep fallback", {
+                companionId: deps.motionHandleId,
+                error: error instanceof Error ? error.message : String(error),
+              });
+            });
+        } catch (error: unknown) {
+          debug("pet.default", "idle sleep presentation unavailable; using generic sleep fallback", {
+            companionId: deps.motionHandleId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
+      deps.refreshContent();
+      return;
+    }
+
+    const handle = idleSleepStateHandle;
+    idleSleepStateHandle = null;
+    if (handle) {
+      void handle.release().catch((error: unknown) => {
+        debug("pet.default", "idle sleep handle release failed", { error: error instanceof Error ? error.message : String(error) });
+      });
+    }
+    if (window && !window.isDestroyed()) {
+      motionSetWindowResting(window, false);
+    }
+    deps.refreshContent();
+  }
+
+  function isIdleSleeping(): boolean {
+    return idleSleeping;
+  }
+
+  function isIdleSleepBlocked(): boolean {
+    if (deps.isDisposed() || deps.isPaused() || !deps.isVisible()) return true;
+    const window = deps.getWindow();
+    if (!window || window.isDestroyed() || isPetWindowDragging(window)) return true;
+    if (!getPetWindowRecord(window)?.bodyReady) return true;
+    if (transientPresentation.getDisplay() !== null || transientPresentation.getBadge() !== null) return true;
+    if (pluginTransientBubble !== null) return true;
+    if (isTimerOrFocusPluginId(pluginPinnedBubble?.pluginId)) return true;
+    if (hasNonSleepCompanionPresentationClaim(window, IDLE_SLEEP_OWNER_PLUGIN_ID)) return true;
+    if (getPetWindowSurfacePort().getCarrierPanelState(window) !== "collapsed") return true;
+    return false;
+  }
 
   // Plugin bubble slots (SDK v3): the arbiter decides what each slot shows; the
   // sink merges its decisions into the default pet render.
@@ -97,6 +186,9 @@ export function createCompanionPresentationBridge(deps: CompanionPresentationBri
         }
       }
       debug("pet.default", "plugin bubble slot", { slot, token: content?.token ?? null, pluginId: content?.pluginId });
+      if (content && (slot === "transient" || isTimerOrFocusPluginId(content.pluginId))) {
+        wakeFromExternalEvent(`plugin-bubble:${content.pluginId}`);
+      }
       if (content) deps.showForExternalEvent();
       deps.refreshContent();
     },
@@ -134,6 +226,7 @@ export function createCompanionPresentationBridge(deps: CompanionPresentationBri
     if (deps.isPaused()) {
       return { shown: false, reason: "paused" };
     }
+    wakeFromExternalEvent(`reaction:${reaction}`);
 
     setTransientDisplay({ reaction });
     deps.showForExternalEvent();
@@ -145,6 +238,7 @@ export function createCompanionPresentationBridge(deps: CompanionPresentationBri
     if (deps.isPaused()) {
       return { shown: false, reason: "paused" };
     }
+    wakeFromExternalEvent("say");
 
     if (getAppStateSnapshot().preferences.speechBubblesEnabled === false) {
       if (reaction) applyExternalPetReaction(reaction);
@@ -222,6 +316,7 @@ export function createCompanionPresentationBridge(deps: CompanionPresentationBri
     if (deps.isPaused()) {
       return { shown: false, reason: "paused" };
     }
+    wakeFromExternalEvent("show-media");
 
     if (getAppStateSnapshot().preferences.speechBubblesEnabled === false) {
       if (options.reaction) applyExternalPetReaction(options.reaction);
@@ -242,6 +337,7 @@ export function createCompanionPresentationBridge(deps: CompanionPresentationBri
   }
 
   function applyExternalPetStatusReaction(reaction: OpenPetsReaction | null): void {
+    if (reaction !== null && reaction !== "idle") wakeFromExternalEvent(`status:${reaction}`);
     applyDefaultBodyReaction(reaction ?? "idle");
     if (reaction === null || reaction === "idle") transientPresentation.clearStatusBadge();
     else if (!deps.isDisposed()) transientPresentation.setStatusBadge(reaction);
@@ -255,6 +351,7 @@ export function createCompanionPresentationBridge(deps: CompanionPresentationBri
     if (deps.isPaused()) {
       return { shown: false, reason: "paused" };
     }
+    if (cloudIcon !== "sleep") wakeFromExternalEvent(`cloud:${cloudIcon}`);
     if (getAppStateSnapshot().preferences.speechBubblesEnabled === false) {
       return { shown: false, reason: "disabled" };
     }
@@ -284,6 +381,10 @@ export function createCompanionPresentationBridge(deps: CompanionPresentationBri
   function handleBubbleDismissed(dismissToken: string): void {
     const window = deps.getWindow();
     debug("pet.default", "bubble dismissed callback", { windowId: window?.id, dismissToken, currentGeneration: transientPresentation.getDismissToken() });
+    if (dismissToken === IDLE_SLEEP_DISMISS_TOKEN) {
+      wakeFromExternalEvent("sleep-cloud-click");
+      return;
+    }
     if (PetBubbleArbiter.isArbiterToken(dismissToken)) {
       defaultPetBubbleArbiter.handleDismissed(dismissToken);
       return;
@@ -322,7 +423,12 @@ export function createCompanionPresentationBridge(deps: CompanionPresentationBri
   }
 
   function getRenderedDisplay(): PetTransientDisplay | null {
-    return transientPresentation.getDisplay();
+    const transient = transientPresentation.getDisplay();
+    if (transient) return transient;
+    if (idleSleeping && !deps.isPaused() && !transientPresentation.getBadge()) {
+      return { cloudIcon: "sleep", dismissToken: IDLE_SLEEP_DISMISS_TOKEN };
+    }
+    return null;
   }
 
   function getRenderedBadge(): PetStatusBadgeReaction | null {
@@ -358,6 +464,15 @@ export function createCompanionPresentationBridge(deps: CompanionPresentationBri
   }
 
   function dispose(): void {
+    idleSleeping = false;
+    idleSleepGeneration += 1;
+    const sleepHandle = idleSleepStateHandle;
+    idleSleepStateHandle = null;
+    if (sleepHandle) {
+      void sleepHandle.release().catch((error: unknown) => {
+        debug("pet.default", "idle sleep handle dispose release failed", { error: error instanceof Error ? error.message : String(error) });
+      });
+    }
     transientPresentation.reset();
     try {
       defaultPetBubbleArbiter.dispose();
@@ -384,6 +499,9 @@ export function createCompanionPresentationBridge(deps: CompanionPresentationBri
     clearExternalPetCloud,
     handleBubbleDismissed,
     greetOnClick,
+    setIdleSleeping,
+    isIdleSleeping,
+    isIdleSleepBlocked,
     getRenderedDisplay,
     getRenderedBadge,
     getCurrentDismissToken,

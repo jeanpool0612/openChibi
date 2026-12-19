@@ -29,6 +29,7 @@ import {
   defaultBubbleTheme,
   defaultHudScale,
   defaultIdleCursorGazeEnabled,
+  defaultIdleSleepMinutes,
   defaultMotionPlaybackSpeed,
   defaultPetBounciness,
   defaultPetButtonsPosition,
@@ -43,6 +44,7 @@ import {
   normalizeBubbleTheme,
   normalizeHudScale,
   normalizeIdleCursorGazeEnabled,
+  normalizeIdleSleepMinutes,
   normalizeMotionPlaybackSpeed,
   normalizeOnboardingCompleted,
   normalizePetButtonsPosition,
@@ -233,6 +235,7 @@ export function createDefaultState(): OpenPetsStateV1 {
       autoUpdatePets: defaultAutoUpdatePets,
       appUpdateChannel: defaultAppUpdateChannel,
       petWindowDiagnosticsEnabled: false,
+      idleSleepMinutes: defaultIdleSleepMinutes,
     },
     pets: {
       installed: [builtInPet],
@@ -319,5 +322,6 @@ export function normalizePreferences(value: Partial<OpenPetsStateV1["preferences
     petWindowDiagnosticsEnabled: typeof value.petWindowDiagnosticsEnabled === "boolean"
       ? value.petWindowDiagnosticsEnabled
       : defaultState.preferences.petWindowDiagnosticsEnabled,
+    idleSleepMinutes: normalizeIdleSleepMinutes(value.idleSleepMinutes),
   };
 }

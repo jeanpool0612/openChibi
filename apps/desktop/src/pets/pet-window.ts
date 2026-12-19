@@ -96,6 +96,7 @@ export {
   getCommittedCompanionAppearance,
   getCompanionPresentation,
   getPetFetchBody,
+  hasNonSleepCompanionPresentationClaim,
   invalidateCompanionPresentationOwner,
   markOutfitRefresh,
   measurePetFetchBody,

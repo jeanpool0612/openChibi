@@ -208,6 +208,11 @@ export function setCompanionPresentationBlocked(window: BrowserWindow, kind: "dr
   else adapter?.setActivityBlocked(state.activity || state.fetch.size > 0);
 }
 
+export function hasNonSleepCompanionPresentationClaim(window: BrowserWindow, excludedPluginId: string): boolean {
+  const engine = getPetWindowRecord(window)?.companionPresentation?.adapter.engine;
+  return Boolean(engine?.hasActiveClaimExcluding(excludedPluginId));
+}
+
 export function invalidateCompanionPresentationOwner(owner: PresentationOwnerToken): void {
   for (const window of trackedPetWindows) {
     getPetWindowRecord(window)?.companionPresentation?.adapter.engine.invalidateOwner(owner);

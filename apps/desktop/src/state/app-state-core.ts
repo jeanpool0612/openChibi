@@ -119,6 +119,14 @@ export function normalizePetButtonsSize(value: unknown): PetButtonsSize {
 /** Whether idle V2 pets follow the global cursor by default. */
 export const defaultIdleCursorGazeEnabled = true;
 
+/** Minutes of system-wide inactivity before desktop pets curl up and sleep (0 = never). */
+export const idleSleepMinutesOptions = [10, 15, 30, 60, 0] as const;
+export type IdleSleepMinutesValue = typeof idleSleepMinutesOptions[number];
+export const defaultIdleSleepMinutes: IdleSleepMinutesValue = 30;
+export function normalizeIdleSleepMinutes(value: unknown): IdleSleepMinutesValue {
+  return idleSleepMinutesOptions.find((option) => option === value) ?? defaultIdleSleepMinutes;
+}
+
 export const appUpdateChannelOptions = ["stable", "beta"] as const;
 export type AppUpdateChannel = typeof appUpdateChannelOptions[number];
 export const defaultAppUpdateChannel: AppUpdateChannel = "stable";

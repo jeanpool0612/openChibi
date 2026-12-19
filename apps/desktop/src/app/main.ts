@@ -94,6 +94,8 @@ import { readOzonePlatformSwitch } from "../platform/startup-backend-policy.js";
 import { removePetActivitiesForPet, resetPetActivitiesForPet, startPetActivities, stopPetActivities, suspendPetActivities } from "../pets/pet-activities.js";
 import { markOutfitRefresh, recoverAllPetWindowsAfterSystemEvent, suspendPetBodies } from "../pets/pet-window.js";
 import { recordPetWindowDiagnostic, setPetWindowDiagnosticsEnabled } from "../pets/pet-window-diagnostics.js";
+import { createIdleSleepController, type IdleSleepController } from "../pets/pet-idle-sleep.js";
+import { setIdleSleepConfigHandler } from "./preferences-coordinator.js";
 import { setPetWardrobeChangeHandler } from "../pets/pet-wardrobe.js";
 import { refreshPetWindowsForPetId } from "../pets/pet-window-refresh.js";
 import { startCompanionRuntime } from "../pets/companion-runtime.js";
@@ -106,6 +108,7 @@ import {
   disposeCompanionCarriers,
   getDefaultPetPaused,
   hideDefaultPet,
+  isAnyCompanionIdleSleepBlocked,
   isDefaultPetVisible,
   openDefaultPetManagerCheckIn,
   presentManagerCheckInOffer,
@@ -115,6 +118,8 @@ import {
   recoverDefaultPetMouseInterop,
   refreshDefaultPetContent,
   refreshPinnedPetContent,
+  setAllCompanionsIdleSleeping,
+  setIdleSleepWakeHandler,
   shouldOpenDefaultPetOnLaunch,
   showDefaultPet,
   syncPinnedPets,
@@ -130,6 +135,7 @@ let pendingStudioAuthLink: StudioAuthLinkParseResult | null = null;
 /** Pet Studio "Add to OpenPets" downloads are small two-file packs. */
 const petInstallLinkMaxZipBytes = 25 * 1024 * 1024;
 let petDisplayCoordinator: PetDisplayCoordinator<Display> | null = null;
+let idleSleepController: IdleSleepController | null = null;
 let stopCompanionRuntime: (() => void) | null = null;
 let stopCompanionAssistantSelection: (() => void) | null = null;
 let stopFullscreenUiRefresh: (() => void) | null = null;
@@ -208,6 +214,7 @@ const onPetSystemResume = () => {
   recordPetWindowDiagnostic("power-resume", {}, "info");
   suspendPetActivities(false);
   suspendPetBodies(false);
+  idleSleepController?.wake("power-resume");
   recoverAllPetWindowsAfterSystemEvent("power-resume");
   const settleTimer = setTimeout(() => recoverAllPetWindowsAfterSystemEvent("power-resume+500ms"), 500);
   settleTimer.unref?.();
@@ -218,6 +225,7 @@ const onPetScreenLocked = () => {
 };
 const onPetScreenUnlocked = () => {
   recordPetWindowDiagnostic("screen-unlocked", {}, "info");
+  idleSleepController?.wake("screen-unlocked");
   recoverAllPetWindowsAfterSystemEvent("screen-unlocked");
   const settleTimer = setTimeout(() => recoverAllPetWindowsAfterSystemEvent("screen-unlocked+500ms"), 500);
   settleTimer.unref?.();
@@ -263,6 +271,8 @@ if (!gotSingleInstanceLock) {
       stopPetFullscreenHiding();
       stopCompanionAssistantSelection?.();
       stopCompanionAssistantSelection = null;
+      idleSleepController?.stop();
+      idleSleepController = null;
       stopCompanionRuntime?.();
       stopCompanionRuntime = null;
       powerMonitorScope.dispose();
@@ -704,6 +714,21 @@ if (!gotSingleInstanceLock) {
       dispose: disposeCompanionCarriers,
       isAway: isDefaultPetAwayForLan,
     });
+    const testIdleThresholdRaw = process.env.OPENPETS_IDLE_SLEEP_TEST_SECONDS;
+    const testIdleThresholdSeconds = testIdleThresholdRaw && /^\d+$/.test(testIdleThresholdRaw)
+      ? Number.parseInt(testIdleThresholdRaw, 10)
+      : null;
+    idleSleepController = createIdleSleepController({
+      getSystemIdleSeconds: () => powerMonitor.getSystemIdleTime(),
+      getThresholdMinutes: () => getAppStateSnapshot().preferences.idleSleepMinutes,
+      getThresholdSecondsOverride: () => testIdleThresholdSeconds,
+      isBlocked: () => isAnyCompanionIdleSleepBlocked(),
+      onEnterSleep: () => setAllCompanionsIdleSleeping(true),
+      onExitSleep: () => setAllCompanionsIdleSleeping(false),
+    });
+    hostPortDisposers.push(setIdleSleepWakeHandler((reason) => idleSleepController?.wake(reason)));
+    hostPortDisposers.push(setIdleSleepConfigHandler(() => idleSleepController?.refreshConfig()));
+    idleSleepController.start();
     startLanController();
     try {
       await remoteControlService.start();

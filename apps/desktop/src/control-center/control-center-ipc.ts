@@ -244,6 +244,7 @@ function getSettingsStateSnapshot(): {
     | "autoUpdatePets"
     | "appUpdateChannel"
     | "petWindowDiagnosticsEnabled"
+    | "idleSleepMinutes"
   >;
   petScaleOptions: typeof petScaleOptions;
   hudScaleOptions: typeof hudScaleOptions;
@@ -290,6 +291,7 @@ function getSettingsStateSnapshot(): {
       autoUpdatePets: state.preferences.autoUpdatePets,
       appUpdateChannel: state.preferences.appUpdateChannel,
       petWindowDiagnosticsEnabled: state.preferences.petWindowDiagnosticsEnabled,
+      idleSleepMinutes: state.preferences.idleSleepMinutes,
     },
     petScaleOptions,
     hudScaleOptions,

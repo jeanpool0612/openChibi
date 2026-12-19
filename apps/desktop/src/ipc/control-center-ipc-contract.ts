@@ -331,6 +331,7 @@ export type ControlCenterSettingsPreferences = Pick<
   | "autoUpdatePets"
   | "appUpdateChannel"
   | "petWindowDiagnosticsEnabled"
+  | "idleSleepMinutes"
 > & {
   readonly locale?: LocalePreference;
 };
@@ -367,6 +368,7 @@ export type ControlCenterPreferencePatch = {
   readonly autoUpdatePets?: boolean;
   readonly appUpdateChannel?: AppUpdateChannel;
   readonly petWindowDiagnosticsEnabled?: boolean;
+  readonly idleSleepMinutes?: OpenPetsStateV1["preferences"]["idleSleepMinutes"];
 };
 
 export type ControlCenterSettingsStateSnapshot = {

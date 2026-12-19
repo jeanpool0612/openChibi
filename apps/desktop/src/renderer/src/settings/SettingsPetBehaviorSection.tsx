@@ -84,6 +84,13 @@ export function SettingsPetBehaviorSection({
     { value: "light", label: t("settings.general.bubbleTheme.light") },
     { value: "dark", label: t("settings.general.bubbleTheme.dark") },
   ];
+  const idleSleepOptions: ChoiceOption<SettingsState["preferences"]["idleSleepMinutes"]>[] = [
+    { value: 10, label: t("settings.idleSleep.10m") },
+    { value: 15, label: t("settings.idleSleep.15m") },
+    { value: 30, label: t("settings.idleSleep.30m") },
+    { value: 60, label: t("settings.idleSleep.60m") },
+    { value: 0, label: t("settings.idleSleep.never") },
+  ];
   const toggleRow = (labelKey: string, description: string, checked: boolean, onChange: (next: boolean) => void, disabled = locked) => (
     <SettingRow
       label={t(labelKey)}
@@ -138,6 +145,19 @@ export function SettingsPetBehaviorSection({
       </SettingsGroup>
 
       <SettingsGroup title={t("cc.settings.group.movement")}>
+        <SettingRow
+          label={t("settings.idleSleep.label")}
+          description={t("settings.idleSleep.description")}
+          control={(
+            <ChoiceControl
+              label={t("settings.idleSleep.label")}
+              options={idleSleepOptions}
+              value={preferences.idleSleepMinutes}
+              disabled={locked}
+              onChange={(idleSleepMinutes) => patchPreferences({ idleSleepMinutes }, "settings.toast.idleSleepSaved")}
+            />
+          )}
+        />
         {toggleRow(
           "settings.general.idleCursorGaze.title",
           t("settings.general.idleCursorGaze.description"),

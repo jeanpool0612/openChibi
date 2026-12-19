@@ -12,6 +12,7 @@ import type {
   BubbleScaleValue,
   BubbleTheme,
   HudScaleValue,
+  IdleSleepMinutesValue,
   MotionPlaybackSpeedValue,
   PetButtonsPosition,
   PetButtonsSize,
@@ -187,6 +188,8 @@ export interface OpenPetsStateV1 {
     readonly appUpdateChannel: AppUpdateChannel;
     /** Verbose pet window lifecycle diagnostics written to the app log file. */
     readonly petWindowDiagnosticsEnabled: boolean;
+    /** Minutes of system inactivity before desktop pets go to sleep (0 = never). */
+    readonly idleSleepMinutes: IdleSleepMinutesValue;
   };
   readonly pets: {
     readonly installed: readonly InstalledPetState[];

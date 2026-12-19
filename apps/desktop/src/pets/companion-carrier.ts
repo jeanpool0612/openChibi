@@ -40,6 +40,7 @@ export interface PetControllerPort {
   readonly unbindChatWindow: (window: BrowserWindow) => void;
   readonly openManagerCheckIn: () => void;
   readonly openChat?: () => void;
+  readonly onWakeRequested?: (reason: string) => void;
 }
 
 export type CompanionPetEventPublisher = (petId: string, name: string, payload: Record<string, unknown>) => void;
@@ -81,7 +82,11 @@ export function createPetController(port: PetControllerPort) {
     showForExternalEvent: showDefaultPetForExternalEvent,
     refreshContent: refreshDefaultPetContent,
     openManagerCheckIn: () => port.openManagerCheckIn(),
-    openChat: () => port.openChat?.(),
+    openChat: () => {
+      port.onWakeRequested?.("chat-open");
+      port.openChat?.();
+    },
+    onWakeRequested: port.onWakeRequested,
   });
 
   const movement = createCompanionMovementController({
@@ -382,7 +387,13 @@ export function createPetController(port: PetControllerPort) {
       onBubbleAction: (token, actionId) => presentationBridge.defaultPetBubbleArbiter.handleAction(token, actionId),
       onBubbleSubmit: (token, values) => presentationBridge.defaultPetBubbleArbiter.handleSubmit(token, values),
       onPetEvent: (name, payload) => {
-        if (name === "pet:clicked") presentationBridge.greetOnClick();
+        if (name === "pet:clicked") {
+          if (presentationBridge.isIdleSleeping()) {
+            port.onWakeRequested?.("pet-click");
+          } else {
+            presentationBridge.greetOnClick();
+          }
+        }
         companionPetEventPublisher?.(port.motionHandleId, name, payload);
       },
       onWindowReplaced: (replacement) => {
@@ -437,6 +448,9 @@ export function createPetController(port: PetControllerPort) {
     applyExternalPetStatusReaction: presentationBridge.applyExternalPetStatusReaction,
     applyExternalPetCloud: presentationBridge.applyExternalPetCloud,
     clearExternalPetCloud: presentationBridge.clearExternalPetCloud,
+    setIdleSleeping: presentationBridge.setIdleSleeping,
+    isIdleSleeping: presentationBridge.isIdleSleeping,
+    isIdleSleepBlocked: presentationBridge.isIdleSleepBlocked,
     applyExternalPetMoveBy: movement.applyExternalPetMoveBy,
     applyExternalPetWander: movement.applyExternalPetWander,
     applyExternalPetMoveToHome: movement.applyExternalPetMoveToHome,

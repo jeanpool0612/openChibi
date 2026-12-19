@@ -24,8 +24,10 @@ import { validatePreferencePatch } from "../state/preference-patch.js";
 import { notifyTrayMenuRefresh } from "../shared/shell-ui-port.js";
 
 export type PetPoolToggleHandler = (enabled: boolean) => void;
+export type IdleSleepConfigHandler = () => void;
 
 let petPoolToggleHandler: PetPoolToggleHandler | null = null;
+let idleSleepConfigHandler: IdleSleepConfigHandler | null = null;
 
 /** Inject the IPC pool-toggle handler so preferences remain independent of local-ipc. */
 export function setPetPoolToggleHandler(handler: PetPoolToggleHandler | null): () => void {
@@ -33,6 +35,16 @@ export function setPetPoolToggleHandler(handler: PetPoolToggleHandler | null): (
   return () => {
     if (petPoolToggleHandler === handler) {
       petPoolToggleHandler = null;
+    }
+  };
+}
+
+/** Notify the host idle-sleep controller whenever `idleSleepMinutes` changes. */
+export function setIdleSleepConfigHandler(handler: IdleSleepConfigHandler | null): () => void {
+  idleSleepConfigHandler = handler;
+  return () => {
+    if (idleSleepConfigHandler === handler) {
+      idleSleepConfigHandler = null;
     }
   };
 }
@@ -93,6 +105,7 @@ export interface UnifiedSettingsSnapshot {
   readonly autoUpdatePets: boolean;
   readonly appUpdateChannel: OpenPetsStateV1["preferences"]["appUpdateChannel"];
   readonly petWindowDiagnosticsEnabled: boolean;
+  readonly idleSleepMinutes: OpenPetsStateV1["preferences"]["idleSleepMinutes"];
   readonly allowPluginAudio: boolean;
   readonly allowDynamicSpeech: boolean;
   readonly allowPluginVoice: boolean;
@@ -135,6 +148,7 @@ export function getUnifiedSettingsSnapshot(): UnifiedSettingsSnapshot {
     autoUpdatePets: preferences.autoUpdatePets,
     appUpdateChannel: preferences.appUpdateChannel,
     petWindowDiagnosticsEnabled: preferences.petWindowDiagnosticsEnabled,
+    idleSleepMinutes: preferences.idleSleepMinutes,
     allowPluginAudio: platform.allowPluginAudio,
     allowDynamicSpeech: platform.allowDynamicSpeech,
     allowPluginVoice: platform.allowPluginVoice,
@@ -233,6 +247,10 @@ export function applyPreferencesPatch(patch: unknown): OpenPetsStateV1 {
 
   if (state.preferences.petWindowDiagnosticsEnabled !== previous.petWindowDiagnosticsEnabled) {
     setPetWindowDiagnosticsEnabled(state.preferences.petWindowDiagnosticsEnabled);
+  }
+
+  if (state.preferences.idleSleepMinutes !== previous.idleSleepMinutes) {
+    idleSleepConfigHandler?.();
   }
 
   const localeChanged = setLocaleFromPreference(state.preferences.locale) !== previousLocale;

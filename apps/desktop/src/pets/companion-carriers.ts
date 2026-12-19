@@ -23,6 +23,7 @@ let pool: Pool | undefined;
 let disposing = false;
 let selectedChatWindow: BrowserWindow | null = null;
 let lastAway = false;
+let idleSleepWakeHandler: ((reason: string) => void) | null = null;
 const borrows = new Map<string, Set<symbol>>();
 const canonicalVisibility = new Map<string, boolean>();
 
@@ -84,6 +85,9 @@ function createPool(): Pool {
         },
         openChat: () => {
           if (isSelected()) expandDefaultPetChat();
+        },
+        onWakeRequested: (reason) => {
+          idleSleepWakeHandler?.(reason);
         },
       });
     },
@@ -182,6 +186,33 @@ export function getCompanionCarrier(id: string): Carrier | undefined {
 
 export function listCompanionCarriers(): ReadonlyArray<readonly [string, Carrier]> {
   return pool?.list() ?? [];
+}
+
+export function setIdleSleepWakeHandler(handler: ((reason: string) => void) | null): () => void {
+  idleSleepWakeHandler = handler;
+  return () => {
+    if (idleSleepWakeHandler === handler) {
+      idleSleepWakeHandler = null;
+    }
+  };
+}
+
+export function setAllCompanionsIdleSleeping(sleeping: boolean): void {
+  for (const [, carrier] of listCompanionCarriers()) {
+    carrier.setIdleSleeping(sleeping);
+  }
+}
+
+export function isAnyCompanionIdleSleepBlocked(): boolean {
+  const carriers = listCompanionCarriers();
+  if (carriers.length === 0) return true;
+  let hasVisibleCompanion = false;
+  for (const [, carrier] of carriers) {
+    if (!carrier.isDefaultPetVisible()) continue;
+    hasVisibleCompanion = true;
+    if (carrier.isIdleSleepBlocked()) return true;
+  }
+  return !hasVisibleCompanion;
 }
 
 export function getPrimaryCompanionCarrier(): Carrier | undefined {

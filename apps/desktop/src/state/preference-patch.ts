@@ -5,7 +5,7 @@
  * without an Electron process context.
  */
 
-import { type AppUpdateChannel, defaultAppUpdateChannel, defaultAutoUpdateApp, defaultAutoUpdatePets, defaultAutoUpdatePlugins, normalizeAppUpdateChannel, type MotionPlaybackSpeedValue, normalizeMotionPlaybackSpeed, type BubbleDurationScaleValue, type BubbleScaleValue, type BubbleTheme, normalizeBubbleDurationScale, normalizeBubbleScale, normalizeBubbleTheme, normalizeAppearanceTheme, normalizeHudScale, normalizePetButtonsPosition, normalizePetButtonsSize, normalizePetScale, normalizeWaitingAnimationDurationMs, type AppearanceTheme, type PetButtonsPosition, type PetButtonsSize, type WaitingAnimationDurationMs } from "./app-state-core.js";
+import { type AppUpdateChannel, defaultAppUpdateChannel, defaultAutoUpdateApp, defaultAutoUpdatePets, defaultAutoUpdatePlugins, normalizeAppUpdateChannel, type MotionPlaybackSpeedValue, normalizeMotionPlaybackSpeed, type BubbleDurationScaleValue, type BubbleScaleValue, type BubbleTheme, normalizeBubbleDurationScale, normalizeBubbleScale, normalizeBubbleTheme, normalizeAppearanceTheme, normalizeHudScale, normalizeIdleSleepMinutes, normalizePetButtonsPosition, normalizePetButtonsSize, normalizePetScale, normalizeWaitingAnimationDurationMs, type AppearanceTheme, type IdleSleepMinutesValue, type PetButtonsPosition, type PetButtonsSize, type WaitingAnimationDurationMs } from "./app-state-core.js";
 import { isSupportedLocale, type LocalePreference } from "../i18n/index.js";
 import { validatePetAssistantPersonalityPatch, type PetAssistantPersonalityPatch } from "../assistant/pet-assistant-personality.js";
 import { validateGlobalShortcut } from "../app/global-shortcut-service.js";
@@ -44,6 +44,7 @@ export type PreferencePatch = {
   autoUpdatePets?: boolean;
   appUpdateChannel?: AppUpdateChannel;
   petWindowDiagnosticsEnabled?: boolean;
+  idleSleepMinutes?: IdleSleepMinutesValue;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -232,6 +233,14 @@ export function validatePreferencePatch(value: unknown): PreferencePatch {
       throw new Error("Invalid pet-window-diagnostics-enabled value.");
     }
     patch.petWindowDiagnosticsEnabled = value.petWindowDiagnosticsEnabled;
+  }
+
+  if ("idleSleepMinutes" in value) {
+    const minutes = normalizeIdleSleepMinutes(value.idleSleepMinutes);
+    if (minutes !== value.idleSleepMinutes) {
+      throw new Error("Invalid idle sleep minutes value.");
+    }
+    patch.idleSleepMinutes = minutes;
   }
 
   return patch;

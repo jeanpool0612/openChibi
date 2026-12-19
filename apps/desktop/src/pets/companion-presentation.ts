@@ -253,6 +253,9 @@ export function createCompanionPresentation(
 
   return {
     capabilities: async () => capabilities(),
+    hasActiveClaimExcluding(pluginId: string): boolean {
+      return active !== null || claims.some((claim) => claim.owner.pluginId !== pluginId);
+    },
     perform,
     holdState: (owner: PresentationOwnerToken, state: CompanionState) => acquireState(owner, state, false),
     holdHostState: (owner: PresentationOwnerToken, state: CompanionState) => acquireState(owner, state, true),
