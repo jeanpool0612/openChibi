@@ -212,7 +212,7 @@ async function startPrimaryFetchFromControlCenter(): Promise<{
 }
 
 function getLaunchAtLoginState(): { supported: boolean; enabled: boolean } {
-  if (!isLaunchAtLoginSupported()) return { supported: false, enabled: false };
+  if (!isLaunchAtLoginSupported() || !app.isPackaged) return { supported: false, enabled: false };
   return { supported: true, enabled: app.getLoginItemSettings().openAtLogin };
 }
 
@@ -491,7 +491,7 @@ export function installInternalUiHandlers(): void {
     getFullscreenStatus,
     getLaunchAtLoginState,
     setLaunchAtLoginEnabled: (enabled) => {
-      if (!isLaunchAtLoginSupported()) return getLaunchAtLoginState();
+      if (!isLaunchAtLoginSupported() || !app.isPackaged) return getLaunchAtLoginState();
       app.setLoginItemSettings({
         openAtLogin: enabled,
         openAsHidden: true,
