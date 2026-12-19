@@ -198,24 +198,20 @@ export function installPetBodyBridge(options: PetBodyBridgeOptions): PetBodyBrid
     motionPlayer.setSpeed(Number.isFinite(speed) && speed > 0 ? speed : 1);
   }
 
-  const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-  bodyCoordinator.setReducedMotion(reducedMotionQuery.matches);
+  // Desktop pets are intentionally animated and have an explicit in-app pause
+  // toggle. Do not let Windows' OS "Animation effects" performance toggle
+  // (which flips Chromium's prefers-reduced-motion media query) freeze clips
+  // on frame 0 or skip sleep/wake transitions.
+  bodyCoordinator.setReducedMotion(false);
 
   const reportMotionPreference = (): void => {
     if (bodyEpoch !== null) {
       ipcRenderer.send("openpets:pet-motion-preference", {
         epoch: bodyEpoch,
-        reducedMotion: reducedMotionQuery.matches,
+        reducedMotion: false,
       });
     }
   };
-
-  const onMotionPreferenceChange = (): void => {
-    bodyCoordinator.setReducedMotion(reducedMotionQuery.matches);
-    reportMotionPreference();
-  };
-
-  reducedMotionQuery.addEventListener("change", onMotionPreferenceChange);
 
   const acceptBodySnapshot = (snapshot: PetBodyStateSnapshot): void => {
     if (!bodyCoordinator.update(snapshot)) return;
@@ -255,7 +251,6 @@ export function installPetBodyBridge(options: PetBodyBridgeOptions): PetBodyBrid
   };
 
   window.addEventListener("beforeunload", () => {
-    reducedMotionQuery.removeEventListener("change", onMotionPreferenceChange);
     bodyCoordinator.dispose();
     nativeActivityPlayer.dispose();
     petContentStage.dispose();

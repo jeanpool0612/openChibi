@@ -385,6 +385,7 @@ export function motionSetWindowResting(window: BrowserWindow, resting: boolean):
     if (state.resting === resting) continue;
     state.resting = resting;
     if (resting && state.moveKind === "roam") clearPetMove(state);
+    if (!resting) state.roamDelay = Math.max(state.roamDelay, 3_500);
     syncLoop(id, accessor, state);
   }
 }

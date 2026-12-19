@@ -863,7 +863,7 @@ const clipSpecs = {
   },
   "resting-exit": {
     frames: 30,
-    delayMs: 50,
+    delayMs: 62,
     svg: (t) => renderRestingExitFrameSvg(t),
   },
   greet: {

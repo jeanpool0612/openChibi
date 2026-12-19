@@ -158,4 +158,7 @@ test("resting pauses automatic roaming and cancels an active roam stroll", () =>
   assert.deepEqual(pet.position(), beforeRest);
   motionSetWindowResting(pet.window, false);
   assert.equal(_sharedTickerActiveForTesting(), true);
+  // Exiting rest must defer roaming briefly so the wake-up stretch outro can finish.
+  for (let i = 0; i < 10; i++) _tickMotionForTesting();
+  assert.deepEqual(pet.position(), beforeRest);
 });
