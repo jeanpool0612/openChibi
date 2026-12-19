@@ -593,37 +593,41 @@ function renderRestingExitFrameSvg(t) {
   const tx = `translate(${FOOT_X.toFixed(2)} ${FOOT_Y.toFixed(2)}) scale(${(BASE_SCALE * scale).toFixed(4)}) translate(${-SRC_CX} ${-SRC_FOOT_Y})`;
   const ow = BORDER_STROKE * 2;
 
-  // Extra-high smooth arched cat back! Spine domes way up into a silky rainbow hump while belly scoops deeply underneath.
-  const domeTopY = 474 - archBoost * 196;   // peaks at y=278 (dramatic silky cat arch!)
-  const bellyY = 668 - archBoost * 136;     // high tucked belly arch underneath
-  const frontShoulderY = 612 + archBoost * 36;
-  const hipY = 556 - archBoost * 54;
+  // Extra-high smooth arched cat back! Spine domes way up into a silky rainbow hump while legs stay solidly fused into the torso.
+  const domeTopY = 472 - archBoost * 194;   // peaks at y=278 (dramatic silky cat arch!)
+  const bellyY = 654 - archBoost * 114;     // tucked belly arch underneath (peaks at y=540)
+  const frontShoulderY = 592 + archBoost * 16;
+  const hipY = 552 - archBoost * 48;
   const archedBody =
     `M 222 ${frontShoulderY.toFixed(1)} `
-    + `C 254 ${(domeTopY + 56).toFixed(1)}, 344 ${domeTopY.toFixed(1)}, 426 ${domeTopY.toFixed(1)} `
-    + `C 514 ${domeTopY.toFixed(1)}, 576 ${(hipY - 12).toFixed(1)}, 566 ${(hipY + 96).toFixed(1)} `
-    + `C 536 ${(bellyY + 42).toFixed(1)}, 468 ${bellyY.toFixed(1)}, 404 ${bellyY.toFixed(1)} `
-    + `C 334 ${bellyY.toFixed(1)}, 264 ${(bellyY + 46).toFixed(1)}, 222 ${frontShoulderY.toFixed(1)} Z`;
+    + `C 256 ${(domeTopY + 52).toFixed(1)}, 344 ${domeTopY.toFixed(1)}, 426 ${domeTopY.toFixed(1)} `
+    + `C 514 ${domeTopY.toFixed(1)}, 574 ${(hipY - 8).toFixed(1)}, 566 ${(hipY + 86).toFixed(1)} `
+    + `C 534 ${(bellyY + 34).toFixed(1)}, 470 ${bellyY.toFixed(1)}, 404 ${bellyY.toFixed(1)} `
+    + `C 336 ${bellyY.toFixed(1)}, 270 ${(bellyY + 36).toFixed(1)}, 222 ${frontShoulderY.toFixed(1)} Z`;
 
   // Tall proud curved tail rising high behind the arch
   const tailLift = archBoost * 62;
   const tailWag = Math.sin(archPhase * Math.PI * 2) * 18;
   const tailPath =
-    `M 544 ${(hipY - 4).toFixed(1)} `
-    + `C 632 ${(hipY - 62 - tailLift * 0.4).toFixed(1)}, ${(654 + tailWag * 0.4).toFixed(1)} ${(286 - tailLift * 0.7).toFixed(1)}, ${(602 + tailWag).toFixed(1)} ${(210 - tailLift).toFixed(1)} `
+    `M 540 ${(hipY + 10).toFixed(1)} `
+    + `C 630 ${(hipY - 58 - tailLift * 0.4).toFixed(1)}, ${(654 + tailWag * 0.4).toFixed(1)} ${(286 - tailLift * 0.7).toFixed(1)}, ${(602 + tailWag).toFixed(1)} ${(210 - tailLift).toFixed(1)} `
     + `C ${(578 + tailWag).toFixed(1)} ${(182 - tailLift).toFixed(1)}, ${(552 + tailWag).toFixed(1)} ${(178 - tailLift).toFixed(1)}, ${(536 + tailWag).toFixed(1)} ${(190 - tailLift).toFixed(1)}`;
 
   // Head dipped slightly forward-down during peak stretch (classic cat arch posture!)
-  const headX = 216 - archBoost * 16;
-  const headY = 532 + archBoost * 24;
-  const headRot = -8 - archBoost * 9;
+  const headX = 216 - archBoost * 14;
+  const headY = 528 + archBoost * 22;
+  const headRot = -8 - archBoost * 8;
   const headTx = `translate(${headX.toFixed(1)} ${headY.toFixed(1)}) rotate(${headRot.toFixed(2)}) scale(0.85) translate(-310 -450)`;
 
-  // Legs stretched long & straight on tiptoes to accentuate the high arch!
-  const frontPawX1 = 226 - archBoost * 34;
-  const frontPawX2 = 282 - archBoost * 24;
-  const backPawX1 = 548 + archBoost * 14;
-  const backPawX2 = 486 + archBoost * 10;
+  // Legs anchored deep inside shoulder & hip mass so the silhouette never splits at peak arch
+  const frontLegTopY1 = frontShoulderY - 22;
+  const frontLegTopY2 = Math.min(frontShoulderY - 14, bellyY - 24);
+  const backLegTopY1 = hipY + 4;
+  const backLegTopY2 = Math.min(hipY + 14, bellyY - 22);
+  const frontPawX1 = 236 - archBoost * 24;
+  const frontPawX2 = 288 - archBoost * 18;
+  const backPawX1 = 546 + archBoost * 12;
+  const backPawX2 = 486 + archBoost * 8;
 
   const sil = (isBorder) => {
     const f = isBorder ? "#FFFFFF" : "#0D0D0F";
@@ -631,10 +635,10 @@ function renderRestingExitFrameSvg(t) {
     const w = isBorder ? ow : 0;
     return [
       `<path d="${tailPath}" fill="none" stroke="${s}" stroke-width="${66 + w}" stroke-linecap="round"/>`,
-      `<path d="${pawLine(526, hipY + 34, backPawX1, 792)}" fill="none" stroke="${s}" stroke-width="${58 + w}" stroke-linecap="round"/>`,
-      `<path d="${pawLine(474, hipY + 46, backPawX2, 798)}" fill="none" stroke="${s}" stroke-width="${58 + w}" stroke-linecap="round"/>`,
-      `<path d="${pawLine(268, frontShoulderY - 6, frontPawX1, 792)}" fill="none" stroke="${s}" stroke-width="${58 + w}" stroke-linecap="round"/>`,
-      `<path d="${pawLine(318, frontShoulderY + 4, frontPawX2, 798)}" fill="none" stroke="${s}" stroke-width="${58 + w}" stroke-linecap="round"/>`,
+      `<path d="${pawLine(530, backLegTopY1, backPawX1, 792)}" fill="none" stroke="${s}" stroke-width="${58 + w}" stroke-linecap="round"/>`,
+      `<path d="${pawLine(482, backLegTopY2, backPawX2, 798)}" fill="none" stroke="${s}" stroke-width="${58 + w}" stroke-linecap="round"/>`,
+      `<path d="${pawLine(252, frontLegTopY1, frontPawX1, 792)}" fill="none" stroke="${s}" stroke-width="${58 + w}" stroke-linecap="round"/>`,
+      `<path d="${pawLine(298, frontLegTopY2, frontPawX2, 798)}" fill="none" stroke="${s}" stroke-width="${58 + w}" stroke-linecap="round"/>`,
       `<path d="${archedBody}" fill="${f}"${isBorder ? ` stroke="${s}" stroke-width="${w}" stroke-linejoin="round"` : ""}/>`,
       `<g transform="${headTx}">`,
       `  <path d="${LEFT_EAR_PATH}" fill="${f}"${isBorder ? ` stroke="${s}" stroke-width="${w}" stroke-linejoin="round"` : ""} transform="translate(270 190) rotate(${(-6 - archBoost * 6).toFixed(2)}) translate(-270 -190)"/>`,
