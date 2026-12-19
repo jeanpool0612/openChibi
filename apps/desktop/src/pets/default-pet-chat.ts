@@ -37,6 +37,22 @@ export function subscribeDefaultPetPanelCollapse(listener: () => void): () => vo
     panelCollapseListeners.delete(listener);
   };
 }
+export type PetChatHealthStatus = {
+  readonly state: "ready" | "unreachable" | "missing-secret" | "disabled";
+  readonly message: string;
+};
+
+let healthProbeFn: (() => Promise<PetChatHealthStatus>) | null = null;
+
+export function setDefaultPetChatHealthProbe(probe: (() => Promise<PetChatHealthStatus>) | null): () => void {
+  healthProbeFn = probe;
+  return () => {
+    if (healthProbeFn === probe) {
+      healthProbeFn = null;
+    }
+  };
+}
+
 let handlersInstalled = false;
 let voiceBridge: VoiceChatBridgePort | null = null;
 let conversationUnsubscribe: (() => void) | null = null;
@@ -359,6 +375,13 @@ export function installDefaultPetChatIpcHandlers(options?: { readonly voiceBridg
 
   handleChat("openpets:default-pet-chat-voice-end", () => {
     return requireVoiceBridge().end();
+  });
+
+  handleChat("openpets:default-pet-chat-health", async (): Promise<PetChatHealthStatus> => {
+    if (!healthProbeFn) {
+      return { state: "ready", message: "" };
+    }
+    return healthProbeFn();
   });
 }
 

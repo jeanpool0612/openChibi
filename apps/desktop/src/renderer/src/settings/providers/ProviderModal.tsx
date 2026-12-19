@@ -30,6 +30,7 @@ import {
 } from "./provider-form-reducer.js";
 import {
   getProfileCredentialPolicy,
+  isLoopbackEndpointUrl,
   type ProviderConfigurationSaveInput,
   type ProviderConfigurationTestResult,
   type ProviderPreset,
@@ -110,6 +111,9 @@ export function ProviderModal({
     baseUrl: form.baseUrl,
     credentialMode: selectedPreset?.credentialMode,
   });
+  const isRemoteOptionalKey = credentialPolicy === "optional"
+    && form.baseUrl.trim().length > 0
+    && !isLoopbackEndpointUrl(form.baseUrl);
   const isSystem = form.adapter === "system-tts";
 
   function buildConfigurationInput(shouldActivateRoles: boolean): ProviderConfigurationSaveInput | null {
@@ -374,7 +378,7 @@ export function ProviderModal({
               <KeyIcon className="w-4 h-4 text-brand" />
               {t("settings.providers.modal.key.label")}
             </label>
-            {credentialPolicy === "optional" ? (
+            {credentialPolicy === "optional" && !isRemoteOptionalKey ? (
               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                 <ShieldCheckIcon className="w-3.5 h-3.5" />
                 {t("settings.providers.modal.key.optional")}
@@ -383,6 +387,11 @@ export function ProviderModal({
               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                 <ShieldCheckIcon className="w-3.5 h-3.5" />
                 {t("settings.providers.modal.key.stored")}
+              </span>
+            ) : isRemoteOptionalKey ? (
+              <span className="inline-flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-400 font-semibold">
+                <ShieldAlertIcon className="w-3.5 h-3.5" />
+                {t("settings.providers.modal.key.remoteWarning")}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-400 font-semibold">
@@ -398,20 +407,24 @@ export function ProviderModal({
               type="password"
               className="settings-select w-full text-xs font-mono"
               placeholder={
-                credentialPolicy === "optional"
-                  ? t("settings.providers.modal.key.optionalPlaceholder")
-                  : editingProfile?.hasCredential
-                    ? t("settings.providers.modal.key.placeholderReplace")
-                    : t("settings.providers.modal.key.placeholderNew")
+                isRemoteOptionalKey
+                  ? t("settings.providers.modal.key.placeholderNew")
+                  : credentialPolicy === "optional"
+                    ? t("settings.providers.modal.key.optionalPlaceholder")
+                    : editingProfile?.hasCredential
+                      ? t("settings.providers.modal.key.placeholderReplace")
+                      : t("settings.providers.modal.key.placeholderNew")
               }
               value={form.inlineKey}
               disabled={isBusy}
               onChange={(e) => dispatch({ type: "setInlineKey", value: e.target.value })}
             />
             <span className="text-[10px] text-slatecopy block mt-1">
-              {credentialPolicy === "optional"
-                ? t("settings.providers.modal.key.optionalBody")
-                : t("settings.providers.modal.key.note")}
+              {isRemoteOptionalKey
+                ? t("settings.providers.modal.key.remoteWarningBody")
+                : credentialPolicy === "optional"
+                  ? t("settings.providers.modal.key.optionalBody")
+                  : t("settings.providers.modal.key.note")}
             </span>
             {(form.adapter === "elevenlabs-tts" || form.adapter === "elevenlabs-transcription") && (
               <a

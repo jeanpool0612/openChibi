@@ -31,9 +31,9 @@ import {
 } from "./chat-voice-controls.js";
 
 const defaultPromptSuggestions = [
-  "What can you do?",
-  "Check system status",
-  "Summarize activity",
+  "¿Qué puedes hacer?",
+  "Comprueba el estado del PC",
+  "Resume mi actividad",
 ];
 
 const validCarrierStates = new Set<DefaultPetCarrierState>([
@@ -85,6 +85,9 @@ export function installDefaultPetChat(options: {
   let lastShownErrorTurnId: string | null = null;
   let userScrolledUp = false;
   let latestPanelStateSequence = -1;
+  let providerHealthState: "ready" | "unreachable" | "missing-secret" | "disabled" = "ready";
+  let providerHealthMessage = "";
+  let healthPollTimer: ReturnType<typeof setInterval> | null = null;
 
   const isActivityBusy = (act: string): boolean => act === "thinking" || act === "acting" || act === "responding";
 
@@ -197,10 +200,10 @@ export function installDefaultPetChat(options: {
     if (isBusy) {
       compact.compactStatusDot.style.display = "inline-block";
       compact.compactLabel.textContent = act === "thinking"
-        ? "Thinking..."
+        ? "Pensando…"
         : act === "acting"
-          ? (activeLabel ? `Doing: ${activeLabel}` : "Acting...")
-          : "Responding...";
+          ? (activeLabel ? `Haciendo: ${activeLabel}` : "Actuando…")
+          : "Respondiendo…";
     } else {
       compact.compactStatusDot.style.display = "none";
       compact.compactLabel.textContent = "Chat";
@@ -209,18 +212,31 @@ export function installDefaultPetChat(options: {
     panel.statusPill.className = "chat-status-pill";
     if (act === "thinking") {
       panel.statusPill.classList.add("is-thinking");
-      panel.statusText.textContent = "Thinking...";
+      panel.statusText.textContent = "Pensando…";
     } else if (act === "acting") {
       panel.statusPill.classList.add("is-acting");
-      panel.statusText.textContent = activeLabel ? `Doing: ${activeLabel}` : "Acting...";
+      panel.statusText.textContent = activeLabel ? `Haciendo: ${activeLabel}` : "Actuando…";
     } else if (act === "responding") {
       panel.statusPill.classList.add("is-responding");
-      panel.statusText.textContent = "Responding...";
+      panel.statusText.textContent = "Respondiendo…";
     } else if (voiceSnapshot.status !== "idle" && voiceSnapshot.status !== "ended") {
       panel.statusPill.classList.add("is-voice");
       panel.statusText.textContent = formatVoiceStatusText(voiceSnapshot);
+    } else if (providerHealthState === "unreachable") {
+      panel.statusPill.classList.add("is-offline");
+      panel.statusText.textContent = "Sin conexión";
+      panel.statusPill.title = providerHealthMessage || "El servidor de IA no responde";
+    } else if (providerHealthState === "missing-secret") {
+      panel.statusPill.classList.add("is-warning");
+      panel.statusText.textContent = "Falta clave";
+      panel.statusPill.title = providerHealthMessage || "Revisa la clave de API";
+    } else if (providerHealthState === "disabled") {
+      panel.statusPill.classList.add("is-warning");
+      panel.statusText.textContent = "Sin IA";
+      panel.statusPill.title = providerHealthMessage || "Configura un proveedor en Asistente";
     } else {
-      panel.statusText.textContent = "Ready";
+      panel.statusText.textContent = "Listo";
+      panel.statusPill.title = providerHealthMessage || "";
     }
   };
 
@@ -231,8 +247,8 @@ export function installDefaultPetChat(options: {
         panel.transcript.innerHTML = `
           <div class="chat-empty">
             <div class="chat-empty-icon" aria-hidden="true">🐾</div>
-            <div class="chat-empty-title">Hi, how can I help?</div>
-            <div class="chat-empty-subtitle">Ask questions, generate actions, or start a voice conversation.</div>
+            <div class="chat-empty-title">¡Hola! ¿En qué te ayudo?</div>
+            <div class="chat-empty-subtitle">Hazme una pregunta, lanza acciones o inicia una conversación por voz.</div>
           </div>
         `;
       }
@@ -653,8 +669,35 @@ export function installDefaultPetChat(options: {
     }
   };
 
+  const refreshProviderHealth = (): void => {
+    void ipcRenderer
+      .invoke("openpets:default-pet-chat-health")
+      .then((res: unknown) => {
+        if (!isObjectRecord(res)) return;
+        const st = res.state;
+        if (st === "ready" || st === "unreachable" || st === "missing-secret" || st === "disabled") {
+          providerHealthState = st;
+          providerHealthMessage = typeof res.message === "string" ? res.message : "";
+          renderStatus();
+        }
+      })
+      .catch(() => undefined);
+  };
+
+  const syncHealthPolling = (active: boolean): void => {
+    if (healthPollTimer) {
+      clearInterval(healthPollTimer);
+      healthPollTimer = null;
+    }
+    if (active) {
+      refreshProviderHealth();
+      healthPollTimer = setInterval(refreshProviderHealth, 25_000);
+    }
+  };
+
   ipcRenderer.on("openpets:default-pet-panel-state", (_event, payload: unknown) => {
     handleCarrierPanelState(payload);
+    syncHealthPolling(draftState.expanded);
   });
 
   ipcRenderer.on("openpets:default-pet-chat-expansion-changed", (_event, expanded: unknown) => {
@@ -682,6 +725,7 @@ export function installDefaultPetChat(options: {
       autoResizeInput();
       autoResizeCompactInput();
       renderAll();
+      syncHealthPolling(true);
       setTimeout(() => panel.input.focus(), 60);
       if (typeof panel.panelEl.offsetHeight === "number" && panel.panelEl.offsetHeight > 0) {
         ipcRenderer.send("openpets:default-pet-chat-panel-resize", Math.round(panel.panelEl.offsetHeight));
@@ -690,6 +734,7 @@ export function installDefaultPetChat(options: {
       if (wasExpanded) {
         updateDraftState({ type: "draft-changed", draft: panel.input.value });
       }
+      syncHealthPolling(false);
       renderAll();
     }
   });

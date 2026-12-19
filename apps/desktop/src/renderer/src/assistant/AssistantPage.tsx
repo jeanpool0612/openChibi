@@ -104,6 +104,25 @@ export function AssistantPage({ api, initialTab = "chat" }: {
     };
   }, [api]);
 
+  // Periodically re-check provider /health while the Providers tab is visible so
+  // status reflects real server availability instead of stale "Ready" badges.
+  useEffect(() => {
+    if (activeTab !== "providers") return;
+    let cancelled = false;
+    const poll = () => {
+      void api.getProviderProfiles()
+        .then((next) => {
+          if (!cancelled) setProviderSnapshot(next);
+        })
+        .catch(() => undefined);
+    };
+    const interval = setInterval(poll, 20_000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [activeTab, api]);
+
   const primaryCompanion = companions?.companions.find((companion) => companion.id === companions.primaryCompanionId) ?? null;
 
   async function run(label: string, fn: () => Promise<void>) {

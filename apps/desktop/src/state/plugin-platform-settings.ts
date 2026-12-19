@@ -81,7 +81,7 @@ export interface ProviderCredentialStore {
   delete(ref: string): Promise<void>;
 }
 export type ProviderGatesPatch = Partial<Pick<PluginPlatformSettings, "allowPluginAudio" | "allowDynamicSpeech" | "allowPluginVoice" | "allowMicrophone">> & { readonly quietHours?: Partial<PluginPlatformSettings["quietHours"]> };
-export type ProviderStatusState = "ready" | "disabled" | "invalid" | "missing-secret" | "unsupported";
+export type ProviderStatusState = "ready" | "unreachable" | "disabled" | "invalid" | "missing-secret" | "unsupported";
 export type ProviderStatus = {
   readonly role: ProviderRole | "realtime";
   readonly state: ProviderStatusState;

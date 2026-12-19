@@ -659,9 +659,15 @@ if (!gotSingleInstanceLock) {
       await teamService?.start();
       await managerCheckInService?.start();
       const assistant = startPetAssistantHost(service, pluginCapabilities.secretsStore, {
-        // App state is host-owned and synchronous; the service snapshots this
-        // profile before each turn.
-        compositionProvider: () => ({ personality: getAppStateSnapshot().preferences.personality }),
+        // App state is host-owned and synchronous; snapshot the active primary
+        // companion's personality so its live name and style drive every turn.
+        compositionProvider: () => {
+          const companions = getCompanionSnapshot();
+          const primary = companions.companions.find((companion) => companion.id === companions.primaryCompanionId);
+          return {
+            personality: primary?.personality ?? getAppStateSnapshot().preferences.personality,
+          };
+        },
         providerOperations: pluginCapabilities.providerService,
         getConversationId: () => conversationStore.getConversationId(getCompanionSnapshot().primaryCompanionId),
         getArchive: conversationStore.getArchive,
@@ -749,7 +755,7 @@ if (!gotSingleInstanceLock) {
         }
       }
     } catch {
-      dialog.showErrorBox("OpenPets could not start", detail);
+      dialog.showErrorBox("Chibi Desk no pudo iniciarse", detail);
     }
     app.quit();
   });

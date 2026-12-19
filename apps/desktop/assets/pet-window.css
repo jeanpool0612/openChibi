@@ -643,6 +643,8 @@ html[data-chat-expanded="true"] .openpets-chat-panel {
 .chat-status-pill.is-acting .chat-status-dot { background: #3b82f6; animation: status-pulse 800ms infinite ease-in-out; }
 .chat-status-pill.is-responding .chat-status-dot { background: #8b5cf6; animation: status-pulse 800ms infinite ease-in-out; }
 .chat-status-pill.is-voice .chat-status-dot { background: #ec4899; animation: status-pulse 600ms infinite ease-in-out; }
+.chat-status-pill.is-offline .chat-status-dot { background: #ef4444; }
+.chat-status-pill.is-warning .chat-status-dot { background: #f59e0b; }
 .chat-header-right {
   display: flex;
   align-items: center;

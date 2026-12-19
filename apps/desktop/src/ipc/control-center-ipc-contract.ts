@@ -721,6 +721,7 @@ export type ControlCenterProviderSelections = {
 
 export type ControlCenterProviderStatusState =
   | "ready"
+  | "unreachable"
   | "disabled"
   | "invalid"
   | "missing-secret"

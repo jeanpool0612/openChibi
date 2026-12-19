@@ -3,6 +3,7 @@ import type { ProviderStatus } from "./types.js";
 
 const STATUS_LABEL_KEY: Record<ProviderStatus["state"], string> = {
   ready: "settings.providers.status.ready",
+  unreachable: "settings.providers.status.unreachable",
   "missing-secret": "cc.assistant.providers.status.needsKey",
   disabled: "settings.providers.status.off",
   unsupported: "settings.providers.status.unsupported",

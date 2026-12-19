@@ -12,8 +12,12 @@ import {
   bindPetCarrierSurface,
   getCarrierChatPanelHeight,
   getCarrierPanelState,
+  setDefaultPetChatHealthProbe,
   setDefaultPetChatVoiceBridge,
 } from "../pets/default-pet-chat.js";
+import { getPluginHostCapabilitiesForUi } from "../plugins/plugin-host-capabilities.js";
+import { hostSecretsOwner, providerSecretKey } from "../providers/provider-service.js";
+import { probeProviderEndpointHealth } from "../providers/provider-health.js";
 import { setMotionWindowHooks } from "../pets/pet-motion-engine.js";
 import { setRoamingPhysicsPreferencesPort } from "../pets/pet-roaming-controller.js";
 import { setSessionOverlayAudioPolicy } from "../pets/pet-session-overlay.js";
@@ -125,7 +129,7 @@ export function registerDesktopHostPorts(): () => void {
     clearAgentSetupTestBorrow,
     setAgentSetupTestReactionHandler(async (selectedPetId) => {
       const state = getAppStateSnapshot();
-      const message = "Ready to react while your coding agent works!";
+      const message = "¡Listo para acompañarte mientras trabajas!";
       if (!selectedPetId || selectedPetId === state.preferences.defaultPetId) {
         const result = applyExternalPetSay(message, "waving");
         if (result.shown || result.reason === "disabled") {
@@ -174,9 +178,9 @@ export function registerDesktopHostPorts(): () => void {
   };
 }
 
-/** Connect in-pet chat voice controls to the desktop voice assistant host. */
+/** Connect in-pet chat voice controls and live provider health probe to desktop hosts. */
 export function registerDefaultPetChatVoicePort(): () => void {
-  return setDefaultPetChatVoiceBridge({
+  const disposeVoice = setDefaultPetChatVoiceBridge({
     getSnapshot: getVoiceAssistantSnapshot,
     start: startVoiceAssistant,
     toggle: toggleVoiceAssistant,
@@ -187,4 +191,22 @@ export function registerDefaultPetChatVoicePort(): () => void {
     end: endVoiceAssistant,
     onEvent: onVoiceAssistantEvent,
   });
+  const disposeHealth = setDefaultPetChatHealthProbe(async () => {
+    const settings = getPluginPlatformSettings();
+    const textId = settings.selections.text;
+    const profile = textId ? settings.profiles[textId] : undefined;
+    if (!profile) {
+      return { state: "disabled", message: "No hay ningún proveedor de IA configurado." };
+    }
+    const capabilities = getPluginHostCapabilitiesForUi();
+    const secret = profile.secretRef && capabilities
+      ? await capabilities.secretsStore.get(hostSecretsOwner, providerSecretKey(profile.secretRef)).catch(() => undefined)
+      : undefined;
+    const outcome = await probeProviderEndpointHealth(profile, secret);
+    return { state: outcome.state, message: outcome.message };
+  });
+  return () => {
+    disposeHealth();
+    disposeVoice();
+  };
 }

@@ -104,6 +104,19 @@ export function isLocalEndpointUrl(url?: string): boolean {
   return false;
 }
 
+/** Returns true ONLY when the URL points to loopback on this machine (127.0.0.1 / localhost / ::1). */
+export function isLoopbackEndpointUrl(url?: string): boolean {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url.trim());
+    const host = parsed.hostname.toLowerCase();
+    return host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]" || host === "0.0.0.0";
+  } catch {
+    const lower = url.trim().toLowerCase();
+    return lower.startsWith("http://127.0.0.1") || lower.startsWith("http://localhost") || lower.startsWith("https://localhost");
+  }
+}
+
 export function getProfileCredentialPolicy(profile: {
   adapter: ProviderAdapter;
   baseUrl?: string;
@@ -112,7 +125,7 @@ export function getProfileCredentialPolicy(profile: {
   if (profile.credentialMode) return profile.credentialMode;
   const definition = providerDefinition(profile.adapter);
   if (definition.credentialPolicy === "none") return "none";
-  if (isLocalEndpointUrl(profile.baseUrl)) return "optional";
+  if (isLoopbackEndpointUrl(profile.baseUrl)) return "optional";
   return definition.credentialPolicy;
 }
 

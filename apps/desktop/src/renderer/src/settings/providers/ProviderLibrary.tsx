@@ -7,6 +7,7 @@ import { SettingsGroup } from "../../shell/page-kit.js";
 import { providerBrand } from "./provider-brand.js";
 import {
   getProfileCredentialPolicy,
+  isLoopbackEndpointUrl,
   type CredentialPolicy,
   type ProviderControlCenterSnapshot,
   type ProviderProfileSummary,
@@ -130,9 +131,15 @@ export function ProviderLibrary({
       );
     }
     if (policy === "optional") {
+      const isRemoteEndpoint = Boolean(profile.baseUrl?.trim()) && !isLoopbackEndpointUrl(profile.baseUrl);
       return (
         <>
-          <span className="cc-provider-key">{t("cc.assistant.providers.keyOptional")}</span>
+          <span className={`cc-provider-key${isRemoteEndpoint ? " warn" : ""}`}>
+            {isRemoteEndpoint && <IconAlertTriangle />}
+            {isRemoteEndpoint
+              ? t("settings.providers.modal.key.remoteWarning")
+              : t("cc.assistant.providers.keyOptional")}
+          </span>
           <button type="button" className="cc-link-button" disabled={isBusy} onClick={() => toggleKeyDrawer(profile.id)}>
             {drawerOpen ? t("common.close") : t("cc.assistant.providers.setKey")}
           </button>

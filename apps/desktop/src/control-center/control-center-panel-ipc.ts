@@ -27,39 +27,52 @@ export async function probeBrainConnection(
   const baseUrl = profile.baseUrl?.trim() || undefined;
 
   // Custom / local OpenAI-compatible endpoints (such as Strata at http://192.168.1.50:8080/v1)
-  // can be probed quickly via GET /models without queueing an inference turn.
+  // are probed via /health first (fast, zero inference), then /models as fallback.
   if (baseUrl) {
-    const normalizedBase = baseUrl.replace(/\/+$/, "");
-    const probeUrl = `${normalizedBase}/models`;
-    const startedAt = Date.now();
+    const normalizedBase = baseUrl.replace(/\/+$/u, "");
+    const candidates: string[] = [];
+    let lastError: string | undefined;
     try {
-      const response = await fetchImpl(probeUrl, {
-        method: "GET",
-        headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(brainProbeTimeoutMs),
-      });
-      const latencyMs = Math.max(1, Date.now() - startedAt);
-      // Treat 2xx and 401/403 (auth-gated endpoint responding) as reachable.
-      const reachable = response.ok || response.status === 401 || response.status === 403;
-      return {
-        configured: true,
-        label,
-        ...(model ? { model } : {}),
-        baseUrl,
-        connected: reachable,
-        latencyMs,
-        ...(reachable ? {} : { error: `HTTP ${response.status}` }),
-      };
+      const parsed = new URL(normalizedBase);
+      candidates.push(`${parsed.origin}/health`);
     } catch (error) {
-      return {
-        configured: true,
-        label,
-        ...(model ? { model } : {}),
-        baseUrl,
-        connected: false,
-        error: error instanceof Error ? error.message : String(error),
-      };
+      lastError = error instanceof Error ? error.message : String(error);
     }
+    candidates.push(`${normalizedBase}/models`);
+    for (const probeUrl of candidates) {
+      const startedAt = Date.now();
+      try {
+        const response = await fetchImpl(probeUrl, {
+          method: "GET",
+          headers: { Accept: "application/json" },
+          signal: AbortSignal.timeout(brainProbeTimeoutMs),
+        });
+        const latencyMs = Math.max(1, Date.now() - startedAt);
+        // Treat 2xx and 401/403 (auth-gated endpoint responding) as reachable.
+        if (response.ok || response.status === 401 || response.status === 403) {
+          return {
+            configured: true,
+            label,
+            ...(model ? { model } : {}),
+            baseUrl,
+            connected: true,
+            latencyMs,
+          };
+        }
+        lastError = `HTTP ${response.status}`;
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : String(error);
+      }
+    }
+
+    return {
+      configured: true,
+      label,
+      ...(model ? { model } : {}),
+      baseUrl,
+      connected: false,
+      ...(lastError ? { error: lastError } : {}),
+    };
   }
 
   return {

@@ -6,6 +6,7 @@ import {
   hostSecretsOwner,
   providerSecretKey,
 } from "../providers/provider-service.js";
+import { probeProviderEndpointHealth, type ProviderHealthProbeOutcome } from "../providers/provider-health.js";
 import { beginProviderTranscriptionTest, testProviderConfiguration } from "../providers/provider-configuration-test.js";
 import type { ProviderTranscriptionTestSession } from "../providers/provider-configuration-test-session.js";
 import {
@@ -40,6 +41,7 @@ export type ControlCenterProviderIpcDependencies = {
   readonly logger: ControlCenterProviderIpcLogger;
   readonly getProviderCapabilities?: () => ElectronPluginHostCapabilities;
   readonly getMediaPlayer?: () => VoiceMediaPlayer;
+  readonly fetchImpl?: typeof fetch;
 };
 
 export type ControlCenterProviderIpcLifecycle = {
@@ -52,11 +54,14 @@ export function installControlCenterProviderIpcHandlers({
   logger,
   getProviderCapabilities: getProviderCapabilitiesDependency,
   getMediaPlayer: getMediaPlayerDependency,
+  fetchImpl,
 }: ControlCenterProviderIpcDependencies): ControlCenterProviderIpcLifecycle {
   let nextProviderTestSessionId = 0;
   const providerTestSessions = new Map<string, { readonly senderId: number; readonly session: ProviderTranscriptionTestSession }>();
   const providerTestRequests = new Map<number, Set<AbortController>>();
   const providerTestReplacementLanes = new ProviderTestReplacementLanes();
+  const healthProbeCache = new Map<string, { readonly checkedAt: number; readonly outcome: ProviderHealthProbeOutcome }>();
+  const healthCacheTtlMs = 10_000;
   let providerPreviewRequestId: string | null = null;
   let nextProviderPreviewId = 0;
 
@@ -65,13 +70,14 @@ export function installControlCenterProviderIpcHandlers({
 
   registerBeforeQuit(() => { void cancelAllProviderTests("OpenPets is shutting down."); });
 
-  registerHandle("openpets:provider-profiles-get", () => getProviderControlCenterSnapshot());
+  registerHandle("openpets:provider-profiles-get", () => getProviderControlCenterSnapshot({ probeLiveHealth: true }));
   registerHandle("openpets:provider-profile-create", async (_event, input: unknown) => {
     const profile = validateProviderProfile(input) as ProviderProfileInput;
     await queueProviderSettingsMutation(() => {
       createProviderProfile(profile);
     });
-    return getProviderControlCenterSnapshot();
+    healthProbeCache.clear();
+    return getProviderControlCenterSnapshot({ probeLiveHealth: true, forceProbe: true });
   });
   registerHandle("openpets:provider-profile-update", async (_event, id: unknown, patch: unknown) => {
     if (typeof id !== "string" || !isPlainObject(patch)) throw new Error("Invalid provider profile update.");
@@ -84,12 +90,14 @@ export function installControlCenterProviderIpcHandlers({
         await getProviderCapabilities().secretsStore.delete(hostSecretsOwner, providerSecretKey(previous.secretRef));
       }
     });
-    return getProviderControlCenterSnapshot();
+    healthProbeCache.clear();
+    return getProviderControlCenterSnapshot({ probeLiveHealth: true, forceProbe: true });
   });
   registerHandle("openpets:provider-profile-save", async (_event, input: unknown) => {
     const save = validateProviderConfigurationSaveInput(input);
     await saveProviderConfiguration(save, createCredentialStore());
-    return getProviderControlCenterSnapshot();
+    healthProbeCache.clear();
+    return getProviderControlCenterSnapshot({ probeLiveHealth: true, forceProbe: true });
   });
   registerHandle("openpets:provider-profile-test", async (event, input: unknown) => {
     const controller = new AbortController();
@@ -199,21 +207,23 @@ export function installControlCenterProviderIpcHandlers({
         await capabilities.secretsStore.delete(hostSecretsOwner, providerSecretKey(ref));
       }
     });
-    return getProviderControlCenterSnapshot();
+    healthProbeCache.clear();
+    return getProviderControlCenterSnapshot({ probeLiveHealth: true, forceProbe: true });
   });
   registerHandle("openpets:provider-gates-update", async (_event, patch: unknown) => {
     const validated = validateProviderGatesPatch(patch);
     await queueProviderSettingsMutation(() => {
       updatePluginPlatformSettings(validated);
     });
-    return getProviderControlCenterSnapshot();
+    return getProviderControlCenterSnapshot({ probeLiveHealth: true });
   });
   registerHandle("openpets:provider-profile-select", async (_event, role: unknown, id: unknown) => {
     if (!isProviderRole(role) || (id !== null && typeof id !== "string")) throw new Error("Invalid provider profile selection.");
     await queueProviderSettingsMutation(() => {
       selectProviderProfile(role, id as string | null);
     });
-    return getProviderControlCenterSnapshot();
+    healthProbeCache.clear();
+    return getProviderControlCenterSnapshot({ probeLiveHealth: true, forceProbe: true });
   });
   registerHandle("openpets:provider-profile-credential-set", async (_event, id: unknown, value: unknown) => {
     if (typeof id !== "string" || typeof value !== "string" || Buffer.byteLength(value, "utf8") > 16 * 1024 || value.length === 0) throw new Error("Invalid provider credential.");
@@ -225,7 +235,8 @@ export function installControlCenterProviderIpcHandlers({
       activatedRoles: [],
       deactivatedRoles: [],
     }, createCredentialStore());
-    return getProviderControlCenterSnapshot();
+    healthProbeCache.clear();
+    return getProviderControlCenterSnapshot({ probeLiveHealth: true, forceProbe: true });
   });
   registerHandle("openpets:provider-profile-credential-status", async (_event, id: unknown) => {
     if (typeof id !== "string") throw new Error("Invalid provider profile id.");
@@ -244,7 +255,8 @@ export function installControlCenterProviderIpcHandlers({
         );
       }
     });
-    return getProviderControlCenterSnapshot();
+    healthProbeCache.clear();
+    return getProviderControlCenterSnapshot({ probeLiveHealth: true, forceProbe: true });
   });
 
   return {
@@ -260,12 +272,67 @@ export function installControlCenterProviderIpcHandlers({
     };
   }
 
-  async function getProviderControlCenterSnapshot(): Promise<import("../state/plugin-platform-settings.js").ProviderControlCenterSnapshot> {
+  async function getProviderControlCenterSnapshot(
+    options: { readonly probeLiveHealth?: boolean; readonly forceProbe?: boolean } = {},
+  ): Promise<import("../state/plugin-platform-settings.js").ProviderControlCenterSnapshot> {
     const capabilities = getProviderCapabilities();
     const settings = getPluginPlatformSettings();
     const credentialRefs = new Set<string>();
-    for (const profile of Object.values(settings.profiles)) if (profile.secretRef && await capabilities.secretsStore.has(hostSecretsOwner, providerSecretKey(profile.secretRef))) credentialRefs.add(profile.secretRef);
-    return buildProviderControlCenterSnapshot(settings, (profile) => Boolean(profile.secretRef && credentialRefs.has(profile.secretRef)));
+    for (const profile of Object.values(settings.profiles)) {
+      if (profile.secretRef && await capabilities.secretsStore.has(hostSecretsOwner, providerSecretKey(profile.secretRef))) {
+        credentialRefs.add(profile.secretRef);
+      }
+    }
+    const baseSnapshot = buildProviderControlCenterSnapshot(settings, (profile) => Boolean(profile.secretRef && credentialRefs.has(profile.secretRef)));
+    if (!options.probeLiveHealth) {
+      return baseSnapshot;
+    }
+
+    const now = Date.now();
+    const nextStatuses = { ...baseSnapshot.statuses };
+    const rolesToProbe = (["text", "stt", "tts"] as const).filter((role) => {
+      const status = baseSnapshot.statuses[role];
+      const profileId = settings.selections[role];
+      const profile = profileId ? settings.profiles[profileId] : undefined;
+      return status.state === "ready" && Boolean(profile && profile.adapter !== "system-tts" && profile.baseUrl);
+    });
+
+    await Promise.all(rolesToProbe.map(async (role) => {
+      const profileId = settings.selections[role];
+      const profile = profileId ? settings.profiles[profileId] : undefined;
+      if (!profile || profile.adapter === "system-tts" || !profile.baseUrl) return;
+      const cacheKey = `${profile.id}|${profile.baseUrl}|${profile.secretRef ?? ""}`;
+      const cached = !options.forceProbe ? healthProbeCache.get(cacheKey) : undefined;
+      let outcome: ProviderHealthProbeOutcome;
+      if (cached && now - cached.checkedAt < healthCacheTtlMs) {
+        outcome = cached.outcome;
+      } else {
+        const secret = profile.secretRef
+          ? await capabilities.secretsStore.get(hostSecretsOwner, providerSecretKey(profile.secretRef)).catch(() => undefined)
+          : undefined;
+        outcome = await probeProviderEndpointHealth(profile, secret, fetchImpl);
+        healthProbeCache.set(cacheKey, { checkedAt: Date.now(), outcome });
+      }
+      nextStatuses[role] = {
+        role,
+        state: outcome.state,
+        code: outcome.code,
+        message: outcome.message,
+        profileId: profile.id,
+      };
+    }));
+
+    if (nextStatuses.realtime.state === "ready" && nextStatuses.text.state !== "ready") {
+      nextStatuses.realtime = {
+        role: "realtime",
+        state: nextStatuses.text.state,
+        code: nextStatuses.text.code,
+        message: nextStatuses.text.message,
+        ...(nextStatuses.text.profileId ? { profileId: nextStatuses.text.profileId } : {}),
+      };
+    }
+
+    return { ...baseSnapshot, statuses: nextStatuses };
   }
 
   function getProviderTestSession(senderId: number, value: unknown): { readonly senderId: number; readonly session: ProviderTranscriptionTestSession } {

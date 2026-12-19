@@ -63,7 +63,7 @@ test("probeBrainConnection reports Strata connected, disconnected, and unconfigu
     requestedUrl = String(input);
     return Response.json({ data: [{ id: "inkling-2-mini-sq-15" }] }, { status: 200 });
   });
-  assert.equal(requestedUrl, "http://192.168.1.50:8080/v1/models");
+  assert.equal(requestedUrl, "http://192.168.1.50:8080/health");
   assert.equal(connected.configured, true);
   assert.equal(connected.connected, true);
   assert.equal(connected.model, "inkling-2-mini-sq-15");

@@ -208,6 +208,7 @@ body.theme-dark .cc-role-icon.role-tts {
 }
 
 .cc-provider-status.state-invalid,
+.cc-provider-status.state-unreachable,
 .cc-provider-status.state-unsupported {
   background: var(--cc-danger-soft);
   color: var(--cc-danger);
