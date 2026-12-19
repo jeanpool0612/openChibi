@@ -19,6 +19,7 @@
     "dev:plugins": "cross-env OPENPETS_DISABLE_PLUGIN_CATALOG=1 OPENPETS_DEV_PLUGIN_ROOTS=../../plugins/official:../../plugins/dev pnpm dev",
     "dev:debug": "OPENPETS_LOG_LEVEL=debug OPENPETS_LOG_CONSOLE=1 pnpm dev",
     "package": "pnpm package:preflight && pnpm build && pnpm build:checks && node scripts/clean-package-output.cjs && electron-builder --publish never",
+    "package:portable": "pnpm package:preflight && pnpm build && pnpm build:checks && node scripts/clean-package-output.cjs && electron-builder --win portable --publish never",
     "package:dir": "pnpm package:preflight && pnpm build && pnpm build:checks && node scripts/clean-package-output.cjs && electron-builder --dir --publish never && node .checks-dist/checks/check-packaging-contract.js --output",
     "test": "node scripts/run-tests.mjs",
     "lint": "oxlint -c .oxlintrc.json src",

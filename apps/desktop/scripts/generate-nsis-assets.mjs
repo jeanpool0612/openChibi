@@ -93,7 +93,7 @@ function buildSidebarSvg() {
   <!-- Version pill -->
   <rect x="52" y="206" width="56" height="19" rx="9.5" fill="url(#sb-pill)"/>
   <text x="80" y="219" text-anchor="middle" fill="#ffffff"
-    font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="600">v0.1.0</text>
+    font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="600">v0.2.0</text>
 
   <!-- Bottom divider + Chibi Games brand -->
   <line x1="26" y1="252" x2="134" y2="252" stroke="#3b82f6" stroke-opacity="0.4" stroke-width="1"/>
@@ -137,6 +137,37 @@ function buildHeaderSvg() {
     font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700">Chibi Desk</text>
   <text x="24" y="41" fill="#93c5fd"
     font-family="Segoe UI, Arial, sans-serif" font-size="8.2" font-weight="600" letter-spacing="0.9">CHIBI GAMES</text>
+</svg>`;
+}
+
+/** 380 x 150 px splash screen shown while the portable .exe unpacks */
+function buildPortableSplashSvg() {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="380" height="150" viewBox="0 0 380 150">
+  <defs>
+    <linearGradient id="sp-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0a0e1a"/>
+      <stop offset="60%" stop-color="#11192e"/>
+      <stop offset="100%" stop-color="#172447"/>
+    </linearGradient>
+    <linearGradient id="sp-bar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#60a5fa"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="380" height="150" fill="url(#sp-bg)"/>
+  <rect x="0" y="0" width="380" height="4" fill="url(#sp-bar)"/>
+  <rect x="1" y="1" width="378" height="148" fill="none" stroke="#3b82f6" stroke-opacity="0.45" stroke-width="2"/>
+  <circle cx="78" cy="76" r="46" fill="#0d1324" stroke="#3b82f6" stroke-opacity="0.6" stroke-width="1.5"/>
+  <g transform="translate(76, 82) scale(0.25)">
+    ${buildChibiCatGroup()}
+  </g>
+  <text x="146" y="60" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700">Chibi Desk</text>
+  <rect x="272" y="43" width="52" height="20" rx="10" fill="url(#sp-bar)"/>
+  <text x="298" y="57" text-anchor="middle" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="600">v0.2.0</text>
+  <text x="146" y="84" fill="#93c5fd" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="600">Modo portable · Iniciando…</text>
+  <text x="146" y="106" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="10.5">Guardando tus datos en la carpeta data\\</text>
+  <text x="146" y="128" fill="#64748b" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="600" letter-spacing="1.4">CHIBI GAMES · IA 100 % LOCAL</text>
 </svg>`;
 }
 
@@ -208,12 +239,15 @@ async function main() {
   mkdirSync(buildDir, { recursive: true });
   const sidebarPath = join(buildDir, "nsis-sidebar.bmp");
   const headerPath = join(buildDir, "nsis-header.bmp");
+  const splashPath = join(buildDir, "portable-splash.bmp");
 
   const sb = await renderBmp24(buildSidebarSvg(), 164, 314, sidebarPath);
   const hd = await renderBmp24(buildHeaderSvg(), 150, 57, headerPath);
+  const sp = await renderBmp24(buildPortableSplashSvg(), 380, 150, splashPath);
 
   console.log(`Generated ${sidebarPath} (164x314, 24-bit BMP, ${sb.bmpBytes} bytes)`);
   console.log(`Generated ${headerPath} (150x57, 24-bit BMP, ${hd.bmpBytes} bytes)`);
+  console.log(`Generated ${splashPath} (380x150, 24-bit BMP, ${sp.bmpBytes} bytes)`);
 }
 
 await main();

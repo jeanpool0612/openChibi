@@ -10,13 +10,22 @@ copyright: Copyright © 2026 Chibi Games (basado en OpenPets, licencia MIT)
 directories:
   output: dist-electron
 
-artifactName: Chibi-Desk-0.1.0-${os}-${arch}.${ext}
+artifactName: Chibi-Desk-0.2.0-${os}-${arch}.${ext}
 
 files:
   - dist/**
   - "!dist/check-*.js"
   - assets/**
   - package.json
+  - "!node_modules/@tabler/**"
+  - "!node_modules/react/**"
+  - "!node_modules/react-dom/**"
+  - "!node_modules/scheduler/**"
+  - "!node_modules/@types/**"
+  - "!node_modules/**/*.map"
+  - "!node_modules/**/*.d.ts"
+  - "!node_modules/**/*.d.mts"
+  - "!node_modules/**/*.d.cts"
 
 extraResources:
   - from: ../../plugins/official
@@ -66,10 +75,16 @@ win:
   icon: assets/app-icon.ico
   target:
     - nsis
+    - portable
   verifyUpdateCodeSignature: false
 
+portable:
+  artifactName: Chibi-Desk-0.2.0-win-${arch}-portable.${ext}
+  requestExecutionLevel: user
+  splashImage: build/portable-splash.bmp
+
 nsis:
-  artifactName: Chibi-Desk-0.1.0-win-${arch}-setup.${ext}
+  artifactName: Chibi-Desk-0.2.0-win-${arch}-setup.${ext}
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
