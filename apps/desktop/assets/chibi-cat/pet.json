@@ -46,9 +46,17 @@
       "file": "clips/focusing.webp",
       "frames": 32
     },
+    "resting-enter": {
+      "file": "clips/resting-enter.webp",
+      "frames": 32
+    },
     "resting": {
       "file": "clips/resting.webp",
       "frames": 40
+    },
+    "resting-exit": {
+      "file": "clips/resting-exit.webp",
+      "frames": 30
     },
     "greet": {
       "file": "clips/greet.webp",
@@ -114,7 +122,9 @@
     },
     "resting": {
       "play": "loop",
-      "loop": "resting"
+      "intro": "resting-enter",
+      "loop": "resting",
+      "outro": "resting-exit"
     },
     "greet": {
       "play": "once",

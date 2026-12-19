@@ -410,11 +410,262 @@ async function writeAnimatedWebp(filePath, frameSvgs, delayMs, loop = 0) {
     .toFile(filePath);
 }
 
+function renderBedBackSvg(opacity = 1) {
+  const ow = BORDER_STROKE * 2;
+  const bedOuter = "M 64 662 C 64 560, 198 518, 376 518 C 554 518, 688 560, 688 662 C 688 766, 560 812, 376 812 C 192 812, 64 766, 64 662 Z";
+  const bedInner = "M 118 656 C 118 594, 226 562, 376 562 C 526 562, 634 594, 634 656 C 634 716, 526 746, 376 746 C 226 746, 118 716, 118 656 Z";
+  return `<g opacity="${opacity.toFixed(3)}">
+    <path d="${bedOuter}" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="${ow}" stroke-linejoin="round"/>
+    <path d="${bedOuter}" fill="#17191F"/>
+    <path d="${bedInner}" fill="#262A35" stroke="#FFFFFF" stroke-width="7" stroke-opacity="0.72"/>
+  </g>`;
+}
+
+function renderBedFrontRimSvg(opacity = 1) {
+  return `<g opacity="${opacity.toFixed(3)}">
+    <path d="M 74 680 C 96 766, 214 812, 376 812 C 538 812, 656 766, 678 680 C 640 734, 526 762, 376 762 C 226 762, 112 734, 74 680 Z" fill="#17191F"/>
+    <path d="M 74 680 C 112 734, 226 762, 376 762 C 526 762, 640 734, 678 680" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-opacity="0.82"/>
+    <path d="M 70 676 C 90 768, 212 812, 376 812 C 540 812, 662 768, 682 676" fill="none" stroke="#FFFFFF" stroke-width="11.5" stroke-linecap="round"/>
+  </g>`;
+}
+
+function renderCurledSleepFrameSvg(breathe = 0, curlProgress = 1, bedOpacity = 1) {
+  const sleepScale = 0.80;
+  const ow = BORDER_STROKE * 2;
+  const tx = [
+    `translate(${FOOT_X.toFixed(2)} ${FOOT_Y.toFixed(2)})`,
+    `scale(${(BASE_SCALE * sleepScale).toFixed(4)})`,
+    `translate(${-SRC_CX} ${-SRC_FOOT_Y})`,
+  ].join(" ");
+
+  const bodyScaleX = 1 + breathe * 0.024;
+  const bodyScaleY = 1 - breathe * 0.022;
+  const bodyTx = `translate(392 666) scale(${bodyScaleX.toFixed(4)} ${bodyScaleY.toFixed(4)}) translate(-392 -666)`;
+  const headY = 572 + (1 - curlProgress) * -28 + breathe * 5;
+  const headRot = -13 + (1 - curlProgress) * 6 + breathe * 1.4;
+  const headTx = `translate(285 ${headY.toFixed(1)}) rotate(${headRot.toFixed(2)}) scale(0.79) translate(-310 -450)`;
+
+  const curledBody = "M 192 618 C 216 526, 366 490, 496 520 C 578 540, 616 604, 594 670 C 570 726, 468 748, 356 744 C 244 740, 174 696, 192 618 Z";
+  const tailTipX = 294 + breathe * 8;
+  const tailTipY = 726 - breathe * 4;
+  const sleepTail = `M 564 636 C 618 672, 574 734, 474 746 C 392 754, 326 744, ${tailTipX.toFixed(1)} ${tailTipY.toFixed(1)}`;
+  const frontPaw = "M 186 672 C 154 676, 146 710, 178 724 C 206 736, 240 722, 246 700 Z";
+
+  const catSil = (isBorder) => {
+    const f = isBorder ? "#FFFFFF" : "#0D0D0F";
+    const s = isBorder ? "#FFFFFF" : "#0D0D0F";
+    const w = isBorder ? ow * 0.88 : 0;
+    return [
+      `<g transform="${bodyTx}">`,
+      `  <path d="${curledBody}" fill="${f}"${isBorder ? ` stroke="${s}" stroke-width="${w}" stroke-linejoin="round"` : ""}/>`,
+      `  <path d="${sleepTail}" fill="none" stroke="${s}" stroke-width="${62 + w}" stroke-linecap="round"/>`,
+      `  <path d="${frontPaw}" fill="${f}"${isBorder ? ` stroke="${s}" stroke-width="${w}" stroke-linejoin="round"` : ""}/>`,
+      `</g>`,
+      `<g transform="${headTx}">`,
+      `  <path d="${LEFT_EAR_PATH}" fill="${f}"${isBorder ? ` stroke="${s}" stroke-width="${w}" stroke-linejoin="round"` : ""} transform="translate(270 190) rotate(${(-10 + breathe * 1.6).toFixed(2)}) translate(-270 -190)"/>`,
+      `  <path d="${RIGHT_EAR_PATH}" fill="${f}"${isBorder ? ` stroke="${s}" stroke-width="${w}" stroke-linejoin="round"` : ""} transform="translate(495 290) rotate(${(8 - breathe * 1.4).toFixed(2)}) translate(-495 -290)"/>`,
+      `  <path d="${HEAD_CORE_PATH}" fill="${f}"${isBorder ? ` stroke="${s}" stroke-width="${w}" stroke-linejoin="round"` : ""}/>`,
+      `</g>`,
+    ].join("");
+  };
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${CANVAS_W}" height="${CANVAS_H}" viewBox="0 0 ${CANVAS_W} ${CANVAS_H}">
+  <g transform="${tx}">
+    ${renderBedBackSvg(bedOpacity)}
+    ${catSil(true)}
+    ${catSil(false)}
+    <g transform="${headTx}">
+      <path d="${innerEarPath}" fill="#FFFFFF" transform="translate(495 290) rotate(${(8 - breathe * 1.4).toFixed(2)}) translate(-495 -290)"/>
+      <g fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M 118 344 Q 174 406 232 350"/>
+        <path d="M 296 398 Q 370 464 448 404"/>
+      </g>
+    </g>
+    ${renderBedFrontRimSvg(bedOpacity)}
+  </g>
+</svg>`;
+}
+
+/** Walking toward the cushion + curling into bed (intro clip for resting). */
+function renderRestingEnterFrameSvg(t) {
+  if (t >= 0.72) {
+    const p = (t - 0.72) / 0.28;
+    const smooth = p * p * (3 - 2 * p);
+    return renderCurledSleepFrameSvg(0, smooth, 1);
+  }
+  const walkT = t / 0.72;
+  const smoothWalk = walkT * walkT * (3 - 2 * walkT);
+  const bedAppear = Math.min(1, t / 0.22);
+  const ow = BORDER_STROKE * 2;
+  const bedScale = 0.62 + smoothWalk * 0.18;
+  const bedX = FOOT_X - (1 - smoothWalk) * 58;
+  const bedTx = `translate(${bedX.toFixed(1)} ${FOOT_Y.toFixed(1)}) scale(${(BASE_SCALE * bedScale).toFixed(4)}) translate(${-SRC_CX} ${-SRC_FOOT_Y})`;
+
+  const catScale = 0.96 - smoothWalk * 0.14;
+  const catX = FOOT_X + (1 - smoothWalk) * 56;
+  const catBob = Math.abs(Math.sin(walkT * Math.PI * 3)) * 8;
+  const catTx = `translate(${catX.toFixed(1)} ${(FOOT_Y - catBob).toFixed(1)}) scale(${(BASE_SCALE * catScale).toFixed(4)}) translate(${-SRC_CX} ${-SRC_FOOT_Y})`;
+
+  const stride = walkT * Math.PI * 4;
+  const leg = (hipX, hipY, phase, stroke, w) => {
+    const s = Math.sin(stride + phase);
+    const c = Math.cos(stride + phase);
+    const fx = hipX + s * 48;
+    const fy = hipY + 122 - Math.max(0, c) * 32;
+    return `<path d="${pawLine(hipX, hipY, fx, fy)}" fill="none" stroke="${stroke}" stroke-width="${60 + w}" stroke-linecap="round"/>`;
+  };
+  const tailSway = Math.sin(walkT * Math.PI * 2) * 26;
+  const tailPath = `M 548 536 C 626 520, ${(652 + tailSway * 0.4).toFixed(1)} 434, ${(616 + tailSway * 0.7).toFixed(1)} 378 C 594 344, 604 322, ${(626 + tailSway).toFixed(1)} 312`;
+  const headY = 468 + smoothWalk * 24;
+  const headRot = -4 - smoothWalk * 6;
+  const headTx = `translate(278 ${headY.toFixed(1)}) rotate(${headRot.toFixed(2)}) translate(-310 -450)`;
+
+  const catSil = (isBorder) => {
+    const f = isBorder ? "#FFFFFF" : "#0D0D0F";
+    const s = isBorder ? "#FFFFFF" : "#0D0D0F";
+    const w = isBorder ? ow : 0;
+    return [
+      `<path d="${tailPath}" fill="none" stroke="${s}" stroke-width="${72 + w}" stroke-linecap="round"/>`,
+      leg(310, 628, Math.PI, s, w),
+      leg(504, 622, 0, s, w),
+      `<path d="${WALK_BODY_PATH}" fill="${f}"${isBorder ? ` stroke="${s}" stroke-width="${w}" stroke-linejoin="round"` : ""}/>`,
+      leg(276, 632, 0, s, w),
+      leg(470, 628, Math.PI, s, w),
+      `<g transform="${headTx}">`,
+      `  <path d="${LEFT_EAR_PATH}" fill="${f}"${isBorder ? ` stroke="${s}" stroke-width="${w}" stroke-linejoin="round"` : ""}/>`,
+      `  <path d="${RIGHT_EAR_PATH}" fill="${f}"${isBorder ? ` stroke="${s}" stroke-width="${w}" stroke-linejoin="round"` : ""}/>`,
+      `  <path d="${HEAD_CORE_PATH}" fill="${f}"${isBorder ? ` stroke="${s}" stroke-width="${w}" stroke-linejoin="round"` : ""}/>`,
+      `</g>`,
+    ].join("");
+  };
+
+  // Eyes progressively get sleepier (1.0 -> 0.25) as Chibi reaches the bed
+  const eyeOpenY = Math.max(0.22, 0.78 - smoothWalk * 0.52);
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${CANVAS_W}" height="${CANVAS_H}" viewBox="0 0 ${CANVAS_W} ${CANVAS_H}">
+  <g transform="${bedTx}">
+    ${renderBedBackSvg(bedAppear)}
+    ${renderBedFrontRimSvg(bedAppear)}
+  </g>
+  <g transform="${catTx}">
+    ${catSil(true)}
+    ${catSil(false)}
+    <g transform="${headTx}">
+      <path d="${innerEarPath}" fill="#FFFFFF"/>
+      <g transform="translate(${LEFT_EYE.cx} ${LEFT_EYE.cy}) scale(1 ${eyeOpenY.toFixed(3)}) translate(${-LEFT_EYE.cx} ${-LEFT_EYE.cy})">
+        <path d="${leftEyeOuter}" fill="#FFFFFF"/><path d="${leftPupil}" fill="#0D0D0F"/>
+      </g>
+      <g transform="translate(${RIGHT_EYE.cx} ${RIGHT_EYE.cy}) scale(1 ${eyeOpenY.toFixed(3)}) translate(${-RIGHT_EYE.cx} ${-RIGHT_EYE.cy})">
+        <path d="${rightEyeOuter}" fill="#FFFFFF"/><path d="${rightPupil}" fill="#0D0D0F"/>
+      </g>
+    </g>
+  </g>
+</svg>`;
+}
+
+/**
+ * Wake-up outro clip: dramatic high arched-back cat stretch (no mouth!)
+ * transitioning smoothly from the fading cushion back into sitting Chibi at 100%.
+ */
+function renderRestingExitFrameSvg(t) {
+  // Final 24% transitions back into sitting Chibi opening eyes cleanly
+  if (t >= 0.78) {
+    const p = (t - 0.78) / 0.22;
+    const smooth = p * p * (3 - 2 * p);
+    return buildFrameSvg({
+      scaleX: 0.92 + smooth * 0.08,
+      scaleY: 0.94 + smooth * 0.06,
+      headTy: (1 - smooth) * 8,
+      headRot: (1 - smooth) * -4,
+      tailMode: smooth < 0.5 ? "up" : "sit",
+      tailWag: (1 - smooth) * 0.4,
+      blink: Math.max(0, 1 - smooth * 1.4),
+    });
+  }
+
+  // Dramatic arch envelope peaks cleanly around t = 0.44
+  const archPhase = t / 0.78;
+  const arch = Math.sin(archPhase * Math.PI); // 0 -> 1 -> 0
+  const archBoost = Math.pow(arch, 0.75);
+  const bedOpacity = Math.max(0, 0.85 * (1 - archPhase * 1.15));
+  const scale = 0.82 + archPhase * 0.16;
+
+  const tx = `translate(${FOOT_X.toFixed(2)} ${FOOT_Y.toFixed(2)}) scale(${(BASE_SCALE * scale).toFixed(4)}) translate(${-SRC_CX} ${-SRC_FOOT_Y})`;
+  const ow = BORDER_STROKE * 2;
+
+  // Extra-high smooth arched cat back! Spine domes way up into a silky rainbow hump while belly scoops deeply underneath.
+  const domeTopY = 474 - archBoost * 196;   // peaks at y=278 (dramatic silky cat arch!)
+  const bellyY = 668 - archBoost * 136;     // high tucked belly arch underneath
+  const frontShoulderY = 612 + archBoost * 36;
+  const hipY = 556 - archBoost * 54;
+  const archedBody =
+    `M 222 ${frontShoulderY.toFixed(1)} `
+    + `C 254 ${(domeTopY + 56).toFixed(1)}, 344 ${domeTopY.toFixed(1)}, 426 ${domeTopY.toFixed(1)} `
+    + `C 514 ${domeTopY.toFixed(1)}, 576 ${(hipY - 12).toFixed(1)}, 566 ${(hipY + 96).toFixed(1)} `
+    + `C 536 ${(bellyY + 42).toFixed(1)}, 468 ${bellyY.toFixed(1)}, 404 ${bellyY.toFixed(1)} `
+    + `C 334 ${bellyY.toFixed(1)}, 264 ${(bellyY + 46).toFixed(1)}, 222 ${frontShoulderY.toFixed(1)} Z`;
+
+  // Tall proud curved tail rising high behind the arch
+  const tailLift = archBoost * 62;
+  const tailWag = Math.sin(archPhase * Math.PI * 2) * 18;
+  const tailPath =
+    `M 544 ${(hipY - 4).toFixed(1)} `
+    + `C 632 ${(hipY - 62 - tailLift * 0.4).toFixed(1)}, ${(654 + tailWag * 0.4).toFixed(1)} ${(286 - tailLift * 0.7).toFixed(1)}, ${(602 + tailWag).toFixed(1)} ${(210 - tailLift).toFixed(1)} `
+    + `C ${(578 + tailWag).toFixed(1)} ${(182 - tailLift).toFixed(1)}, ${(552 + tailWag).toFixed(1)} ${(178 - tailLift).toFixed(1)}, ${(536 + tailWag).toFixed(1)} ${(190 - tailLift).toFixed(1)}`;
+
+  // Head dipped slightly forward-down during peak stretch (classic cat arch posture!)
+  const headX = 216 - archBoost * 16;
+  const headY = 532 + archBoost * 24;
+  const headRot = -8 - archBoost * 9;
+  const headTx = `translate(${headX.toFixed(1)} ${headY.toFixed(1)}) rotate(${headRot.toFixed(2)}) scale(0.85) translate(-310 -450)`;
+
+  // Legs stretched long & straight on tiptoes to accentuate the high arch!
+  const frontPawX1 = 226 - archBoost * 34;
+  const frontPawX2 = 282 - archBoost * 24;
+  const backPawX1 = 548 + archBoost * 14;
+  const backPawX2 = 486 + archBoost * 10;
+
+  const sil = (isBorder) => {
+    const f = isBorder ? "#FFFFFF" : "#0D0D0F";
+    const s = isBorder ? "#FFFFFF" : "#0D0D0F";
+    const w = isBorder ? ow : 0;
+    return [
+      `<path d="${tailPath}" fill="none" stroke="${s}" stroke-width="${66 + w}" stroke-linecap="round"/>`,
+      `<path d="${pawLine(526, hipY + 34, backPawX1, 792)}" fill="none" stroke="${s}" stroke-width="${58 + w}" stroke-linecap="round"/>`,
+      `<path d="${pawLine(474, hipY + 46, backPawX2, 798)}" fill="none" stroke="${s}" stroke-width="${58 + w}" stroke-linecap="round"/>`,
+      `<path d="${pawLine(268, frontShoulderY - 6, frontPawX1, 792)}" fill="none" stroke="${s}" stroke-width="${58 + w}" stroke-linecap="round"/>`,
+      `<path d="${pawLine(318, frontShoulderY + 4, frontPawX2, 798)}" fill="none" stroke="${s}" stroke-width="${58 + w}" stroke-linecap="round"/>`,
+      `<path d="${archedBody}" fill="${f}"${isBorder ? ` stroke="${s}" stroke-width="${w}" stroke-linejoin="round"` : ""}/>`,
+      `<g transform="${headTx}">`,
+      `  <path d="${LEFT_EAR_PATH}" fill="${f}"${isBorder ? ` stroke="${s}" stroke-width="${w}" stroke-linejoin="round"` : ""} transform="translate(270 190) rotate(${(-6 - archBoost * 6).toFixed(2)}) translate(-270 -190)"/>`,
+      `  <path d="${RIGHT_EAR_PATH}" fill="${f}"${isBorder ? ` stroke="${s}" stroke-width="${w}" stroke-linejoin="round"` : ""} transform="translate(495 290) rotate(${(6 + archBoost * 6).toFixed(2)}) translate(-495 -290)"/>`,
+      `  <path d="${HEAD_CORE_PATH}" fill="${f}"${isBorder ? ` stroke="${s}" stroke-width="${w}" stroke-linejoin="round"` : ""}/>`,
+      `</g>`,
+    ].join("");
+  };
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${CANVAS_W}" height="${CANVAS_H}" viewBox="0 0 ${CANVAS_W} ${CANVAS_H}">
+  <g transform="${tx}">
+    ${bedOpacity > 0.02 ? `<g opacity="${bedOpacity.toFixed(3)}"><ellipse cx="386" cy="788" rx="224" ry="38" fill="#17191F" stroke="#FFFFFF" stroke-width="10"/></g>` : ""}
+    ${sil(true)}
+    ${sil(false)}
+    <g transform="${headTx}">
+      <path d="${innerEarPath}" fill="#FFFFFF" transform="translate(495 290) rotate(${(6 + archBoost * 6).toFixed(2)}) translate(-495 -290)"/>
+      <!-- Cozy squinted stretch eyes, NO mouth -->
+      <g fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M 118 358 Q 174 294 232 358"/>
+        <path d="M 294 414 Q 370 340 450 414"/>
+      </g>
+    </g>
+  </g>
+</svg>`;
+}
+
 function generateClipFrames(spec) {
   const frames = [];
   for (let i = 0; i < spec.frames; i++) {
     const t = i / spec.frames;
-    frames.push(buildFrameSvg(spec.frame(t, i)));
+    frames.push(spec.svg ? spec.svg(t, i) : buildFrameSvg(spec.frame(t, i)));
   }
   return frames;
 }
@@ -600,24 +851,20 @@ const clipSpecs = {
       };
     },
   },
+  "resting-enter": {
+    frames: 32,
+    delayMs: 52,
+    svg: (t) => renderRestingEnterFrameSvg(t),
+  },
   resting: {
     frames: 40,
-    delayMs: 65,
-    frame: (t) => {
-      const breathe = sinWave(t);
-      return {
-        eyeMode: "sleep",
-        ty: 6,
-        headTy: 24 + breathe * 6,
-        headRot: 4 + breathe * 1.2,
-        leftEarRot: 9,
-        rightEarRot: 8,
-        tailMode: "sleep",
-        tailWag: breathe,
-        scaleX: 1.04 + breathe * 0.02,
-        scaleY: 0.94 - breathe * 0.022,
-      };
-    },
+    delayMs: 70,
+    svg: (t) => renderCurledSleepFrameSvg(sinWave(t), 1, 1),
+  },
+  "resting-exit": {
+    frames: 30,
+    delayMs: 50,
+    svg: (t) => renderRestingExitFrameSvg(t),
   },
   greet: {
     frames: 24,
@@ -784,7 +1031,7 @@ const animationsManifest = {
   processing: { play: "loop", loop: "processing" },
   speaking: { play: "loop", loop: "speaking" },
   focusing: { play: "loop", loop: "focusing" },
-  resting: { play: "loop", loop: "resting" },
+  resting: { play: "loop", intro: "resting-enter", loop: "resting", outro: "resting-exit" },
   greet: { play: "once", clip: "greet" },
   acknowledge: { play: "once", clip: "acknowledge" },
   celebrate: { play: "once", clip: "celebrate" },

@@ -6,7 +6,7 @@ import type { PetStatusBadgeReaction, PetTransientDisplay } from "./pet-window-t
  * desktop notices. Wellness plugin cards and pinned HUDs continue to use the
  * standard plugin bubble renderer.
  */
-export type PetCloudIcon = "thinking" | "attention" | "warning" | "done" | "heart" | "error";
+export type PetCloudIcon = "thinking" | "attention" | "warning" | "done" | "heart" | "error" | "sleep";
 
 const cloudIconLabels: Readonly<Record<PetCloudIcon, string>> = {
   thinking: "Pensando",
@@ -15,6 +15,7 @@ const cloudIconLabels: Readonly<Record<PetCloudIcon, string>> = {
   done: "Terminado",
   heart: "Chibi está contento",
   error: "Ha ocurrido un error — haz clic para ver detalles",
+  sleep: "Durmiendo — haz clic para despertar",
 };
 
 const cloudGlyphSvg: Readonly<Record<PetCloudIcon, string>> = {
@@ -35,6 +36,10 @@ const cloudGlyphSvg: Readonly<Record<PetCloudIcon, string>> = {
     '<path d="M 0 11 C -14 1.5, -16 -9.5, -7.8 -12.5 C -3 -14, 0 -9.5, 0 -7 C 0 -9.5, 3 -14, 7.8 -12.5 C 16 -9.5, 14 1.5, 0 11 Z" fill="#111111"/>',
   error:
     '<path d="M -9.5 -9.5 L 9.5 9.5 M 9.5 -9.5 L -9.5 9.5" stroke="#111111" stroke-width="4.8" stroke-linecap="round"/>',
+  sleep:
+    '<path class="cloud-zzz cloud-zzz-1" d="M -20 -6 L -6 -6 L -20 10 L -6 10" fill="none" stroke="#111111" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>'
+    + '<path class="cloud-zzz cloud-zzz-2" d="M 0 -9 L 11 -9 L 0 3 L 11 3" fill="none" stroke="#111111" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>'
+    + '<path class="cloud-zzz cloud-zzz-3" d="M 15 -13 L 23 -13 L 15 -4 L 23 -4" fill="none" stroke="#111111" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>',
 };
 
 /** Resolve which minimalist icon cloud represents a host/assistant transient display or status badge. */

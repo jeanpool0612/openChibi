@@ -166,6 +166,13 @@ html[data-pet-alpha-transparent="true"] .pet-shell { -webkit-app-region: no-drag
 .bubble.is-icon-cloud.is-cloud-thinking .cloud-dot { animation: cloud-dot-pulse 1.2s ease-in-out infinite; }
 .bubble.is-icon-cloud.is-cloud-thinking .cloud-dot-2 { animation-delay: 0.2s; }
 .bubble.is-icon-cloud.is-cloud-thinking .cloud-dot-3 { animation-delay: 0.4s; }
+.bubble.is-icon-cloud.is-cloud-sleep {
+  bottom: max(96px, calc(min(var(--pet-bubble-bottom), calc(100% - 74px)) - 26px));
+  animation: bubble-in 240ms cubic-bezier(0.2, 0, 0, 1), cloud-float 3.6s ease-in-out 240ms infinite;
+}
+.bubble.is-icon-cloud.is-cloud-sleep .cloud-zzz { animation: cloud-dot-pulse 2.2s ease-in-out infinite; }
+.bubble.is-icon-cloud.is-cloud-sleep .cloud-zzz-2 { animation-delay: 0.35s; }
+.bubble.is-icon-cloud.is-cloud-sleep .cloud-zzz-3 { animation-delay: 0.7s; }
 @keyframes cloud-float {
   0%, 100% { transform: translateX(-50%) translateY(0) scale(var(--bubble-scale, 1)); }
   50% { transform: translateX(-50%) translateY(-3px) scale(var(--bubble-scale, 1)); }
