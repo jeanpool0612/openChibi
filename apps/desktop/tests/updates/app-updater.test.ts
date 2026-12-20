@@ -111,6 +111,7 @@ try {
   {
     const events = new EventEmitter();
     const callOrder: string[] = [];
+    let quitAndInstallArgs: [boolean | undefined, boolean | undefined] | undefined;
     const fakeUpdater: ElectronAutoUpdaterLike = {
       autoDownload: false,
       autoInstallOnAppQuit: false,
@@ -125,7 +126,8 @@ try {
         events.emit("download-progress", { percent: 55.4 });
         events.emit("update-downloaded", { version: "5.1.0" });
       },
-      quitAndInstall: () => {
+      quitAndInstall: (isSilent, isForceRunAfter) => {
+        quitAndInstallArgs = [isSilent, isForceRunAfter];
         callOrder.push("quitAndInstall");
       },
     };
@@ -159,6 +161,7 @@ try {
     assert.equal(restartRequests[0].status, "fulfilled");
     assert.equal(restartRequests[1].status, "rejected");
     assert.deepEqual(callOrder, ["prepareForRestart", "quitAndInstall"]);
+    assert.deepEqual(quitAndInstallArgs, [process.platform === "win32", true]);
   }
 
   // A native download error is saved once, delays the same automatic offer, and allows explicit retry.
