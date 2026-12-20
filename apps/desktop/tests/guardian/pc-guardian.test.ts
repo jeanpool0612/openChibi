@@ -34,22 +34,22 @@ try {
 
   // 2. Whole-word exclusion keywords never match substrings
   const keywords = DEFAULT_GUARDIAN_SETTINGS.excludeKeywords;
-  assert.equal(matchesWholeWordKeywords("C:\\Users\\jeanp\\Desktop\\Uni\\tema1.pdf", keywords), "uni");
-  assert.equal(matchesWholeWordKeywords("C:\\Users\\jeanp\\Downloads\\mi-uni_2026\\apunte.docx", keywords), "uni");
-  assert.equal(matchesWholeWordKeywords("C:\\Users\\jeanp\\Downloads\\2-FP\\proyecto.pdf", keywords), "fp");
-  assert.equal(matchesWholeWordKeywords("C:\\Users\\jeanp\\Downloads\\Grado\\nota.txt", keywords), "grado");
-  assert.equal(matchesWholeWordKeywords("C:\\Users\\jeanp\\Downloads\\Unity\\demo.zip", keywords), null);
-  assert.equal(matchesWholeWordKeywords("C:\\Users\\jeanp\\Downloads\\community-pack.zip", keywords), null);
-  assert.equal(matchesWholeWordKeywords("C:\\Users\\jeanp\\Downloads\\reunion-amigos.mp4", keywords), null);
-  assert.equal(matchesWholeWordKeywords("C:\\Users\\jeanp\\Downloads\\60fps-video.mp4", keywords), null);
-  assert.equal(matchesWholeWordKeywords("C:\\Users\\jeanp\\Downloads\\degradado-azul.png", keywords), null);
+  assert.equal(matchesWholeWordKeywords("C:\\Users\\usuario\\Desktop\\Uni\\tema1.pdf", keywords), "uni");
+  assert.equal(matchesWholeWordKeywords("C:\\Users\\usuario\\Downloads\\mi-uni_2026\\apunte.docx", keywords), "uni");
+  assert.equal(matchesWholeWordKeywords("C:\\Users\\usuario\\Downloads\\2-FP\\proyecto.pdf", keywords), "fp");
+  assert.equal(matchesWholeWordKeywords("C:\\Users\\usuario\\Downloads\\Grado\\nota.txt", keywords), "grado");
+  assert.equal(matchesWholeWordKeywords("C:\\Users\\usuario\\Downloads\\Unity\\demo.zip", keywords), null);
+  assert.equal(matchesWholeWordKeywords("C:\\Users\\usuario\\Downloads\\community-pack.zip", keywords), null);
+  assert.equal(matchesWholeWordKeywords("C:\\Users\\usuario\\Downloads\\reunion-amigos.mp4", keywords), null);
+  assert.equal(matchesWholeWordKeywords("C:\\Users\\usuario\\Downloads\\60fps-video.mp4", keywords), null);
+  assert.equal(matchesWholeWordKeywords("C:\\Users\\usuario\\Downloads\\degradado-azul.png", keywords), null);
 
   // 3. Forbidden system paths and SMB path validation
   assert.ok(getForbiddenPathReason("C:\\Windows\\System32\\cmd.exe"));
   assert.ok(getForbiddenPathReason("C:\\Program Files\\App\\app.exe"));
   assert.ok(getForbiddenPathReason("C:\\Program Files (x86)\\App\\app.exe"));
   assert.ok(getForbiddenPathReason("C:\\ProgramData\\file.dat"));
-  assert.ok(getForbiddenPathReason("C:\\Users\\jeanp\\AppData\\Local\\file.dat"));
+  assert.ok(getForbiddenPathReason("C:\\Users\\usuario\\AppData\\Local\\file.dat"));
   assert.equal(validateOptionalSmbPath(""), "");
   assert.equal(validateOptionalSmbPath("\\\\192.168.1.50\\cuarentena\\"), "\\\\192.168.1.50\\cuarentena");
   assert.throws(() => validateOptionalSmbPath("C:\\local\\not-smb"), /\\\\servidor\\recurso/);
@@ -57,12 +57,12 @@ try {
   // 4. Duplicate keep suggestion prefers copy outside Downloads
   const suggestion = suggestDuplicateKeep(
     [
-      { path: "C:\\Users\\jeanp\\Downloads\\manual.pdf", name: "manual.pdf", sizeBytes: 100, mtimeMs: 200, atimeMs: 200, lastActivityMs: 200, extension: ".pdf" },
-      { path: "C:\\Users\\jeanp\\Desktop\\manual.pdf", name: "manual.pdf", sizeBytes: 100, mtimeMs: 100, atimeMs: 100, lastActivityMs: 100, extension: ".pdf" },
+      { path: "C:\\Users\\usuario\\Downloads\\manual.pdf", name: "manual.pdf", sizeBytes: 100, mtimeMs: 200, atimeMs: 200, lastActivityMs: 200, extension: ".pdf" },
+      { path: "C:\\Users\\usuario\\Desktop\\manual.pdf", name: "manual.pdf", sizeBytes: 100, mtimeMs: 100, atimeMs: 100, lastActivityMs: 100, extension: ".pdf" },
     ],
-    "C:\\Users\\jeanp\\Downloads",
+    "C:\\Users\\usuario\\Downloads",
   );
-  assert.equal(suggestion.keepPath, "C:\\Users\\jeanp\\Desktop\\manual.pdf");
+  assert.equal(suggestion.keepPath, "C:\\Users\\usuario\\Desktop\\manual.pdf");
   assert.match(suggestion.reason, /Descargas/);
 
   // 5. End-to-end service test with temp user folders
