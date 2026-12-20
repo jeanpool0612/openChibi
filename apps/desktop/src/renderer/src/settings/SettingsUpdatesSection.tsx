@@ -71,6 +71,7 @@ export function SettingsUpdatesSection({
   preferences,
   updateStatus,
   unifiedUpdates,
+  portableActive = false,
   busy,
   locked,
   run,
@@ -80,6 +81,7 @@ export function SettingsUpdatesSection({
   readonly preferences: SettingsState["preferences"] | undefined;
   readonly updateStatus: UpdateStatus | null;
   readonly unifiedUpdates: UnifiedUpdateSnapshot | null;
+  readonly portableActive?: boolean;
   readonly busy: string;
   readonly locked: boolean;
   readonly run: (label: string, fn: () => Promise<void>) => Promise<void>;
@@ -92,7 +94,18 @@ export function SettingsUpdatesSection({
     <SettingsGroup title={t("cc.settings.group.updates")}>
       <SettingRow
         label={updateStatus ? t("cc.settings.updates.version", { version: updateStatus.currentVersion }) : "Chibi Desk"}
-        description={formatUpdateStatus(updateStatus, t)}
+        description={
+          portableActive && updateStatus?.state === "available"
+            ? `${formatUpdateStatus(updateStatus, t)} (Versión portable: solo aviso, descarga manual desde GitHub Releases).`
+            : formatUpdateStatus(updateStatus, t)
+        }
+        note={
+          portableActive
+            ? { tone: "warning", text: "Versión portable: Chibi Desk te avisa cuando hay versión nueva y abre el Release de GitHub, pero no se autoactualiza." }
+            : updateStatus?.state === "downloading"
+              ? { tone: "warning", text: `Descargando actualización en segundo plano (${updateStatus.downloadPercent ?? 0}%)… Verificación SHA-512 automática.` }
+              : null
+        }
         control={(
           <>
             {updateStatus?.state === "downloaded" && (
@@ -199,7 +212,7 @@ export function SettingsUpdatesSection({
         control={(
           <Switch
             label={t("cc.settings.updates.autoApp")}
-            checked={preferences?.autoUpdateApp ?? false}
+            checked={preferences?.autoUpdateApp ?? true}
             disabled={locked}
             onChange={(autoUpdateApp) => patchPreferences({ autoUpdateApp }, "cc.settings.updates.saved")}
           />

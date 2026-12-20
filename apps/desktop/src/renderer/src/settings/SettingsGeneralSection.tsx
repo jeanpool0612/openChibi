@@ -153,6 +153,7 @@ export function SettingsGeneralSection({
         preferences={preferences}
         updateStatus={updateStatus}
         unifiedUpdates={unifiedUpdates}
+        portableActive={Boolean(portableStatus?.active)}
         busy={busy}
         locked={locked}
         run={run}

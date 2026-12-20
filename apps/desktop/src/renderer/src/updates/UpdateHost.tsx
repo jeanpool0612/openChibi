@@ -9,6 +9,7 @@ export type UpdateNotificationsApi = Pick<
   | "getUpdateStatus"
   | "openUpdateReleasePage"
   | "downloadAppUpdate"
+  | "restartToInstallUpdate"
   | "openUpdateReleaseNotes"
   | "snoozeUpdate"
   | "skipUpdateVersion"
@@ -162,11 +163,61 @@ export function UpdateHost({
     }
   }
 
-  if (!status || status.state !== "available" || !status.latestVersion) {
+  if (!status || !status.latestVersion) {
     return null;
   }
   const version = status.latestVersion;
   const actionError = actionFailed ? t("cc.updates.actionFailed") : undefined;
+
+  if (status.state === "downloading") {
+    const percent = status.downloadPercent ?? 0;
+    return whatsNewSettled && !hideBanner ? (
+      <aside aria-label={t("cc.updates.eyebrow")} className="cc-promo-banner-wrap">
+        <div className="cc-promo-banner cc-promo-theme-update">
+          <div className="cc-promo-banner-content">
+            <span className="cc-promo-banner-badge">v{version}</span>
+            <span className="cc-promo-banner-title">
+              {t("cc.settings.updates.downloading", { version, percent })}
+            </span>
+          </div>
+          <div style={{ minWidth: 140, height: 6, borderRadius: 999, background: "rgba(255,255,255,0.18)", overflow: "hidden" }}>
+            <div style={{ width: `${percent}%`, height: "100%", background: "#38bdf8", transition: "width 180ms ease" }} />
+          </div>
+        </div>
+      </aside>
+    ) : null;
+  }
+
+  if (status.state === "downloaded") {
+    return whatsNewSettled && !hideBanner ? (
+      <aside aria-label={t("cc.updates.eyebrow")} className="cc-promo-banner-wrap">
+        <div className="cc-promo-banner cc-promo-theme-update">
+          <div className="cc-promo-banner-content">
+            <span className="cc-promo-banner-badge">v{version}</span>
+            <span className="cc-promo-banner-title">
+              {t("cc.settings.updates.readyToInstall", { version })}
+            </span>
+            {actionError && <span role="alert">{actionError}</span>}
+          </div>
+          <div className="cc-promo-banner-actions">
+            <button
+              type="button"
+              className="cc-promo-banner-btn"
+              onClick={() => void runAction(() => api.restartToInstallUpdate())}
+              disabled={isBusy}
+            >
+              {t("cc.settings.updates.restart")}
+            </button>
+          </div>
+        </div>
+      </aside>
+    ) : null;
+  }
+
+  if (status.state !== "available") {
+    return null;
+  }
+
   const getUpdate = status.capability === "in-place"
     ? () => api.downloadAppUpdate(version)
     : () => api.openUpdateReleasePage(version);
@@ -199,6 +250,16 @@ export function UpdateHost({
               <button
                 type="button"
                 className="cc-promo-banner-btn"
+                onClick={() => void runAction(() => handleActionAndClose(getUpdate))}
+                disabled={isBusy}
+              >
+                {status.capability === "in-place"
+                  ? t("cc.settings.updates.download")
+                  : t("cc.settings.updates.get")}
+              </button>
+              <button
+                type="button"
+                className="cc-promo-banner-btn"
                 onClick={() => openDialog(false)}
                 disabled={isBusy}
               >
@@ -208,6 +269,7 @@ export function UpdateHost({
                 type="button"
                 className="cc-promo-banner-dismiss"
                 aria-label={t("cc.updates.remindLater")}
+                title={t("cc.updates.remindLater")}
                 onClick={() => void runAction(() => handleActionAndClose(() => api.snoozeUpdate(version)))}
                 disabled={isBusy}
               >

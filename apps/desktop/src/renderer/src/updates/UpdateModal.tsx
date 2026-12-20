@@ -108,6 +108,31 @@ export function UpdateModal({
           </ul>
         )}
 
+        {status.releaseNotes && (!status.highlights || status.highlights.length === 0) && (
+          <pre
+            className="cc-promo-desc"
+            style={{
+              whiteSpace: "pre-wrap",
+              maxHeight: 190,
+              overflowY: "auto",
+              padding: "10px 12px",
+              borderRadius: 10,
+              background: "var(--cc-surface-2, rgba(148,163,184,0.1))",
+              fontFamily: "inherit",
+              fontSize: 12.5,
+              lineHeight: 1.45,
+            }}
+          >
+            {status.releaseNotes}
+          </pre>
+        )}
+
+        {status.capability !== "in-place" && (
+          <p className="cc-promo-desc" style={{ fontSize: 12, opacity: 0.85 }}>
+            La versión portable no se autoactualiza: al pulsar el botón se abrirá la página oficial del Release en GitHub para descargar la nueva versión.
+          </p>
+        )}
+
         {showReleaseNotesLink && (
           <div>
             <button
@@ -145,8 +170,8 @@ export function UpdateModal({
             size="compact"
             onClick={onDownload}
             disabled={isBusy}
-            icon={<ExternalIcon />}
-            iconPosition="right"
+            icon={status.capability === "in-place" ? <DownloadIcon /> : <ExternalIcon />}
+            iconPosition={status.capability === "in-place" ? "left" : "right"}
           >
             {downloadLabel}
           </Button>
@@ -169,6 +194,16 @@ function CheckIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M20 6 9 17l-5-5" />
+    </svg>
+  );
+}
+
+function DownloadIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <polyline points="7 10 12 15 17 10" />
+      <line x1="12" x2="12" y1="15" y2="3" />
     </svg>
   );
 }

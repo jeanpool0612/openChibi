@@ -64,7 +64,7 @@ Chibi utiliza nubecitas de iconos simples en blanco y negro encima de la cabeza 
 2. Ejecuta el instalador y sigue el asistente en español (puedes elegir la carpeta de instalación y crear acceso directo en el escritorio y Menú Inicio).
 3. Al abrir **Chibi Desk** por primera vez aparecerá Chibi en el escritorio y el **Asistente de IA local** para dejarlo listo en pocos minutos.
 
-> **Aviso de Windows SmartScreen:** al ser una aplicación de código abierto sin certificado de firma comercial, Windows puede mostrar *"Windows protegió su PC"*. Haz clic en **Más información → Ejecutar de todas formas** si has descargado el instalador desde el repositorio oficial.
+> **Aviso de Windows SmartScreen y actualizaciones:** al ser una aplicación de código abierto sin certificado de firma comercial, Windows puede mostrar *"Windows protegió su PC"*. Haz clic en **Más información → Ejecutar de todas formas** si has descargado el instalador desde el repositorio oficial. Las actualizaciones desde la app se descargan exclusivamente por **HTTPS** desde `github.com/jeanpool0612/openChibi/releases` y verifican automáticamente la integridad **SHA-512** declarada en `latest.yml` antes de instalar. En la versión **portable**, la app avisa de nuevas versiones y abre GitHub Releases para descarga manual.
 
 ### Opción 2 — Compilar desde el código fuente
 
