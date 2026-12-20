@@ -70,6 +70,7 @@ function createPool(): Pool {
           }
         },
         getVisibleIntent: () => currentRecord()?.visible ?? false,
+        getRoamingEnabled: () => currentRecord()?.roamingEnabled ?? false,
         shouldShowForExternalEvent: (_visible, paused) => !paused && (currentRecord()?.visible ?? false),
         bindChatWindow: (window) => {
           if (isSelected()) selectChatWindow(window);

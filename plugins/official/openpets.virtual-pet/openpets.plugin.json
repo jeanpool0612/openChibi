@@ -3,7 +3,7 @@
   "id": "openpets.virtual-pet",
   "name": "$t:plugin.name",
   "description": "$t:plugin.description",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "runtime": "javascript",
   "icon": "heart",
   "sdkVersion": "4.0.0",

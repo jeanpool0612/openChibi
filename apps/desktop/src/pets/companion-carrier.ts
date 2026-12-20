@@ -34,6 +34,7 @@ export interface PetControllerPort {
   readonly resetPosition: (position: Point) => void;
   readonly setVisibleIntent: (visible: boolean) => void;
   readonly getVisibleIntent: () => boolean;
+  readonly getRoamingEnabled?: () => boolean;
   readonly shouldShowForExternalEvent: (visible: boolean, paused: boolean) => boolean;
   readonly bindChatWindow: (window: BrowserWindow) => void;
   readonly collapseChatWindow: (window: BrowserWindow) => void;
@@ -134,6 +135,9 @@ export function createPetController(port: PetControllerPort) {
       recoverDefaultPetMouseInterop("show");
     }
     registerRoamingPet(port.motionHandleId, getDefaultPetWindowForPlugins, port.getPetId());
+    if (port.getRoamingEnabled) {
+      motionSetRoaming(port.motionHandleId, getDefaultPetWindowForPlugins, port.getRoamingEnabled() && port.getVisibleIntent());
+    }
   }
 
   function hideDefaultPet(): void {

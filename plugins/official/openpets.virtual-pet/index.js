@@ -583,12 +583,31 @@ const assistantInputSchema = {
   additionalProperties: false,
 };
 
-function assistantStateResult(action, state, now) {
+const MOOD_FALLBACK_ES = {
+  happy: "feliz",
+  content: "contento",
+  sleeping: "descansando",
+  hungry: "hambriento",
+  tired: "cansado",
+  bored: "aburrido",
+};
+
+function localizedMoodLabel(ctx, moodKey) {
+  const key = `overview.mood.${moodKey}`;
+  const translated = typeof ctx?.t === "function" ? ctx.t(key) : "";
+  if (translated && translated !== key) {
+    return translated.toLowerCase();
+  }
+  return MOOD_FALLBACK_ES[moodKey] ?? moodKey;
+}
+
+function assistantStateResult(ctx, action, state, now) {
   const cleaned = cleanState(state);
+  const moodKey = getMood(cleaned, now);
   return {
     ok: true,
     action,
-    mood: getMood(cleaned, now),
+    mood: localizedMoodLabel(ctx, moodKey),
     isSleeping: now < cleaned.sleptUntil,
     state: {
       ...cleaned,
@@ -603,7 +622,7 @@ function assistantStateResult(action, state, now) {
 async function runAssistantAction(ctx, action, actionHandler) {
   const now = Date.now();
   const state = await actionHandler(ctx, now, { speak: false });
-  return assistantStateResult(action, state, now);
+  return assistantStateResult(ctx, action, state, now);
 }
 
 async function registerAssistantCapabilities(ctx) {

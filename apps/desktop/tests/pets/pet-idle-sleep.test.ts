@@ -8,17 +8,20 @@ import { createPetIconCloudMarkup, resolvePetCloudIcon } from "../../src/pets/pe
 import {
   createIdleSleepController,
   IDLE_SLEEP_DISMISS_TOKEN,
+  isRoutineBackgroundBubblePluginId,
   isTimerOrFocusPluginId,
 } from "../../src/pets/pet-idle-sleep.js";
+import { localizePluginCapabilityResult } from "../../src/assistant/pet-assistant-service.js";
 import { defaultIdleSleepMinutes, normalizeIdleSleepMinutes } from "../../src/state/app-state-core.js";
 import { validatePreferencePatch } from "../../src/state/preference-patch.js";
 import { normalizePreferences } from "../../src/state/state-normalization.js";
 
-test("createIdleSleepController enters sleep on threshold, blocks when busy, and wakes on activity or events", () => {
+test("createIdleSleepController enters sleep on threshold, resists jitter, enforces full cooldown after wake, and wakes on activity or events", () => {
   let idleSeconds = 0;
   let thresholdMinutes = 30;
   let blocked = false;
   let enterCount = 0;
+  let nowMs = 1_000_000;
   const exitReasons: string[] = [];
   const scheduledCadences: number[] = [];
 
@@ -28,6 +31,7 @@ test("createIdleSleepController enters sleep on threshold, blocks when busy, and
     isBlocked: () => blocked,
     onEnterSleep: () => { enterCount += 1; },
     onExitSleep: (reason) => { exitReasons.push(reason); },
+    now: () => nowMs,
     timers: {
       setInterval: (_cb, ms) => {
         scheduledCadences.push(ms);
@@ -57,27 +61,40 @@ test("createIdleSleepController enters sleep on threshold, blocks when busy, and
   assert.equal(enterCount, 1);
   assert.equal(scheduledCadences.at(-1), 1_000);
 
-  // Idle time continues climbing: stays asleep
+  // Idle time continues climbing and experiences minor 1s OS jitter: stays asleep (no flicker)
+  nowMs += 5_000;
   idleSeconds = 1_905;
+  controller.evaluateNow();
+  assert.equal(controller.isSleeping(), true);
+  nowMs += 1_000;
+  idleSeconds = 1_904;
   controller.evaluateNow();
   assert.equal(controller.isSleeping(), true);
 
   // Mouse/keyboard activity resets system idle time -> wakes immediately
+  nowMs += 1_000;
   idleSeconds = 0;
   controller.evaluateNow();
   assert.equal(controller.isSleeping(), false);
   assert.deepEqual(exitReasons, ["user-activity"]);
   assert.equal(scheduledCadences.at(-1), 5_000);
 
-  // Re-enter sleep and test explicit wake (e.g. click or Guardian notice)
+  // Even if idleSeconds is high right after wake, must NOT re-enter sleep until a full threshold passes
+  nowMs += 10_000;
   idleSeconds = 1_800;
+  controller.evaluateNow();
+  assert.equal(controller.isSleeping(), false);
+
+  // Once a full inactivity period (30 min) passes after waking, re-enters sleep cleanly
+  nowMs += 30 * 60 * 1_000;
   controller.evaluateNow();
   assert.equal(controller.isSleeping(), true);
   controller.wake("pet-click");
   assert.equal(controller.isSleeping(), false);
   assert.deepEqual(exitReasons, ["user-activity", "pet-click"]);
 
-  // Re-enter sleep and disable ("Never" = 0) -> wakes immediately
+  // Re-enter sleep after full cooldown and disable ("Never" = 0) -> wakes immediately
+  nowMs += 30 * 60 * 1_000;
   idleSeconds = 1_800;
   controller.evaluateNow();
   assert.equal(controller.isSleeping(), true);
@@ -87,6 +104,20 @@ test("createIdleSleepController enters sleep on threshold, blocks when busy, and
   assert.deepEqual(exitReasons, ["user-activity", "pet-click", "disabled"]);
 
   controller.stop();
+});
+
+test("routine ambient plugins do not disturb idle sleep and Virtual Pet moods localize to Spanish", () => {
+  assert.equal(isRoutineBackgroundBubblePluginId("openpets.system-resources"), true);
+  assert.equal(isRoutineBackgroundBubblePluginId("openpets.virtual-pet"), true);
+  assert.equal(isRoutineBackgroundBubblePluginId("openpets.focus-buddy"), false);
+
+  const localized = localizePluginCapabilityResult("virtual-pet.status", {
+    ok: true,
+    action: "status",
+    mood: "content",
+  });
+  assert.equal(localized.mood, "contento");
+  assert.equal(localized.action, "estado");
 });
 
 test("idleSleepMinutes preference defaults to 30 and validates allowed options", () => {

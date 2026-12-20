@@ -451,7 +451,10 @@ export class PetAssistantService {
           ...(pluginResult.missingInformation === true ? { missingInformation: true } : {}),
         });
       }
-      return deepFreeze({ status: "completed", result: cloneAndFreeze(pluginResult) });
+      return deepFreeze({
+        status: "completed",
+        result: cloneAndFreeze(localizePluginCapabilityResult(target.capabilityId, pluginResult)),
+      });
     } catch (error) {
       if (active.terminal.value || signal.aborted || error === cancelledError) return deepFreeze({ status: "indeterminate", reason: "Capability result was not available." });
       return deepFreeze({ status: executionFailureStatus(error), reason: safeError(error) });
@@ -517,6 +520,46 @@ export class PetAssistantService {
 
 export function createPetAssistantService(model: PetAssistantTextModel, runtime: PetAssistantCapabilityRuntime, options?: PetAssistantServiceOptions): PetAssistantService {
   return new PetAssistantService(model, runtime, options);
+}
+
+const VIRTUAL_PET_MOOD_ES: Readonly<Record<string, string>> = {
+  content: "contento",
+  happy: "feliz",
+  hungry: "hambriento",
+  tired: "cansado",
+  bored: "aburrido",
+  sleeping: "descansando",
+};
+
+const VIRTUAL_PET_ACTION_ES: Readonly<Record<string, string>> = {
+  status: "estado",
+  feed: "comer",
+  play: "jugar",
+  pet: "acariciar",
+  nap: "descansar",
+};
+
+export function localizePluginCapabilityResult(
+  capabilityId: string,
+  result: AssistantJsonObject,
+): AssistantJsonObject {
+  if (!capabilityId.startsWith("virtual-pet.")) {
+    return result;
+  }
+  const next: Record<string, AssistantJsonObject[string]> = { ...result };
+  if (typeof next.mood === "string") {
+    const mapped = VIRTUAL_PET_MOOD_ES[next.mood.trim().toLowerCase()];
+    if (mapped) {
+      next.mood = mapped;
+    }
+  }
+  if (typeof next.action === "string") {
+    const mappedAction = VIRTUAL_PET_ACTION_ES[next.action.trim().toLowerCase()];
+    if (mappedAction) {
+      next.action = mappedAction;
+    }
+  }
+  return next;
 }
 
 function normalizeLimits(overrides?: Partial<PetAssistantLimits>): PetAssistantLimits {

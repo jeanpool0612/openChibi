@@ -652,6 +652,7 @@ function applyPetAlwaysOnTop(
 function installMotionStatePublisher(window: BrowserWindow): void {
   registerPetGazeWindow(window);
   let lastX = window.getPosition()[0];
+  let anchorX = lastX;
   let lastSent: PetMotionState = "idle";
   let idleTimer: NodeJS.Timeout | null = null;
 
@@ -666,8 +667,13 @@ function installMotionStatePublisher(window: BrowserWindow): void {
     if (idleTimer) clearTimeout(idleTimer);
     idleTimer = setTimeout(() => {
       idleTimer = null;
+      if (!window.isDestroyed()) {
+        const currentX = window.getPosition()[0];
+        lastX = currentX;
+        anchorX = currentX;
+      }
       sendMotionState("idle");
-    }, 180);
+    }, 240);
   };
 
   const handleMove = (): void => {
@@ -675,11 +681,18 @@ function installMotionStatePublisher(window: BrowserWindow): void {
     movePetActivityWindow(window);
     suspendPetGazeForMovement(window);
     const [x] = window.getPosition();
-    const deltaX = x - lastX;
+    const stepX = x - lastX;
+    if (stepX !== 0 && (lastX - anchorX) !== 0 && Math.sign(stepX) !== Math.sign(lastX - anchorX)) {
+      anchorX = lastX;
+    }
     lastX = x;
 
-    if (Math.abs(deltaX) >= 3) {
-      sendMotionState(deltaX > 0 ? "run-right" : "run-left");
+    // Accumulate sub-3px steps (smooth roaming moves 1-2 px per 16ms tick)
+    // so walk-left / walk-right clips always trigger instead of sliding in idle.
+    const accumulatedX = x - anchorX;
+    if (Math.abs(accumulatedX) >= 3) {
+      anchorX = x;
+      sendMotionState(accumulatedX > 0 ? "run-right" : "run-left");
     }
     scheduleIdle();
   };

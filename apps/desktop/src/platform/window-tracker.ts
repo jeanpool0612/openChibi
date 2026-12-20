@@ -458,6 +458,20 @@ async function observeFullscreen(): Promise<FullscreenStatus> {
     const { activeWindow } = await import("get-windows");
     const window = await activeWindow({ accessibilityPermission: false, screenRecordingPermission: false });
     if (!window || !isGetWindowsEntry(window)) return "unknown";
+    if (process.platform === "win32") {
+      const ownerName = window.owner.name.toLowerCase();
+      const title = typeof (window as { title?: unknown }).title === "string"
+        ? ((window as { title: string }).title).trim().toLowerCase()
+        : "";
+      // Clicking the Windows desktop (Program Manager / WorkerW in explorer.exe)
+      // covers the full display bounds but is NOT a fullscreen app or game.
+      if (
+        (ownerName === "explorer.exe" || ownerName === "windows explorer")
+        && (title === "" || title === "program manager" || title === "desktop")
+      ) {
+        return "clear";
+      }
+    }
     const bounds = process.platform === "win32" ? screen.screenToDipRect(null, window.bounds) : window.bounds;
     const observed = { id: window.id, ownerPid: window.owner.processId, bounds };
     const displays = screen.getAllDisplays().map((display) => display.bounds);

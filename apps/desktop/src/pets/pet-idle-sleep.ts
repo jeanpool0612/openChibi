@@ -1,14 +1,27 @@
 import { debug, info } from "../shared/logger.js";
+import { recordPetWindowDiagnostic } from "./pet-window-diagnostics.js";
 
 export const IDLE_SLEEP_OWNER_PLUGIN_ID = "chibi.idle-sleep";
 export const IDLE_SLEEP_DISMISS_TOKEN = "chibi:idle-sleep-wake";
 
 const AWAKE_POLL_MS = 5_000;
 const SLEEPING_POLL_MS = 1_000;
+const WAKE_DROP_MARGIN_SECONDS = 3;
+const SLEEP_SETTLE_GRACE_MS = 1_500;
 
 export function isTimerOrFocusPluginId(pluginId: string | undefined): boolean {
   if (!pluginId) return false;
   return /focus|timer|pomodoro|countdown/i.test(pluginId);
+}
+
+/**
+ * Routine ambient plugins (CPU/RAM telemetry, virtual-pet periodic nudges) fire
+ * every few seconds even when nobody is at the computer. They must never wake a
+ * sleeping pet or oscillate the sleep blocker.
+ */
+export function isRoutineBackgroundBubblePluginId(pluginId: string | undefined): boolean {
+  if (!pluginId) return false;
+  return pluginId === "openpets.system-resources" || pluginId === "openpets.virtual-pet";
 }
 
 export interface IdleSleepTimers {
@@ -28,6 +41,7 @@ export interface IdleSleepControllerDeps {
   readonly onEnterSleep: () => void;
   readonly onExitSleep: (reason: string) => void;
   readonly timers?: IdleSleepTimers;
+  readonly now?: () => number;
   readonly awakePollMs?: number;
   readonly sleepingPollMs?: number;
 }
@@ -54,15 +68,23 @@ const defaultTimers: IdleSleepTimers = {
  * Coordinates system-idle detection so desktop pets curl up and sleep instead
  * of disappearing when the computer is unused, and wake smoothly on user input
  * or incoming events.
+ *
+ * Includes wake hysteresis (requires a genuine idle-time drop rather than 1s OS
+ * jitter) and a full-threshold re-arm cooldown after waking so Chibi never
+ * oscillates between awake and sleeping.
  */
 export function createIdleSleepController(deps: IdleSleepControllerDeps): IdleSleepController {
   const timers = deps.timers ?? defaultTimers;
+  const now = deps.now ?? (() => Date.now());
   const awakePollMs = deps.awakePollMs ?? AWAKE_POLL_MS;
   const sleepingPollMs = deps.sleepingPollMs ?? SLEEPING_POLL_MS;
 
   let running = false;
   let sleeping = false;
-  let lastObservedIdleSeconds = 0;
+  let peakIdleSeconds = 0;
+  let sleepEnteredAtMs = 0;
+  let lastWakeAtMs: number | null = null;
+  let lastLoggedBlocked = false;
   let pollHandle: ReturnType<typeof setInterval> | null = null;
   let currentPollMs = 0;
 
@@ -87,17 +109,33 @@ export function createIdleSleepController(deps: IdleSleepControllerDeps): IdleSl
   function enterSleep(idleSeconds: number, thresholdSeconds: number): void {
     if (sleeping) return;
     sleeping = true;
-    lastObservedIdleSeconds = idleSeconds;
+    sleepEnteredAtMs = now();
+    peakIdleSeconds = idleSeconds;
     info("pet.default", "idle sleep entered", { idleSeconds, thresholdSeconds });
+    recordPetWindowDiagnostic("idle-sleep-enter", { idleSeconds, thresholdSeconds });
     deps.onEnterSleep();
     schedulePoll(sleepingPollMs);
   }
 
   function exitSleep(reason: string, idleSeconds?: number): void {
     if (!sleeping) return;
+    const asleepMs = Math.max(0, now() - sleepEnteredAtMs);
+    const prevPeak = peakIdleSeconds;
     sleeping = false;
-    lastObservedIdleSeconds = idleSeconds ?? 0;
-    info("pet.default", "idle sleep exited", { reason, idleSeconds: lastObservedIdleSeconds });
+    peakIdleSeconds = idleSeconds ?? 0;
+    lastWakeAtMs = now();
+    info("pet.default", "idle sleep exited", {
+      reason,
+      idleSeconds: peakIdleSeconds,
+      peakIdleSeconds: prevPeak,
+      asleepMs,
+    });
+    recordPetWindowDiagnostic("idle-sleep-exit", {
+      reason,
+      idleSeconds: peakIdleSeconds,
+      peakIdleSeconds: prevPeak,
+      asleepMs,
+    });
     deps.onExitSleep(reason);
     schedulePoll(awakePollMs);
   }
@@ -123,8 +161,24 @@ export function createIdleSleepController(deps: IdleSleepControllerDeps): IdleSl
 
     const blocked = deps.isBlocked();
     if (!sleeping) {
-      lastObservedIdleSeconds = idleSeconds;
+      if (blocked !== lastLoggedBlocked) {
+        lastLoggedBlocked = blocked;
+        recordPetWindowDiagnostic("idle-sleep-blocker-changed", { blocked, idleSeconds, thresholdSeconds });
+      }
       if (!blocked && idleSeconds >= thresholdSeconds) {
+        // After waking for any reason, wait a full inactivity period before sleeping again.
+        if (lastWakeAtMs !== null) {
+          const elapsedSinceWakeMs = now() - lastWakeAtMs;
+          const requiredMs = thresholdSeconds * 1000;
+          if (elapsedSinceWakeMs < requiredMs) {
+            debug("pet.default", "idle sleep waiting full re-arm cooldown after wake", {
+              idleSeconds,
+              thresholdSeconds,
+              remainingMs: requiredMs - elapsedSinceWakeMs,
+            });
+            return;
+          }
+        }
         enterSleep(idleSeconds, thresholdSeconds);
       }
       return;
@@ -135,13 +189,18 @@ export function createIdleSleepController(deps: IdleSleepControllerDeps): IdleSl
       return;
     }
 
-    // System idle time resets toward 0 as soon as the user moves the mouse or presses a key.
-    if (idleSeconds < lastObservedIdleSeconds || idleSeconds < Math.min(thresholdSeconds, 3)) {
+    const asleepMs = now() - sleepEnteredAtMs;
+    const definiteUserInput = idleSeconds <= 1;
+    const droppedWithMargin = asleepMs >= SLEEP_SETTLE_GRACE_MS
+      && (idleSeconds <= 2 || peakIdleSeconds - idleSeconds >= WAKE_DROP_MARGIN_SECONDS);
+    if (definiteUserInput || droppedWithMargin) {
       exitSleep("user-activity", idleSeconds);
       return;
     }
 
-    lastObservedIdleSeconds = idleSeconds;
+    if (idleSeconds > peakIdleSeconds) {
+      peakIdleSeconds = idleSeconds;
+    }
   }
 
   return {

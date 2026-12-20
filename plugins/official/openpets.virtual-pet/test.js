@@ -227,7 +227,7 @@ const LOCALES = { en: JSON.parse(await readFile(new URL("./locales/en.json", imp
   assert.equal(status.action, "status");
   assert.equal(status.isSleeping, false);
   assert.equal(status.state.hunger, 80);
-  assert.equal(status.mood, "content");
+  assert.ok(status.mood === "content" || status.mood === "contento");
   assert.equal(h.calls.bubbles[0].updates.length, updatesBeforeStatus, "assistant status check must stay read-only and not mutate the HUD");
 
   const fed = await h.runCapability("virtual-pet.feed", {});

@@ -50,6 +50,7 @@ interface StageElement {
   matches?(selector: string): boolean;
   closest?(selector: string): StageElement | null;
   querySelector(selector: string): StageElement | null;
+  appendChild?(node: StageElement): unknown;
   getBoundingClientRect?(): { readonly height: number };
   replaceWith?(...nodes: StageElement[]): void;
 }
@@ -291,6 +292,17 @@ export function createPetContentStageController(
   function applyDocument(candidate: StageCandidate): void {
     const { parsed, stage, state, onApplied } = candidate;
     const current = document.querySelector(".stage");
+    // Preserve the active motion <canvas> atomically across in-place stage updates
+    // (bubble/cloud/HUD refreshes) so the pet body never flashes an empty frame.
+    const liveCanvas = current?.querySelector(".pet-shell .sprite[data-motion-body] .motion-pet-canvas");
+    const nextMotionBody = stage.querySelector(".pet-shell .sprite[data-motion-body]");
+    if (liveCanvas && nextMotionBody?.appendChild) {
+      nextMotionBody.appendChild(liveCanvas);
+      if (nextMotionBody.style) {
+        nextMotionBody.style.backgroundImage = "none";
+        (nextMotionBody.style as { animation?: string }).animation = "none";
+      }
+    }
     if (current?.replaceWith) current.replaceWith(stage);
     else document.body.insertBefore(stage, document.body.firstChild);
 

@@ -13,8 +13,10 @@ import { createClickGreeter } from "./pet-click-greeting.js";
 import {
   IDLE_SLEEP_DISMISS_TOKEN,
   IDLE_SLEEP_OWNER_PLUGIN_ID,
+  isRoutineBackgroundBubblePluginId,
   isTimerOrFocusPluginId,
 } from "./pet-idle-sleep.js";
+import { recordPetWindowDiagnostic } from "./pet-window-diagnostics.js";
 import { motionSetWindowResting } from "./pet-motion-engine.js";
 import { createPetTransientPresentation, type PetTransientPresentation } from "./pet-transient-presentation.js";
 import type { PetCloudIcon } from "./pet-icon-cloud.js";
@@ -86,6 +88,7 @@ export function createCompanionPresentationBridge(deps: CompanionPresentationBri
     idleSleeping = next;
     const generation = ++idleSleepGeneration;
     const window = deps.getWindow();
+    recordPetWindowDiagnostic("companion-sleep-state", { companionId: deps.motionHandleId, sleeping: next, generation });
     if (next) {
       if (window && !window.isDestroyed()) {
         motionSetWindowResting(window, true);
@@ -100,6 +103,7 @@ export function createCompanionPresentationBridge(deps: CompanionPresentationBri
                 return;
               }
               idleSleepStateHandle = handle;
+              recordPetWindowDiagnostic("companion-sleep-resting-acquired", { companionId: deps.motionHandleId, generation });
             })
             .catch((error: unknown) => {
               debug("pet.default", "idle sleep semantic resting unavailable; using generic sleep fallback", {
@@ -141,7 +145,7 @@ export function createCompanionPresentationBridge(deps: CompanionPresentationBri
     if (!window || window.isDestroyed() || isPetWindowDragging(window)) return true;
     if (!getPetWindowRecord(window)?.bodyReady) return true;
     if (transientPresentation.getDisplay() !== null || transientPresentation.getBadge() !== null) return true;
-    if (pluginTransientBubble !== null) return true;
+    if (pluginTransientBubble !== null && !isRoutineBackgroundBubblePluginId(pluginTransientBubble.pluginId)) return true;
     if (isTimerOrFocusPluginId(pluginPinnedBubble?.pluginId)) return true;
     if (hasNonSleepCompanionPresentationClaim(window, IDLE_SLEEP_OWNER_PLUGIN_ID)) return true;
     if (getPetWindowSurfacePort().getCarrierPanelState(window) !== "collapsed") return true;
@@ -186,8 +190,13 @@ export function createCompanionPresentationBridge(deps: CompanionPresentationBri
         }
       }
       debug("pet.default", "plugin bubble slot", { slot, token: content?.token ?? null, pluginId: content?.pluginId });
-      if (content && (slot === "transient" || isTimerOrFocusPluginId(content.pluginId))) {
+      const routineBackground = Boolean(content && isRoutineBackgroundBubblePluginId(content.pluginId));
+      if (content && !routineBackground && (slot === "transient" || isTimerOrFocusPluginId(content.pluginId))) {
         wakeFromExternalEvent(`plugin-bubble:${content.pluginId}`);
+      }
+      // Keep sleeping Chibi undisturbed by periodic ambient bubbles (CPU/RAM or virtual-pet nudges).
+      if (idleSleeping && slot === "transient" && routineBackground) {
+        return;
       }
       if (content) deps.showForExternalEvent();
       deps.refreshContent();
@@ -212,8 +221,11 @@ export function createCompanionPresentationBridge(deps: CompanionPresentationBri
   }
 
   function getDefaultPetPluginBubbles(): PetPluginBubbles | null {
-    if (!pluginTransientBubble && !pluginPinnedBubble) return null;
-    return { transient: pluginTransientBubble, pinned: pluginPinnedBubble };
+    const transient = idleSleeping && pluginTransientBubble && isRoutineBackgroundBubblePluginId(pluginTransientBubble.pluginId)
+      ? null
+      : pluginTransientBubble;
+    if (!transient && !pluginPinnedBubble) return null;
+    return { transient, pinned: pluginPinnedBubble };
   }
 
   function setTransientDisplay(display: PetTransientDisplay): void {

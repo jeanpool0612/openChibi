@@ -373,7 +373,12 @@ export function motionSetFullscreenStatus(status: FullscreenStatus): void {
 
 export function motionSetRoaming(petHandleId: string, accessor: WindowAccessor, enabled: boolean): void {
   const state = stateFor(petHandleId, accessor);
+  const wasRoaming = state.roaming;
   state.roaming = enabled;
+  if (enabled && !wasRoaming) {
+    // Start strolling promptly when the user turns Walkabout / Pasear on.
+    state.roamDelay = Math.min(state.roamDelay, 600);
+  }
   if (!enabled && state.moveKind === "roam") clearPetMove(state);
   syncLoop(petHandleId, accessor, state);
 }
@@ -520,11 +525,22 @@ function tickPet(petHandleId: string, accessor: WindowAccessor, state: MotionSta
   if (automatic && state.roaming && !state.resting && !state.follow && state.automaticMovementOwners.size === 0 && !state.moveTarget) {
     state.roamDelay -= sharedTickerIntervalMs;
     if (state.roamDelay <= 0) {
-      state.roamDelay = 8_000 + Math.random() * 10_000;
-      const direction = Math.random() < 0.5 ? -1 : 1;
-      const distance = 180 + Math.round(Math.random() * 140);
-      const durationMs = 2_000 + Math.round(Math.random() * 1_200);
-      void startMove(petHandleId, accessor, { x: x + direction * distance, y }, { durationMs, easing: "linear" }, "roam");
+      state.roamDelay = 7_000 + Math.random() * 8_000;
+      const distance = 200 + Math.round(Math.random() * 180);
+      const durationMs = 2_200 + Math.round(Math.random() * 1_200);
+      const leftTarget = clampPosition(state.confinementPetId, { x: x - distance, y }, windowSize);
+      const rightTarget = clampPosition(state.confinementPetId, { x: x + distance, y }, windowSize);
+      const leftSpace = Math.abs(x - leftTarget.x);
+      const rightSpace = Math.abs(rightTarget.x - x);
+      let chosenX: number | null = null;
+      if (leftSpace >= 80 && rightSpace >= 80) {
+        chosenX = Math.random() < 0.5 ? leftTarget.x : rightTarget.x;
+      } else if (leftSpace >= 60 || rightSpace >= 60) {
+        chosenX = leftSpace >= rightSpace ? leftTarget.x : rightTarget.x;
+      }
+      if (chosenX !== null && Math.abs(chosenX - x) >= 24) {
+        void startMove(petHandleId, accessor, { x: chosenX, y }, { durationMs, easing: "linear" }, "roam");
+      }
     }
   }
 
