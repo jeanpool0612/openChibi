@@ -4,6 +4,7 @@ import { IconAdjustmentsHorizontal, IconDeviceDesktop, IconMicrophone } from "@t
 import { useI18n } from "../i18n";
 import { PageHeader, PageNotice, PageTabs } from "../shell/page-kit.js";
 import { VoiceDevicesSection } from "./general/index.js";
+import { VoiceInputSettingsSection } from "./general/VoiceInputSettingsSection.js";
 import { SettingsGeneralSection } from "./SettingsGeneralSection.js";
 import { SettingsPetBehaviorSection } from "./SettingsPetBehaviorSection.js";
 import type { UpdateStatus } from "./settings-types.js";
@@ -83,14 +84,24 @@ export function SettingsPage({
           />
         )}
         {tab === "voice" && (
-          <VoiceDevicesSection
-            snapshot={store.voiceDevices}
-            busy={store.busy}
-            isRefreshing={store.refreshingVoiceDevices}
-            onSelectInputDevice={(deviceId) => store.saveVoiceDevice({ preferredInputDeviceId: deviceId }, "settings.voiceDevices.toast.inputSaved")}
-            onSelectOutputDevice={(deviceId) => store.saveVoiceDevice({ preferredOutputDeviceId: deviceId }, "settings.voiceDevices.toast.outputSaved")}
-            onRefresh={() => void store.refreshVoiceDevices()}
-          />
+          <>
+            <VoiceDevicesSection
+              snapshot={store.voiceDevices}
+              busy={store.busy}
+              isRefreshing={store.refreshingVoiceDevices}
+              onSelectInputDevice={(deviceId) => store.saveVoiceDevice({ preferredInputDeviceId: deviceId }, "settings.voiceDevices.toast.inputSaved")}
+              onSelectOutputDevice={(deviceId) => store.saveVoiceDevice({ preferredOutputDeviceId: deviceId }, "settings.voiceDevices.toast.outputSaved")}
+              onRefresh={() => void store.refreshVoiceDevices()}
+            />
+            <VoiceInputSettingsSection
+              api={store.api}
+              settings={store.settings}
+              voiceDevices={store.voiceDevices}
+              busy={store.busy}
+              onPatchPreferences={store.patchPreferences}
+              onSaveVoiceShortcut={store.saveVoiceAssistantShortcut}
+            />
+          </>
         )}
       </div>
     </div>

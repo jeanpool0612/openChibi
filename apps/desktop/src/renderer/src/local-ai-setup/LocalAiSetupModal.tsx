@@ -4,11 +4,13 @@ import {
   IconCheck,
   IconCpu,
   IconDownload,
+  IconMicrophone,
   IconPlayerPause,
   IconPlayerPlay,
   IconPlugConnected,
   IconRefresh,
   IconServer,
+  IconShieldLock,
   IconSparkles,
   IconWorld,
   IconX,
@@ -23,10 +25,19 @@ import {
   type LocalAiSetupProgress,
   type RecommendedModelOption,
 } from "../../../local-ai-setup/local-ai-setup-contract.js";
+import {
+  checkDiskSpaceForWhisper,
+  estimateWhisperInstallMb,
+  LOCAL_WHISPER_MODELS,
+  type LocalWhisperBackend,
+  type LocalWhisperModelId,
+  type LocalWhisperProbeResult,
+  type LocalWhisperProgress,
+} from "../../../voice/local-whisper-contract.js";
 import { Button } from "../components/ui/Button.js";
 import "./local-ai-setup.css";
 
-type WizardStep = "detect" | "choose" | "install" | "result";
+type WizardStep = "detect" | "choose" | "install" | "result" | "voice";
 type ChooseMode = "local" | "server";
 
 export type LocalAiSetupModalApi = Pick<
@@ -39,6 +50,10 @@ export type LocalAiSetupModalApi = Pick<
   | "cancelLocalAiInstall"
   | "dismissLocalAiSetup"
   | "onLocalAiSetupProgress"
+  | "probeLocalWhisper"
+  | "installLocalWhisper"
+  | "cancelLocalWhisper"
+  | "onLocalWhisperProgress"
 >;
 
 function formatBytesGb(bytes?: number): string {
@@ -83,6 +98,31 @@ export function LocalAiSetupModal({
   });
   const [lastInstallOption, setLastInstallOption] = useState<RecommendedModelOption | null>(null);
 
+  // Optional local voice (whisper.cpp) step state
+  const [whisperProbe, setWhisperProbe] = useState<LocalWhisperProbeResult | null>(null);
+  const [whisperProbing, setWhisperProbing] = useState(false);
+  const [whisperModelId, setWhisperModelId] = useState<LocalWhisperModelId>("small-q5_1");
+  const [whisperBackend, setWhisperBackend] = useState<LocalWhisperBackend>("cpu");
+  const [whisperProgress, setWhisperProgress] = useState<LocalWhisperProgress>({
+    phase: "idle",
+    percent: null,
+    message: "",
+  });
+
+  const runWhisperProbe = useCallback(async () => {
+    setWhisperProbing(true);
+    try {
+      const next = await api.probeLocalWhisper();
+      setWhisperProbe(next);
+      setWhisperModelId(next.installedModelId ?? "small-q5_1");
+      setWhisperBackend(next.installedBackend ?? next.recommendedBackend);
+    } catch (error) {
+      void error;
+    } finally {
+      setWhisperProbing(false);
+    }
+  }, [api]);
+
   const runProbe = useCallback(async () => {
     setProbing(true);
     try {
@@ -105,18 +145,35 @@ export function LocalAiSetupModal({
     setChooseMode("local");
     setServerError("");
     setProgress({ phase: "idle", percent: null, message: "" });
+    setWhisperProgress({ phase: "idle", percent: null, message: "" });
     void runProbe();
   }, [open, runProbe]);
 
   useEffect(() => {
+    if (!open || step !== "voice") return;
+    void runWhisperProbe();
+  }, [open, step, runWhisperProbe]);
+
+  useEffect(() => {
     if (!open) return;
-    return api.onLocalAiSetupProgress((next) => {
+    const unsubAi = api.onLocalAiSetupProgress((next) => {
       setProgress(next);
       if (next.phase === "done" || next.phase === "error") {
         setStep("result");
       }
     });
-  }, [api, open]);
+    const unsubWhisper = api.onLocalWhisperProgress((next) => {
+      setWhisperProgress(next);
+      if (next.phase === "done") {
+        void runWhisperProbe();
+        onCompleted?.();
+      }
+    });
+    return () => {
+      unsubAi();
+      unsubWhisper();
+    };
+  }, [api, open, runWhisperProbe, onCompleted]);
 
   const selectedOption = useMemo<RecommendedModelOption | null>(() => {
     if (!probe) return null;
@@ -129,6 +186,16 @@ export function LocalAiSetupModal({
     if (!probe || !selectedOption) return null;
     return checkDiskSpaceForDownload(probe.hardware.freeDiskGb, selectedOption.sizeGb);
   }, [probe, selectedOption]);
+
+  const whisperExpectedMb = useMemo(() => {
+    const reuseBinary = Boolean(whisperProbe?.binaryInstalled && whisperProbe.installedBackend === whisperBackend);
+    return estimateWhisperInstallMb(whisperModelId, whisperBackend, reuseBinary);
+  }, [whisperProbe, whisperModelId, whisperBackend]);
+
+  const whisperDiskCheck = useMemo(() => {
+    if (!whisperProbe) return null;
+    return checkDiskSpaceForWhisper(whisperProbe.freeDiskGb, whisperExpectedMb);
+  }, [whisperProbe, whisperExpectedMb]);
 
   if (!open) return null;
 
@@ -258,13 +325,39 @@ export function LocalAiSetupModal({
     onClose();
   }
 
+  async function handleStartWhisperInstall(): Promise<void> {
+    setWhisperProgress({
+      phase: "checking-space",
+      percent: 2,
+      message: "Preparando instalación de voz local…",
+      modelId: whisperModelId,
+      backend: whisperBackend,
+    });
+    const finalProgress = await api.installLocalWhisper({
+      modelId: whisperModelId,
+      backend: whisperBackend,
+    });
+    setWhisperProgress(finalProgress);
+    if (finalProgress.phase === "done") {
+      await runWhisperProbe();
+      onCompleted?.();
+    }
+  }
+
   const isInstalling = progress.phase === "checking-space"
     || progress.phase === "installing-engine"
     || progress.phase === "starting-engine"
     || progress.phase === "downloading-model"
     || progress.phase === "configuring";
 
-  const stepIndex = step === "detect" ? 0 : step === "choose" ? 1 : step === "install" ? 2 : 3;
+  const isInstallingWhisper = whisperProgress.phase === "checking-space"
+    || whisperProgress.phase === "downloading-binary"
+    || whisperProgress.phase === "extracting-binary"
+    || whisperProgress.phase === "downloading-model"
+    || whisperProgress.phase === "starting-server"
+    || whisperProgress.phase === "configuring";
+
+  const stepIndex = step === "detect" ? 0 : step === "choose" ? 1 : step === "install" ? 2 : step === "result" ? 3 : 4;
 
   return (
     <div className="local-ai-backdrop" role="dialog" aria-modal="true" aria-label="Asistente de IA local">
@@ -277,7 +370,7 @@ export function LocalAiSetupModal({
               <p>Todo corre en tu PC o servidor local. Nada se instala sin tu confirmación.</p>
             </div>
           </div>
-          {!isInstalling && (
+          {!isInstalling && !isInstallingWhisper && (
             <button
               type="button"
               className="cc-icon-button"
@@ -293,7 +386,8 @@ export function LocalAiSetupModal({
           <span className={`local-ai-step-pill ${stepIndex === 0 ? "active" : stepIndex > 0 ? "done" : ""}`}>1. Detección</span>
           <span className={`local-ai-step-pill ${stepIndex === 1 ? "active" : stepIndex > 1 ? "done" : ""}`}>2. Elegir IA</span>
           <span className={`local-ai-step-pill ${stepIndex === 2 ? "active" : stepIndex > 2 ? "done" : ""}`}>3. Instalación</span>
-          <span className={`local-ai-step-pill ${stepIndex === 3 ? "active" : ""}`}>4. Listo</span>
+          <span className={`local-ai-step-pill ${stepIndex === 3 ? "active" : stepIndex > 3 ? "done" : ""}`}>4. Listo</span>
+          <span className={`local-ai-step-pill ${stepIndex === 4 ? "active" : ""}`}>5. Voz (opcional)</span>
         </div>
 
         <div className="local-ai-body">
@@ -686,15 +780,150 @@ export function LocalAiSetupModal({
               )}
             </div>
           )}
+          {step === "voice" && (
+            <div className="local-ai-card">
+              <div className="local-ai-card-head">
+                <span className="local-ai-card-title">
+                  <IconMicrophone size={16} />
+                  ¿Quieres hablarle a Chibi por voz?
+                </span>
+                <span className="local-ai-badge subtle">Opcional · 100 % local</span>
+              </div>
+              <p className="local-ai-model-desc" style={{ margin: 0 }}>
+                Instala el reconocimiento de voz local con <strong>whisper.cpp</strong> (sin nube ni Python). Podrás pulsar el micrófono o tu atajo global para dictarle mensajes o comandos a Chibi; por defecto responde en texto y revisas el texto antes de enviarlo.
+              </p>
+
+              {whisperProbing && !whisperProbe ? (
+                <div className="local-ai-progress-track">
+                  <div className="local-ai-progress-fill indeterminate" />
+                </div>
+              ) : whisperProbe && (
+                <>
+                  <div className="local-ai-hw-grid" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
+                    <div className="local-ai-hw-card">
+                      <span className="local-ai-hw-label">Aceleración detectada</span>
+                      <span className="local-ai-hw-value">
+                        {whisperProbe.hasNvidiaGpu ? `GPU NVIDIA (${whisperProbe.gpuName})` : "CPU"}
+                      </span>
+                    </div>
+                    <div className="local-ai-hw-card">
+                      <span className="local-ai-hw-label">Espacio libre ({whisperProbe.targetDrive})</span>
+                      <span className="local-ai-hw-value">{whisperProbe.freeDiskGb} GB</span>
+                    </div>
+                  </div>
+
+                  {whisperProbe.installed && whisperProgress.phase !== "done" && (
+                    <div className="local-ai-notice ok">
+                      Ya tienes Whisper local instalado ({whisperProbe.installedModelId}). Puedes conservarlo o cambiar de modelo abajo.
+                    </div>
+                  )}
+
+                  {!isInstallingWhisper && whisperProgress.phase !== "done" && (
+                    <>
+                      {LOCAL_WHISPER_MODELS.map((model) => {
+                        const selected = whisperModelId === model.id;
+                        return (
+                          <label
+                            key={model.id}
+                            className={`local-ai-model-option ${selected ? "selected" : ""}`}
+                            style={{ cursor: "pointer", justifyContent: "flex-start", alignItems: "flex-start", gap: 12 }}
+                          >
+                            <input
+                              type="radio"
+                              name="local-whisper-model"
+                              checked={selected}
+                              style={{ marginTop: 3 }}
+                              onChange={() => setWhisperModelId(model.id)}
+                            />
+                            <div className="local-ai-model-copy" style={{ flex: 1 }}>
+                              <div className="local-ai-model-title">
+                                {model.label}
+                                <span className="local-ai-badge subtle">~{model.modelSizeMb} MB</span>
+                              </div>
+                              <div className="local-ai-model-desc">{model.description}</div>
+                            </div>
+                          </label>
+                        );
+                      })}
+
+                      {whisperProbe.hasNvidiaGpu && (
+                        <div className="local-ai-form-row">
+                          <label htmlFor="wizard-whisper-backend">Motor de ejecución</label>
+                          <select
+                            id="wizard-whisper-backend"
+                            className="local-ai-input"
+                            value={whisperBackend}
+                            onChange={(e) => setWhisperBackend(e.target.value as LocalWhisperBackend)}
+                          >
+                            <option value="cuda">GPU NVIDIA (CUDA · más rápido, motor ~360 MB)</option>
+                            <option value="cpu">Solo CPU (descarga mínima, motor ~25 MB)</option>
+                          </select>
+                        </div>
+                      )}
+
+                      {whisperDiskCheck && !whisperDiskCheck.ok && (
+                        <div className="local-ai-notice error">
+                          Espacio insuficiente en {whisperProbe.targetDrive}: hacen falta ~{whisperDiskCheck.requiredMb} MB libres y quedan {whisperDiskCheck.freeDiskMb} MB.
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {isInstallingWhisper && (
+                    <>
+                      <div className="local-ai-progress-track">
+                        <div
+                          className={`local-ai-progress-fill ${whisperProgress.percent === null ? "indeterminate" : ""}`}
+                          style={whisperProgress.percent !== null ? { width: `${whisperProgress.percent}%` } : undefined}
+                        />
+                      </div>
+                      <div className="local-ai-progress-meta">
+                        <span>{whisperProgress.message}</span>
+                        <span>
+                          {whisperProgress.downloadedBytes && whisperProgress.totalBytes
+                            ? `${formatBytesGb(whisperProgress.downloadedBytes)} / ${formatBytesGb(whisperProgress.totalBytes)}`
+                            : whisperProgress.percent !== null
+                              ? `${whisperProgress.percent}%`
+                              : `~${whisperExpectedMb} MB`}
+                        </span>
+                      </div>
+                    </>
+                  )}
+
+                  {whisperProgress.phase === "done" && (
+                    <div className="local-ai-notice ok">
+                      <IconCheck size={15} style={{ verticalAlign: "middle", marginRight: 6 }} />
+                      {whisperProgress.message}
+                    </div>
+                  )}
+
+                  {whisperProgress.phase === "error" && (
+                    <div className="local-ai-notice error">
+                      {whisperProgress.error || whisperProgress.message}
+                    </div>
+                  )}
+
+                  <div className="local-ai-detail-line">
+                    <IconShieldLock size={13} style={{ verticalAlign: "middle", marginRight: 5 }} />
+                    El audio se procesa en local (127.0.0.1) y nunca se guarda en disco.
+                  </div>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         <footer className="local-ai-footer">
           <div>
             {step === "detect" && (
-              <Button variant="secondary" size="compact" disabled={probing} onClick={() => void runProbe()}>
-                <IconRefresh size={14} />
-                Volver a detectar
-              </Button>
+              <div style={{ display: "flex", gap: 8 }}>
+                <Button variant="secondary" size="compact" icon={<IconRefresh size={14} />} disabled={probing} onClick={() => void runProbe()}>
+                  Volver a detectar
+                </Button>
+                <Button variant="secondary" size="compact" icon={<IconMicrophone size={14} />} onClick={() => setStep("voice")}>
+                  Solo configurar voz
+                </Button>
+              </div>
             )}
             {step === "choose" && (
               <Button variant="secondary" size="compact" onClick={() => setStep("detect")}>
@@ -711,6 +940,15 @@ export function LocalAiSetupModal({
                 }}
               >
                 Cancelar
+              </Button>
+            )}
+            {step === "voice" && isInstallingWhisper && (
+              <Button
+                variant="secondary"
+                size="compact"
+                onClick={() => void api.cancelLocalWhisper()}
+              >
+                Cancelar descarga
               </Button>
             )}
           </div>
@@ -783,6 +1021,36 @@ export function LocalAiSetupModal({
             )}
 
             {step === "result" && progress.phase === "done" && (
+              <>
+                <Button variant="secondary" size="compact" icon={<IconMicrophone size={14} />} onClick={() => setStep("voice")}>
+                  Configurar voz local (opcional)
+                </Button>
+                <Button variant="primary" size="compact" onClick={onClose}>
+                  Empezar con Chibi Desk
+                </Button>
+              </>
+            )}
+
+            {step === "voice" && !isInstallingWhisper && whisperProgress.phase !== "done" && (
+              <>
+                <Button variant="secondary" size="compact" onClick={() => void handleSkipNow()}>
+                  Ahora no
+                </Button>
+                <Button
+                  variant="primary"
+                  size="compact"
+                  icon={<IconDownload size={14} />}
+                  disabled={!whisperProbe || (whisperDiskCheck ? !whisperDiskCheck.ok : false)}
+                  onClick={() => void handleStartWhisperInstall()}
+                >
+                  {whisperProgress.phase === "error"
+                    ? "Reintentar instalación"
+                    : `Confirmar e instalar (~${whisperExpectedMb} MB)`}
+                </Button>
+              </>
+            )}
+
+            {step === "voice" && whisperProgress.phase === "done" && (
               <Button variant="primary" size="compact" onClick={onClose}>
                 Empezar con Chibi Desk
               </Button>

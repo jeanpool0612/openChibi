@@ -221,6 +221,16 @@ export function useSettingsStore(t: (key: string, vars?: Record<string, string |
     }
   }, [api, showMessage, t, voiceRequests]);
 
+  const saveVoiceAssistantShortcut = useCallback((value: string) => {
+    setShortcutError("");
+    void run(t("settings.busy.saving"), async () => {
+      const next = await api.updatePreferences({ voiceAssistantShortcut: value });
+      if (!auxRequests.isMounted()) return;
+      applySettingsSnapshot(next);
+      showMessage(t("cc.settings.toast.saved"));
+    });
+  }, [api, applySettingsSnapshot, auxRequests, run, showMessage, t]);
+
   const setLaunchAtLoginPreference = useCallback((checked: boolean) => {
     void run(t("settings.busy.saving"), async () => {
       const next = await api.setLaunchAtLogin(checked);
@@ -249,6 +259,7 @@ export function useSettingsStore(t: (key: string, vars?: Record<string, string |
     run,
     patchPreferences,
     savePetToggleShortcut,
+    saveVoiceAssistantShortcut,
     changeLocale,
     updatePetPoolOrder,
     saveVoiceDevice,
