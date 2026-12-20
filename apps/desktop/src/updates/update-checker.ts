@@ -3,7 +3,8 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { writeAtomicJson } from "../shared/atomic-json-store.js";
 
-import { normalizeVersion } from "./update-version.js";
+import { normalizeSemver, normalizeVersion } from "./update-version.js";
+import { getAppStateSnapshot } from "../state/state-store.js";
 import { openExternalUrl } from "../platform/external-url-opener.js";
 import { getAppUpdater } from "./app-updater.js";
 import { debug } from "../shared/logger.js";
@@ -158,6 +159,9 @@ export function refreshUpdateStatusIfStale(): void {
   if (resolveUpdatePreviewEnv()) {
     return;
   }
+  if (!getAppStateSnapshot().preferences.autoUpdateApp) {
+    return;
+  }
   const coordinator = getUpdateCoordinator();
   const current = coordinator?.getSnapshot().app;
   if (!coordinator || !current || current.refreshing || current.state === "downloaded" ||
@@ -234,7 +238,7 @@ export async function openUpdateReleaseNotes(expectedVersion?: string): Promise<
 }
 
 export function getCurrentAppVersion(): string {
-  return normalizeVersion(app.getVersion()) || "0.0.0";
+  return normalizeSemver(app.getVersion()) || normalizeVersion(app.getVersion()) || "0.0.0";
 }
 
 export async function loadUpdateReleaseManifest(): Promise<ReleaseManifest | null> {

@@ -12,6 +12,7 @@ export interface AppUpdateCapabilityInput {
   readonly isPackaged: boolean;
   readonly hasAppUpdateYml: boolean;
   readonly isWindowsStore: boolean;
+  readonly isPortable?: boolean;
   readonly macSigningAuthority?: MacSigningAuthority;
   readonly appImagePath?: string;
   readonly appImageWritable?: boolean;
@@ -20,6 +21,10 @@ export interface AppUpdateCapabilityInput {
 export function classifyAppUpdateCapability(input: AppUpdateCapabilityInput): AppUpdateCapabilityMode {
   if (!input.isPackaged) {
     return "dev-disabled";
+  }
+
+  if (input.isPortable === true) {
+    return "manual-fallback";
   }
 
   if (input.platform === "win32" && input.isWindowsStore) {

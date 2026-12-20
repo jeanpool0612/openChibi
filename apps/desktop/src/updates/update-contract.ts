@@ -70,6 +70,7 @@ export interface UpdateStatus {
   readonly eyebrow?: string;
   readonly title?: string;
   readonly summary?: string;
+  readonly releaseNotes?: string;
   readonly highlights?: readonly string[];
   readonly image?: UpdateImage;
   readonly skipped?: boolean;
@@ -79,7 +80,7 @@ export interface UpdateStatus {
 }
 
 const timestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/;
-const defaultRepository = "OpenPetsHQ/openpets";
+const defaultRepository = "jeanpool0612/openChibi";
 
 export const defaultUpdateSnoozeMs = 3 * 24 * 60 * 60 * 1000;
 

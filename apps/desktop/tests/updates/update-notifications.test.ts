@@ -34,7 +34,7 @@ const validFeed = {
       alt: "OpenPets 5.1 preview",
       fit: "cover",
     },
-    releaseNotesUrl: "https://github.com/OpenPetsHQ/openpets/releases/tag/v5.1.0",
+    releaseNotesUrl: "https://github.com/jeanpool0612/openChibi/releases/tag/v5.1.0",
     downloads: {
       darwin: "https://openpets.dev/download/macos",
       win32: "https://openpets.dev/download/windows",

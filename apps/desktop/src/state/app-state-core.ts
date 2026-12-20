@@ -144,7 +144,7 @@ export const defaultVoiceSpokenRepliesEnabled = false;
 export const appUpdateChannelOptions = ["stable", "beta"] as const;
 export type AppUpdateChannel = typeof appUpdateChannelOptions[number];
 export const defaultAppUpdateChannel: AppUpdateChannel = "stable";
-export const defaultAutoUpdateApp = false;
+export const defaultAutoUpdateApp = true;
 export const defaultAutoUpdatePlugins = false;
 export const defaultAutoUpdatePets = false;
 

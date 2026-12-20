@@ -36,11 +36,66 @@ import {
   type UpdateStatusFromReleaseInput,
 } from "./update-version.js";
 
-const defaultGitHubRepository = "OpenPetsHQ/openpets";
+const defaultGitHubRepository = "jeanpool0612/openChibi";
 const fallbackTimeoutMs = 6_000;
 const maxGitHubResponseBytes = 256 * 1024;
 const macCodesignTimeoutMs = 2_000;
 const appDownloadItemId = "desktop-app";
+
+/**
+ * Enable prerelease updates ONLY when the user explicitly selects the beta channel
+ * or is running a prerelease test build (e.g. "0.2.0-test.1"). Final stable builds
+ * (e.g. "0.2.0") always have allowPrerelease = false on the stable channel.
+ */
+export function shouldAllowPrereleaseUpdates(currentVersion: string, channel: AppUpdateChannel): boolean {
+  return channel === "beta" || currentVersion.includes("-");
+}
+
+/** Normalize electron-updater / GitHub releaseNotes into clean plain text (up to 4 KB). */
+export function extractUpdaterReleaseNotes(info: unknown): string | undefined {
+  if (!info || typeof info !== "object") return undefined;
+  const raw = (info as { readonly releaseNotes?: unknown; readonly body?: unknown }).releaseNotes
+    ?? (info as { readonly body?: unknown }).body;
+  let combined = "";
+  if (typeof raw === "string") {
+    combined = raw;
+  } else if (Array.isArray(raw)) {
+    combined = raw
+      .map((entry) => (entry && typeof entry === "object" && typeof (entry as { note?: unknown }).note === "string"
+        ? (entry as { note: string }).note
+        : ""))
+      .filter(Boolean)
+      .join("\n\n");
+  }
+  if (!combined.trim()) return undefined;
+  // Strip basic HTML tags returned by GitHub release feeds while keeping line breaks.
+  const text = combined
+    .replace(/<\s*br\s*\/?>/gi, "\n")
+    .replace(/<\s*\/(p|div|li|h[1-6])\s*>/gi, "\n")
+    .replace(/<\s*li[^>]*>/gi, "• ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\r\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return text ? text.slice(0, 4096) : undefined;
+}
+
+function parseReleaseNotesHighlights(notes: string | undefined): readonly string[] | undefined {
+  if (!notes) return undefined;
+  const bullets = notes
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => /^[-*•]\s+/.test(line))
+    .map((line) => line.replace(/^[-*•]\s+/, "").replace(/\*\*/g, "").trim())
+    .filter((line) => line.length > 0 && line.length <= 140)
+    .slice(0, 5);
+  return bullets.length > 0 ? bullets : undefined;
+}
 
 type AppDownload = { readonly version: string; readonly context: LaneCheckContext };
 
@@ -60,6 +115,9 @@ export interface AppUpdaterOptions {
   readonly currentVersion: string;
   readonly repository?: string;
   readonly isPackaged: boolean;
+  readonly isPortable?: boolean;
+  readonly autoDownloadOnDetect?: boolean;
+  readonly skipBackgroundCheckWhenDisabled?: boolean;
   readonly platform?: NodeJS.Platform;
   readonly isWindowsStore?: boolean;
   readonly resourcesPath?: string;
@@ -82,6 +140,9 @@ export class AppUpdaterService {
   readonly #repository: string;
   readonly #releasesPageUrl: string;
   readonly #isPackaged: boolean;
+  readonly #isPortable: boolean;
+  readonly #autoDownloadOnDetect: boolean;
+  readonly #skipBackgroundCheckWhenDisabled: boolean;
   readonly #platform: NodeJS.Platform;
   readonly #isWindowsStore: boolean;
   readonly #resourcesPath: string;
@@ -114,6 +175,9 @@ export class AppUpdaterService {
     this.#repository = options.repository || defaultGitHubRepository;
     this.#releasesPageUrl = `https://github.com/${this.#repository}/releases`;
     this.#isPackaged = options.isPackaged;
+    this.#isPortable = options.isPortable === true;
+    this.#autoDownloadOnDetect = options.autoDownloadOnDetect ?? true;
+    this.#skipBackgroundCheckWhenDisabled = options.skipBackgroundCheckWhenDisabled === true;
     this.#platform = options.platform ?? process.platform;
     this.#isWindowsStore = options.isWindowsStore === true;
     this.#resourcesPath = options.resourcesPath ?? process.resourcesPath ?? "";
@@ -174,6 +238,7 @@ export class AppUpdaterService {
     const mode = classifyAppUpdateCapability({
       platform: this.#platform,
       isPackaged: this.#isPackaged,
+      isPortable: this.#isPortable,
       hasAppUpdateYml,
       isWindowsStore: this.#isWindowsStore,
       macSigningAuthority,
@@ -204,11 +269,19 @@ export class AppUpdaterService {
       });
     }
 
+    if (this.#skipBackgroundCheckWhenDisabled && !context.manual && !context.preferences.autoUpdateApp) {
+      return this.getSnapshot();
+    }
+
     if (this.#isApplyingUpdate()) {
       return this.getSnapshot();
     }
 
     this.#releaseManifest = (await this.#loadReleaseManifest?.()) ?? null;
+    if (this.#skipBackgroundCheckWhenDisabled && !context.manual && !context.preferences.autoUpdateApp) {
+      return this.getSnapshot();
+    }
+
     if (this.#isApplyingUpdate()) {
       return this.getSnapshot();
     }
@@ -254,10 +327,10 @@ export class AppUpdaterService {
       return this.getSnapshot();
     }
     if (this.#snapshot.state !== "available" || !this.#snapshot.latestVersion) {
-      throw new Error("No OpenPets update is available to download.");
+      throw new Error("No hay ninguna actualización de Chibi Desk disponible para descargar.");
     }
     if (!this.#offerContext) {
-      throw new Error("Check for updates before downloading OpenPets.");
+      throw new Error("Busca actualizaciones antes de descargar Chibi Desk.");
     }
     await this.#downloadUpdate(updater, {
       version: this.#snapshot.latestVersion,
@@ -305,7 +378,7 @@ export class AppUpdaterService {
   async restartToInstallUpdate(): Promise<void> {
     const updater = await this.#ensureElectronUpdater();
     if (this.#snapshot.state !== "downloaded") {
-      throw new Error("No downloaded OpenPets update is ready to install.");
+      throw new Error("No hay ninguna actualización de Chibi Desk lista para instalar.");
     }
     this.#commitSnapshot({
       ...this.#snapshot,
@@ -328,7 +401,7 @@ export class AppUpdaterService {
     updater.autoDownload = false;
     this.#offerContext = context;
     updater.autoInstallOnAppQuit = true;
-    updater.allowPrerelease = context.preferences.appUpdateChannel === "beta";
+    updater.allowPrerelease = shouldAllowPrereleaseUpdates(this.#currentVersion, context.preferences.appUpdateChannel);
     updater.allowDowngrade = false;
 
     const validatedFeedUrl = validateAppUpdateFeedUrl(this.#feedUrlOverride, !this.#isPackaged);
@@ -342,7 +415,7 @@ export class AppUpdaterService {
       await updater.checkForUpdates();
       const checkedAt = context.now();
       const version = this.#snapshot.latestVersion;
-      if (this.#snapshot.state === "available" && version &&
+      if (this.#autoDownloadOnDetect && this.#snapshot.state === "available" && version &&
           context.preferences.autoUpdateApp && !context.shouldSkipBackoff(appDownloadItemId, version)) {
         // The download reports its own outcome and can outlast the check.
         void this.#downloadUpdate(updater, { version, context }).catch(() => undefined);
@@ -397,13 +470,16 @@ export class AppUpdaterService {
       });
     }
 
-    const endpoint = channel === "beta"
+    const effectiveChannel: AppUpdateChannel = shouldAllowPrereleaseUpdates(this.#currentVersion, channel)
+      ? "beta"
+      : channel;
+    const endpoint = effectiveChannel === "beta"
       ? `https://api.github.com/repos/${this.#repository}/releases?per_page=10`
       : `https://api.github.com/repos/${this.#repository}/releases/latest`;
 
     const headers: Record<string, string> = {
       Accept: "application/vnd.github+json",
-      "User-Agent": `OpenPets/${this.#currentVersion}`,
+      "User-Agent": `ChibiDesk/${this.#currentVersion}`,
     };
     if (cached?.etag) {
       headers["If-None-Match"] = cached.etag;
@@ -469,9 +545,18 @@ export class AppUpdaterService {
         throw new Error("GitHub release response was not valid JSON.");
       }
 
-      const parsed = channel === "beta"
+      const effectiveChannel: AppUpdateChannel = shouldAllowPrereleaseUpdates(this.#currentVersion, channel)
+        ? "beta"
+        : channel;
+      const releaseList = Array.isArray(parsedJson)
+        ? (parsedJson as UpdateStatusFromReleaseInput[])
+        : (parsedJson && typeof parsedJson === "object" ? [parsedJson as UpdateStatusFromReleaseInput] : []);
+      const releaseBody = effectiveChannel === "beta"
+        ? extractUpdaterReleaseNotes(releaseList[0])
+        : extractUpdaterReleaseNotes(parsedJson);
+      const parsed = effectiveChannel === "beta"
         ? selectBestGitHubRelease(
-          Array.isArray(parsedJson) ? (parsedJson as UpdateStatusFromReleaseInput[]) : [],
+          releaseList,
           this.#currentVersion,
           "beta",
           now,
@@ -498,12 +583,19 @@ export class AppUpdaterService {
         },
       }));
 
+      const highlights = parseReleaseNotesHighlights(releaseBody);
       return this.#commitSnapshot({
         state: parsed.state,
         capability,
         currentVersion: parsed.currentVersion,
         latestVersion: parsed.latestVersion,
         releaseUrl: parsed.releaseUrl,
+        ...(parsed.state === "available" && parsed.latestVersion ? {
+          urgency: "banner" as const,
+          title: `Hay una nueva versión de Chibi Desk (v${parsed.latestVersion})`,
+          ...(releaseBody ? { releaseNotes: releaseBody } : {}),
+          ...(highlights ? { highlights } : {}),
+        } : {}),
         checkedAt: now,
       });
     } catch (error) {
@@ -571,6 +663,8 @@ export class AppUpdaterService {
 
     updater.on("update-available", (infoObj: unknown) => {
       const version = extractUpdaterVersion(infoObj);
+      const releaseNotes = extractUpdaterReleaseNotes(infoObj);
+      const highlights = parseReleaseNotesHighlights(releaseNotes);
       this.#log?.("info", "in-place app update available", { version });
       this.#commitSnapshot({
         ...this.#snapshot,
@@ -578,6 +672,10 @@ export class AppUpdaterService {
         capability: "in-place",
         latestVersion: version,
         downloadPercent: undefined,
+        urgency: "banner",
+        ...(version ? { title: `Hay una nueva versión de Chibi Desk (v${version})` } : {}),
+        ...(releaseNotes ? { releaseNotes } : {}),
+        ...(highlights ? { highlights } : {}),
         releaseUrl: version ? `https://github.com/${this.#repository}/releases/tag/v${version}` : this.#releasesPageUrl,
         checkedAt: this.#now(),
         error: undefined,

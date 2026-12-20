@@ -13,6 +13,7 @@ import {
 } from "./plugin-companion-target.js";
 import { getActiveLocaleLang } from "../i18n/index.js";
 import { debug, warn } from "../shared/logger.js";
+import { OPENPETS_CORE_COMPAT_VERSION } from "../shared/app-compat.js";
 import { playPetWindowAudio, stopPetWindowAudio } from "../pets/pet-window.js";
 import { PluginAiGateway } from "./plugin-ai-gateway.js";
 import { HostProviderService } from "../providers/provider-service.js";
@@ -335,7 +336,7 @@ export function createElectronPluginHostCapabilities(userDataPath: string): Elec
           locale: getActiveLocaleLang(),
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC",
           theme: nativeTheme.shouldUseDarkColors ? "dark" as const : "light" as const,
-          appVersion: app.getVersion(),
+          appVersion: OPENPETS_CORE_COMPAT_VERSION,
           online: net.online,
         };
       },

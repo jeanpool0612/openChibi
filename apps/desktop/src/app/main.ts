@@ -22,6 +22,7 @@ import { shouldOpenControlCenterOnStartup, type StartupLoginItemState } from "./
 import { installAppLifecycle } from "./lifecycle.js";
 import { initializeLanController, isDefaultPetAwayForLan, startLanController } from "../lan/lan-controller.js";
 import { debug, error as logError, getLogFilePath, info, initializeLogger, warn } from "../shared/logger.js";
+import { OPENPETS_CORE_COMPAT_VERSION } from "../shared/app-compat.js";
 import { startLocalIpcServer } from "../ipc/local-ipc.js";
 import { initializeRemoteControlService } from "../ipc/remote-control-service.js";
 import { openPetsRemoteVersion, type RemoteStatusSnapshot } from "../ipc/remote-control-protocol.js";
@@ -682,7 +683,7 @@ if (!gotSingleInstanceLock) {
     const pluginService = initializePluginService({
       userDataPath: app.getPath("userData"),
       petApi: defaultPluginPetApi,
-      currentAppVersion: app.getVersion(),
+      currentAppVersion: OPENPETS_CORE_COMPAT_VERSION,
       jsHost: new ElectronPluginJsHost(),
       runtimeLogger: writePluginRuntimeLog,
       disableCatalog: process.env.OPENPETS_DISABLE_PLUGIN_CATALOG === "1" || devPluginMode,

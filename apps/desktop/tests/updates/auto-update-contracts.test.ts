@@ -38,8 +38,8 @@ try {
     initializeAppState();
     const initialPrefs = getAppStateSnapshot().preferences;
     assert.equal(initialPrefs.autoUpdateApp, true);
-    assert.equal(initialPrefs.autoUpdatePlugins, true);
-    assert.equal(initialPrefs.autoUpdatePets, true);
+    assert.equal(initialPrefs.autoUpdatePlugins, false);
+    assert.equal(initialPrefs.autoUpdatePets, false);
     assert.equal(initialPrefs.appUpdateChannel, "stable");
 
     const patch = validatePreferencePatch({

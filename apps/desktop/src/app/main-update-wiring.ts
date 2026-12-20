@@ -5,7 +5,11 @@ import {
   broadcastUpdateSnapshot,
   broadcastUpdateStatusChanged,
   isPluginInspectedInControlCenter,
+  openControlCenterWindow,
 } from "../control-center/control-center-window.js";
+import { applyExternalPetCloud } from "../pets/companion-carriers.js";
+import { OPENPETS_CORE_COMPAT_VERSION } from "../shared/app-compat.js";
+import { getPortableModeContext } from "./portable-mode.js";
 import { openFreshCatalogV3LookupSession, resetCatalogRemoteCache } from "../pets/catalog.js";
 import { updateCatalogPet } from "../pets/pet-installation.js";
 import { isPluginSessionOverlayActive } from "../pets/pet-session-overlay.js";
@@ -44,7 +48,7 @@ function createPetUpdatePorts(
     return activeSession;
   };
   return {
-    currentAppVersion: app.getVersion(),
+    currentAppVersion: OPENPETS_CORE_COMPAT_VERSION,
     getInstalledPets: () => getAppStateSnapshot().pets.installed,
     fetchFreshCatalogIndex: async () => (await ensureSession()).index,
     lookupCatalogPetsByIds: async (petIds) => (await ensureSession()).lookupPets(petIds),
@@ -71,10 +75,14 @@ export function startDesktopUpdateServices(options: {
     onWarn: (message, fields) => warn("update", message, fields),
   });
 
+  const portable = getPortableModeContext().active;
   const appUpdater = initializeAppUpdater({
     currentVersion: app.getVersion(),
     repository: process.env.OPENPETS_GITHUB_REPOSITORY || "jeanpool0612/openChibi",
     isPackaged: app.isPackaged,
+    isPortable: portable,
+    autoDownloadOnDetect: false,
+    skipBackgroundCheckWhenDisabled: true,
     platform: process.platform,
     isWindowsStore: process.windowsStore === true,
     resourcesPath: process.resourcesPath,
@@ -148,6 +156,7 @@ export function startDesktopUpdateServices(options: {
   let previousAppUpdateState = updateCoordinator.getSnapshot().app.state;
   let previousDownloadPercent = updateCoordinator.getSnapshot().app.downloadPercent;
   let previousUpdateVersion = updateCoordinator.getSnapshot().app.latestVersion;
+  let lastCloudNotifiedVersion: string | undefined;
   updateCoordinator.subscribe((snapshot) => {
     broadcastUpdateSnapshot(snapshot);
     broadcastUpdateStatusChanged(getUpdateStatus());
@@ -155,6 +164,21 @@ export function startDesktopUpdateServices(options: {
     const percentChanged = snapshot.app.state === "downloading"
       && snapshot.app.downloadPercent !== previousDownloadPercent;
     const versionChanged = snapshot.app.latestVersion !== previousUpdateVersion;
+    if (
+      (snapshot.app.state === "available" || snapshot.app.state === "downloaded")
+      && snapshot.app.latestVersion
+      && snapshot.app.latestVersion !== lastCloudNotifiedVersion
+    ) {
+      lastCloudNotifiedVersion = snapshot.app.latestVersion;
+      try {
+        applyExternalPetCloud("attention", {
+          durationMs: 30_000,
+          onClick: () => openControlCenterWindow("settings"),
+        });
+      } catch (error) {
+        debug("update", "update cloud skipped", { error: error instanceof Error ? error.message : String(error) });
+      }
+    }
     if (stateChanged || percentChanged || versionChanged) {
       previousUpdateVersion = snapshot.app.latestVersion;
       previousAppUpdateState = snapshot.app.state;

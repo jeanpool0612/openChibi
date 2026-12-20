@@ -11,7 +11,13 @@ import {
   parseMacCodesignAuthority,
   validateAppUpdateFeedUrl,
 } from "../../src/updates/app-update-capability.js";
-import { AppUpdaterService, type ElectronAutoUpdaterLike } from "../../src/updates/app-updater.js";
+import {
+  AppUpdaterService,
+  extractUpdaterReleaseNotes,
+  shouldAllowPrereleaseUpdates,
+  type ElectronAutoUpdaterLike,
+} from "../../src/updates/app-updater.js";
+import { OPENPETS_CORE_COMPAT_VERSION } from "../../src/shared/app-compat.js";
 import { UpdateCoordinator, type LaneCheckContext } from "../../src/updates/update-coordinator.js";
 import { UpdateStateStore } from "../../src/updates/update-state-store.js";
 
@@ -27,6 +33,18 @@ assert.equal(
 assert.equal(
   classifyAppUpdateCapability({ platform: "win32", isPackaged: true, hasAppUpdateYml: true, isWindowsStore: false }),
   "in-place",
+);
+assert.equal(
+  classifyAppUpdateCapability({ platform: "win32", isPackaged: true, hasAppUpdateYml: true, isWindowsStore: false, isPortable: true }),
+  "manual-fallback",
+);
+assert.equal(OPENPETS_CORE_COMPAT_VERSION, "5.0.0");
+assert.equal(shouldAllowPrereleaseUpdates("0.2.0", "stable"), false);
+assert.equal(shouldAllowPrereleaseUpdates("0.2.0-test.1", "stable"), true);
+assert.equal(shouldAllowPrereleaseUpdates("0.2.0", "beta"), true);
+assert.equal(
+  extractUpdaterReleaseNotes({ releaseNotes: "<p>Novedades:</p><ul><li>Actualizaciones desde la app</li><li>Modo portable</li></ul>" }),
+  "Novedades:\n• Actualizaciones desde la app\n• Modo portable",
 );
 assert.equal(
   classifyAppUpdateCapability({ platform: "win32", isPackaged: true, hasAppUpdateYml: false, isWindowsStore: false }),

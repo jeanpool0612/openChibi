@@ -14,6 +14,7 @@ import {
   type CatalogV3SearchPet,
 } from "@open-pets/pet-format/catalog-validation";
 import { isVersionNewer } from "../updates/update-version.js";
+import { OPENPETS_CORE_COMPAT_VERSION } from "../shared/app-compat.js";
 
 export const catalogV3Url = "https://openpets.dev/pets/catalog.v3.json";
 export const catalogMotionUrl = "https://openpets.dev/pets/motion/catalog.v1.json";
@@ -258,7 +259,7 @@ async function getFixtureOrErrorCatalogUiState(remoteV3Error: string): Promise<C
 }
 
 function getRequiredOpenPetsVersion(pet: CatalogPetPackageMeta): string | undefined {
-  return pet.minOpenPetsVersion && isVersionNewer(pet.minOpenPetsVersion, app.getVersion()) ? pet.minOpenPetsVersion : undefined;
+  return pet.minOpenPetsVersion && isVersionNewer(pet.minOpenPetsVersion, OPENPETS_CORE_COMPAT_VERSION) ? pet.minOpenPetsVersion : undefined;
 }
 
 function withInstallRequirements(pets: readonly CatalogPetV2[]): readonly CatalogUiPet[] {
