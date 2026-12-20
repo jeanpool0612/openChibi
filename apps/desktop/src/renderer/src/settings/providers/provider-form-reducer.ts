@@ -50,9 +50,10 @@ export function getBaseUrlPlaceholder(adapter: ProviderAdapter): string {
     case "anthropic-text":
       return "https://api.anthropic.com";
     case "openai-compatible-text":
-      return "https://openrouter.ai/api/v1";
-    case "openai-realtime":
+      return "http://127.0.0.1:8080/v1";
     case "openai-compatible-transcription":
+      return "http://127.0.0.1:8178/v1";
+    case "openai-realtime":
     case "openai-compatible-speech":
     default:
       return "https://api.openai.com/v1";

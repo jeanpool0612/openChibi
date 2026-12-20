@@ -181,7 +181,7 @@ Si ejecutas tu IA (Strata, Ollama o LM Studio) en un PC o servidor de casa y qui
 
 ## Hablarle a Chibi por voz (100 % local)
 
-Chibi Desk incluye un paso opcional en el asistente de primer arranque y una sección en **Configuración → Dispositivos de voz** para dictarle mensajes o comandos a Chibi sin enviar audio a la nube:
+Chibi Desk incluye un paso opcional en el asistente de primer arranque y accesos directos desde **Configuración → General → Voz local (whisper.cpp)**, **Configuración → Dispositivos de voz**, **Asistente → Proveedores → Audición** y el propio aviso del botón de micrófono para dictarle mensajes o comandos a Chibi sin enviar audio a la nube:
 
 - **Motor local sin Python:** descarga confirmada de **`whisper.cpp`** (aceleración GPU NVIDIA CUDA o CPU automática) junto al modelo **`Whisper Small`** (~190 MB, recomendado para español) o **`Whisper Base`** (~60 MB, más ligero).
 - **Uso cómodo:** pulsa el botón de **micrófono** junto a Chibi o en la caja de chat (o tu atajo global configurable). Mientras hablas, Chibi pasa a estado **escuchando**; al terminar, el texto transcrito aparece en el chat listo para editar antes de enviar (o con envío directo si lo activas).

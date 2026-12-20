@@ -130,6 +130,20 @@ export function updateOnPetTalkButton(snapshot: VoiceSnapshot): void {
   talkBtn.setAttribute("title", presentation.title);
 }
 
+export function isMissingSttVoiceError(message: string | null | undefined): boolean {
+  if (!message) return false;
+  const text = message.toLowerCase();
+  return (
+    text.includes("stt")
+    || text.includes("speech-to-text")
+    || text.includes("transcription")
+    || text.includes("audición")
+    || text.includes("audicion")
+    || text.includes("whisper")
+    || (text.includes("provider") && (text.includes("disabled") || text.includes("not configured") || text.includes("selected") || text.includes("missing")))
+  );
+}
+
 /** Renders the voice banner, button labels, and inline Mute/Retry/Interrupt/End actions. */
 export function renderChatVoiceControls(options: {
   readonly ipcRenderer: IpcRenderer;
@@ -181,8 +195,11 @@ export function renderChatVoiceControls(options: {
               : "Activo";
   voiceBanner.style.display = "flex";
 
+  const missingStt = status === "paused" && isMissingSttVoiceError(voiceSnapshot.error?.message);
   if (status === "paused") {
-    voiceBannerText.textContent = voiceSnapshot.error?.message || "Voz en pausa";
+    voiceBannerText.textContent = missingStt
+      ? "No tienes la voz local configurada todavía."
+      : (voiceSnapshot.error?.message || "Voz en pausa");
   } else if (activity === "listening") {
     voiceBannerText.textContent = isMuted ? "Micrófono silenciado" : "Escuchando…";
   } else if (activity === "thinking" || activity === "acting") {
@@ -195,6 +212,17 @@ export function renderChatVoiceControls(options: {
 
   voiceBannerActions.innerHTML = "";
   if (status === "paused") {
+    if (missingStt) {
+      const setupBtn = document.createElement("button");
+      setupBtn.type = "button";
+      setupBtn.className = "chat-voice-action-btn";
+      setupBtn.dataset.openVoiceSetupBtn = "true";
+      setupBtn.textContent = "Instalar voz local";
+      setupBtn.addEventListener("click", () => {
+        void ipcRenderer.invoke("openpets:default-pet-chat-open-voice-setup").catch(() => undefined);
+      });
+      voiceBannerActions.appendChild(setupBtn);
+    }
     const retryBtn = document.createElement("button");
     retryBtn.type = "button";
     retryBtn.className = "chat-voice-action-btn";

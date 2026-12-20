@@ -60,6 +60,7 @@ export type ProviderModalProps = {
     mimeType: string,
   ) => Promise<{ readonly output: "selected" | "system-default"; readonly reason?: string }>;
   readonly onStopPreview: () => Promise<void>;
+  readonly onOpenVoiceSettings?: () => void;
 };
 
 export function ProviderModal({
@@ -76,6 +77,7 @@ export function ProviderModal({
   onCancelTranscriptionTest,
   onPlayPreview,
   onStopPreview,
+  onOpenVoiceSettings,
 }: ProviderModalProps) {
   const { t } = useI18n();
   const presets = getPresetCatalog(rawPresets ? { presets: rawPresets } : null);
@@ -252,6 +254,21 @@ export function ProviderModal({
                 <div className="flex flex-wrap gap-1.5">
                   {groupPresets.map(renderTemplateChip)}
                 </div>
+                {group.key === "stt" && onOpenVoiceSettings && (
+                  <p className="text-[11px] text-slatecopy m-0">
+                    ¿Quieres dictado 100 % local sin nube?{" "}
+                    <button
+                      type="button"
+                      className="cc-link-button"
+                      disabled={isBusy}
+                      onClick={() => {
+                        void handleClose().then(() => onOpenVoiceSettings());
+                      }}
+                    >
+                      Instalar o gestionar whisper.cpp →
+                    </button>
+                  </p>
+                )}
               </div>
             );
           })}

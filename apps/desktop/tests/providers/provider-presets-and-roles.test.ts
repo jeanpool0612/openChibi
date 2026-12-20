@@ -4,6 +4,9 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 
 import {
+  resolveDynamicProviderPresets,
+} from "../../src/providers/provider-contract.js";
+import {
   buildProviderControlCenterSnapshot,
   createProviderProfile,
   getPluginPlatformSettings,
@@ -139,6 +142,19 @@ try {
     () => false,
   );
   assert.equal(snapshot4.statuses.text.state, "ready", "Local Ollama with no credential required must report ready");
+
+  // 5. STT presets prioritize local whisper.cpp (127.0.0.1) and keep OpenAI Whisper secondary
+  const sttWhenInstalled = resolveDynamicProviderPresets({
+    localWhisperInstalled: true,
+    localWhisperBaseUrl: "http://127.0.0.1:8178/v1",
+  }).filter((p) => p.adapter === "openai-compatible-transcription");
+  assert.equal(sttWhenInstalled[0]?.id, "whisper");
+  assert.equal(sttWhenInstalled[0]?.label, "Whisper local (whisper.cpp)");
+  assert.equal(sttWhenInstalled[0]?.baseUrl, "http://127.0.0.1:8178/v1");
+  assert.equal(sttWhenInstalled[0]?.credentialMode, "none");
+  assert.equal(sttWhenInstalled[1]?.id, "openai-whisper");
+  assert.equal(sttWhenInstalled[1]?.baseUrl, "https://api.openai.com/v1");
+  assert.equal(sttWhenInstalled[1]?.credentialMode, "required");
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

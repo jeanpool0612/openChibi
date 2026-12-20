@@ -10,6 +10,7 @@ import { ShortcutRecorder } from "../settings/ShortcutRecorder.js";
 import type { PreferencePatch, SettingsState } from "../settings/settings-types.js";
 import { ConversationArchiveSection } from "../settings/history/index.js";
 import { ProvidersSection, type ProviderControlCenterSnapshot } from "../settings/providers/index.js";
+import { Button } from "../components/ui/Button.js";
 import { PageHeader, PageNotice, PageTabs, Segmented, SettingRow, SettingsGroup, Switch, type PageTab } from "../shell/page-kit.js";
 import "./assistant-page.css";
 
@@ -39,9 +40,10 @@ function errorText(err: unknown): string {
  * on-pet buttons and global shortcuts, Models & voices the AI providers, and
  * History the chat archive kept on this computer.
  */
-export function AssistantPage({ api, initialTab = "chat" }: {
+export function AssistantPage({ api, initialTab = "chat", onOpenVoiceSettings }: {
   readonly api: AssistantPageApi;
   readonly initialTab?: AssistantTab;
+  readonly onOpenVoiceSettings?: () => void;
 }) {
   const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<AssistantTab>(initialTab);
@@ -204,6 +206,7 @@ export function AssistantPage({ api, initialTab = "chat" }: {
           shortcutErrors={shortcutErrors}
           onPatch={patchPreferences}
           onSaveShortcut={saveShortcut}
+          onOpenVoiceSettings={onOpenVoiceSettings}
         />
       )}
 
@@ -215,6 +218,7 @@ export function AssistantPage({ api, initialTab = "chat" }: {
           run={run}
           setMessage={setMessage}
           setError={setError}
+          onOpenVoiceSettings={onOpenVoiceSettings}
         />
       )}
 
@@ -246,12 +250,13 @@ function shortcutRejection(field: ShortcutField, requested: string, next: Settin
   return accepted ? null : status?.reason ?? "";
 }
 
-function ChatAndVoiceTab({ settings, busy, shortcutErrors, onPatch, onSaveShortcut }: {
+function ChatAndVoiceTab({ settings, busy, shortcutErrors, onPatch, onSaveShortcut, onOpenVoiceSettings }: {
   readonly settings: SettingsState | null;
   readonly busy: boolean;
   readonly shortcutErrors: Record<ShortcutField, string>;
   readonly onPatch: (patch: PreferencePatch) => void;
   readonly onSaveShortcut: (field: ShortcutField, value: string) => void;
+  readonly onOpenVoiceSettings?: () => void;
 }) {
   const { t } = useI18n();
   const preferences = settings?.preferences;
@@ -332,6 +337,18 @@ function ChatAndVoiceTab({ settings, busy, shortcutErrors, onPatch, onSaveShortc
             />
           )}
         />
+        {onOpenVoiceSettings && (
+          <SettingRow
+            icon={<IconMicrophone />}
+            label="Reconocimiento de voz local (whisper.cpp)"
+            description="Instala Whisper en tu PC (sin nube ni Python) para hablarle a Chibi desde el botón de micrófono."
+            control={(
+              <Button variant="secondary" size="compact" onClick={onOpenVoiceSettings}>
+                Instalar / configurar
+              </Button>
+            )}
+          />
+        )}
       </SettingsGroup>
 
       <SettingsGroup title={t("cc.assistant.shortcuts.title")} description={t("cc.assistant.shortcuts.description")}>

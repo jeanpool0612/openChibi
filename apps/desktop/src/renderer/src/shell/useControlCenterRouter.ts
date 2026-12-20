@@ -22,6 +22,7 @@ function initialControlCenterRoute(): ControlCenterRouteTarget {
     return normalizeControlCenterRouteTarget({
       route: params.get("route"),
       assistantTab: params.get("assistantTab"),
+      settingsTab: params.get("settingsTab"),
       petId: params.get("petId"),
       feedFilter: params.get("feedFilter"),
       feedCompose: rawFeedCompose === "1" || rawFeedCompose === "true",
@@ -49,6 +50,7 @@ export function useControlCenterRouter(options: {
     initialTarget.route === "whats-new" ? "feed" : initialTarget.route
   ));
   const [assistantTab, setAssistantTab] = useState<"providers" | "history" | undefined>(initialTarget.assistantTab);
+  const [settingsTab, setSettingsTab] = useState<"general" | "desktop" | "voice" | undefined>(initialTarget.settingsTab);
   const [selectedId, setSelectedId] = useState(initialTarget.route === "pets" ? initialTarget.petId ?? "" : "");
   const [pluginsDeepLink, setPluginsDeepLink] = useState<PluginsDeepLink | null>(null);
   const [feedbackDeepLink, setFeedbackDeepLink] = useState<FeedbackDeepLink | null>(() => (
@@ -80,6 +82,17 @@ export function useControlCenterRouter(options: {
     setPluginsDeepLink(null);
     setCurrentRoute(route);
     setAssistantTab(undefined);
+    setSettingsTab(undefined);
+    setSelectedId("");
+  }, []);
+
+  const openSettingsVoice = useCallback((): void => {
+    petDeepLinkGenRef.current += 1;
+    pendingDeepLinkPetIdRef.current = null;
+    setPluginsDeepLink(null);
+    setCurrentRoute("settings");
+    setAssistantTab(undefined);
+    setSettingsTab("voice");
     setSelectedId("");
   }, []);
 
@@ -148,6 +161,7 @@ export function useControlCenterRouter(options: {
     }
     setCurrentRoute(normalized.route);
     setAssistantTab(normalized.route === "assistant" ? normalized.assistantTab : undefined);
+    setSettingsTab(normalized.route === "settings" ? normalized.settingsTab : undefined);
     if (normalized.route === "feed" && (normalized.feedFilter || normalized.feedCompose)) {
       setFeedDeepLink({
         ...(normalized.feedFilter ? { filter: normalized.feedFilter } : {}),
@@ -173,6 +187,7 @@ export function useControlCenterRouter(options: {
     currentRoute,
     petsRouteActive: isPetsRoute(currentRoute),
     assistantTab,
+    settingsTab,
     selectedId,
     setSelectedId,
     pluginsDeepLink,
@@ -186,6 +201,7 @@ export function useControlCenterRouter(options: {
     navigateToRoute,
     openAssistantProviders,
     openAssistantHistory,
+    openSettingsVoice,
     closePetDetail,
     openPluginsDeepLink,
     openFeedUpdatesDeepLink,

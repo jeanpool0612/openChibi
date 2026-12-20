@@ -91,6 +91,21 @@ export const composerStylesText = `
     box-shadow: none;
     transform: none;
   }
+  .chat-error-action-btn {
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    background: rgba(56, 189, 248, 0.18);
+    color: inherit;
+    border-radius: 7px;
+    padding: 3px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    margin-left: 6px;
+  }
+  .chat-error-action-btn:hover {
+    background: rgba(56, 189, 248, 0.3);
+  }
 `;
 
 export function buildCompactComposerDom() {
@@ -150,6 +165,15 @@ export function buildCompactComposerDom() {
   compactError.className = "compact-composer-error";
   compactError.dataset.compactChatError = "true";
   compactError.style.display = "none";
+  const compactErrorText = document.createElement("span");
+  const compactErrorAction = document.createElement("button");
+  compactErrorAction.type = "button";
+  compactErrorAction.className = "chat-error-action-btn";
+  compactErrorAction.dataset.compactVoiceSetupBtn = "true";
+  compactErrorAction.textContent = "Instalar voz local";
+  compactErrorAction.style.display = "none";
+  compactError.appendChild(compactErrorText);
+  compactError.appendChild(compactErrorAction);
   compactEl.appendChild(compactError);
 
   const compactForm = document.createElement("form");
@@ -230,6 +254,8 @@ export function buildCompactComposerDom() {
     compactOpenChatBtn,
     compactCloseBtn,
     compactError,
+    compactErrorText,
+    compactErrorAction,
     compactForm,
     compactInput,
     compactMicBtn,
@@ -336,6 +362,12 @@ export function buildFullChatPanelDom() {
   errorBanner.style.display = "none";
   const errorText = document.createElement("span");
   errorText.dataset.errorText = "true";
+  const errorAction = document.createElement("button");
+  errorAction.type = "button";
+  errorAction.className = "chat-error-action-btn";
+  errorAction.dataset.panelVoiceSetupBtn = "true";
+  errorAction.textContent = "Instalar voz local";
+  errorAction.style.display = "none";
   const errorDismiss = document.createElement("button");
   errorDismiss.type = "button";
   errorDismiss.className = "chat-close-btn";
@@ -343,6 +375,7 @@ export function buildFullChatPanelDom() {
   errorDismiss.setAttribute("aria-label", "Cerrar aviso");
   errorDismiss.textContent = "✕";
   errorBanner.appendChild(errorText);
+  errorBanner.appendChild(errorAction);
   errorBanner.appendChild(errorDismiss);
   panelEl.appendChild(errorBanner);
 
@@ -455,6 +488,7 @@ export function buildFullChatPanelDom() {
     voiceBannerActions,
     errorBanner,
     errorText,
+    errorAction,
     errorDismiss,
     transcript,
     suggestions,

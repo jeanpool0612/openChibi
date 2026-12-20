@@ -47,6 +47,13 @@ if (unsafeResult?.kind === "invalid") {
   assert.equal(unsafeResult.rawValue.length, 80);
   assert.equal(unsafeResult.rawValue.includes("\n"), false);
 }
+assert.deepEqual(normalizeControlCenterRouteTarget({ route: "settings", settingsTab: "voice" }), {
+  route: "settings",
+  settingsTab: "voice",
+});
+assert.deepEqual(normalizeControlCenterRouteTarget({ route: "settings", settingsTab: "invalid" }), {
+  route: "settings",
+});
 assert.deepEqual(resolveDevControlCenterRoute("teams", true), null);
 assert.deepEqual(resolveDevControlCenterRoute("providers", true), null);
 assert.deepEqual(resolveDevControlCenterRoute("not-a-route", true), null);

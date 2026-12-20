@@ -154,11 +154,28 @@ export const providerPresets: readonly ProviderPreset[] = Object.freeze([
   { id: "lm-studio", label: "LM Studio", adapter: "openai-compatible-text", model: "local-model", baseUrl: "http://127.0.0.1:1234/v1", credentialMode: "none" },
   { id: "vllm", label: "vLLM", adapter: "openai-compatible-text", model: "local-model", baseUrl: "http://127.0.0.1:8000/v1", credentialMode: "none" },
   { id: "minimax-chat", label: "MiniMax chat", adapter: "openai-compatible-text", model: "MiniMax-M3.1-Flash", baseUrl: "https://api.minimax.io/v1", credentialMode: "required" },
-  { id: "whisper", label: "Whisper-compatible STT", adapter: "openai-compatible-transcription", model: "whisper-1", baseUrl: "https://api.openai.com/v1", credentialMode: "required" },
+  { id: "whisper", label: "Whisper local (127.0.0.1)", adapter: "openai-compatible-transcription", model: "whisper-1", baseUrl: "http://127.0.0.1:8178/v1", credentialMode: "none" },
+  { id: "openai-whisper", label: "OpenAI Whisper (nube)", adapter: "openai-compatible-transcription", model: "whisper-1", baseUrl: "https://api.openai.com/v1", credentialMode: "required" },
   { id: "elevenlabs-scribe", label: "ElevenLabs Scribe STT", adapter: "elevenlabs-transcription", model: "scribe_v2", baseUrl: "https://api.elevenlabs.io/v1", credentialMode: "required" },
   { id: "elevenlabs", label: "ElevenLabs TTS", adapter: "elevenlabs-tts", model: "eleven_flash_v2_5", voice: "od84OdVweqzO3t6kKlWT", baseUrl: "https://api.elevenlabs.io/v1", credentialMode: "required" },
   { id: "system-tts", label: "System voice", adapter: "system-tts", model: "", credentialMode: "none" },
 ]);
+
+export function resolveDynamicProviderPresets(options: {
+  readonly localWhisperInstalled: boolean;
+  readonly localWhisperBaseUrl?: string;
+}): readonly ProviderPreset[] {
+  const localUrl = options.localWhisperBaseUrl?.trim() || "http://127.0.0.1:8178/v1";
+  return providerPresets.map((preset) => {
+    if (preset.id !== "whisper") return preset;
+    return {
+      ...preset,
+      label: options.localWhisperInstalled ? "Whisper local (whisper.cpp)" : "Whisper local (127.0.0.1)",
+      baseUrl: localUrl,
+      credentialMode: "none",
+    };
+  });
+}
 
 export function providerDefinition(adapter: ProviderAdapter): ProviderAdapterDefinition {
   return providerCatalog[adapter];

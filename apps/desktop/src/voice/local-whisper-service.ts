@@ -212,6 +212,20 @@ export class LocalWhisperService {
     return null;
   }
 
+  getQuickInstallInfo(): {
+    readonly installed: boolean;
+    readonly baseUrl: string;
+    readonly installedModelId: LocalWhisperModelId | null;
+  } {
+    const binaryPath = this.resolveServerBinaryPath();
+    const installedModel = this.resolveInstalledModel();
+    return {
+      installed: Boolean(binaryPath && installedModel),
+      baseUrl: LOCAL_WHISPER_BASE_URL,
+      installedModelId: installedModel?.modelId ?? null,
+    };
+  }
+
   async isServerHealthy(): Promise<boolean> {
     try {
       const response = await this.#fetch(LOCAL_WHISPER_HEALTH_URL, {

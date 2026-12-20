@@ -32,6 +32,7 @@ export function SettingsGeneralSection({
   onChangeLocale,
   patchPreferences,
   onOpenLocalAiSetup,
+  onOpenVoiceSettings,
 }: {
   readonly api: ControlCenterApi;
   readonly settings: SettingsState | null;
@@ -46,6 +47,7 @@ export function SettingsGeneralSection({
   readonly onChangeLocale: (locale: string) => void;
   readonly patchPreferences: (patch: PreferencePatch, successKey: string) => void;
   readonly onOpenLocalAiSetup?: () => void;
+  readonly onOpenVoiceSettings?: () => void;
 }) {
   const { t, localePreference, availableLocales } = useI18n();
   const preferences = settings?.preferences;
@@ -142,6 +144,17 @@ export function SettingsGeneralSection({
             control={(
               <Button variant="secondary" size="compact" onClick={onOpenLocalAiSetup}>
                 Abrir asistente
+              </Button>
+            )}
+          />
+        )}
+        {onOpenVoiceSettings && (
+          <SettingRow
+            label="Voz local (whisper.cpp)"
+            description="Instala o configura el reconocimiento de voz 100 % local sin nube, elige tu micrófono y prueba el nivel."
+            control={(
+              <Button variant="secondary" size="compact" onClick={onOpenVoiceSettings}>
+                Configurar voz local
               </Button>
             )}
           />

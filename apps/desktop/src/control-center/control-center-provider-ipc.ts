@@ -7,6 +7,8 @@ import {
   providerSecretKey,
 } from "../providers/provider-service.js";
 import { probeProviderEndpointHealth, type ProviderHealthProbeOutcome } from "../providers/provider-health.js";
+import { resolveDynamicProviderPresets } from "../providers/provider-contract.js";
+import { getLocalWhisperService } from "../voice/local-whisper-runtime.js";
 import { beginProviderTranscriptionTest, testProviderConfiguration } from "../providers/provider-configuration-test.js";
 import type { ProviderTranscriptionTestSession } from "../providers/provider-configuration-test-session.js";
 import {
@@ -283,7 +285,20 @@ export function installControlCenterProviderIpcHandlers({
         credentialRefs.add(profile.secretRef);
       }
     }
-    const baseSnapshot = buildProviderControlCenterSnapshot(settings, (profile) => Boolean(profile.secretRef && credentialRefs.has(profile.secretRef)));
+    const rawSnapshot = buildProviderControlCenterSnapshot(settings, (profile) => Boolean(profile.secretRef && credentialRefs.has(profile.secretRef)));
+    let localWhisperInstalled = false;
+    let localWhisperBaseUrl: string | undefined;
+    try {
+      const whisperInfo = getLocalWhisperService().getQuickInstallInfo();
+      localWhisperInstalled = whisperInfo.installed;
+      localWhisperBaseUrl = whisperInfo.baseUrl;
+    } catch (error) {
+      logger.debug("local whisper quick install probe unavailable", { reason: String(error) });
+    }
+    const baseSnapshot = {
+      ...rawSnapshot,
+      presets: resolveDynamicProviderPresets({ localWhisperInstalled, localWhisperBaseUrl }),
+    };
     if (!options.probeLiveHealth) {
       return baseSnapshot;
     }

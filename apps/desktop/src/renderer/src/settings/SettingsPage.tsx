@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { IconAdjustmentsHorizontal, IconDeviceDesktop, IconMicrophone } from "@tabler/icons-react";
 
 import { useI18n } from "../i18n";
@@ -22,13 +22,19 @@ type SettingsTab = "general" | "desktop" | "voice";
  */
 export function SettingsPage({
   updateStatus,
+  initialTab,
   onOpenLocalAiSetup,
 }: {
   readonly updateStatus: UpdateStatus | null;
+  readonly initialTab?: SettingsTab;
   readonly onOpenLocalAiSetup?: () => void;
 }) {
   const { t } = useI18n();
-  const [tab, setTab] = useState<SettingsTab>("general");
+  const [tab, setTab] = useState<SettingsTab>(initialTab ?? "general");
+
+  useEffect(() => {
+    if (initialTab) setTab(initialTab);
+  }, [initialTab]);
   const store = useSettingsStore(t);
   const locked = !store.settings || !!store.busy;
 
@@ -63,6 +69,7 @@ export function SettingsPage({
             onChangeLocale={store.changeLocale}
             patchPreferences={store.patchPreferences}
             onOpenLocalAiSetup={onOpenLocalAiSetup}
+            onOpenVoiceSettings={() => setTab("voice")}
           />
         )}
         {tab === "desktop" && store.settings && (

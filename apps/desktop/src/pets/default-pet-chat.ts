@@ -43,12 +43,22 @@ export type PetChatHealthStatus = {
 };
 
 let healthProbeFn: (() => Promise<PetChatHealthStatus>) | null = null;
+let voiceSetupOpenerFn: (() => void) | null = null;
 
 export function setDefaultPetChatHealthProbe(probe: (() => Promise<PetChatHealthStatus>) | null): () => void {
   healthProbeFn = probe;
   return () => {
     if (healthProbeFn === probe) {
       healthProbeFn = null;
+    }
+  };
+}
+
+export function setDefaultPetChatVoiceSetupOpener(opener: (() => void) | null): () => void {
+  voiceSetupOpenerFn = opener;
+  return () => {
+    if (voiceSetupOpenerFn === opener) {
+      voiceSetupOpenerFn = null;
     }
   };
 }
@@ -395,6 +405,11 @@ export function installDefaultPetChatIpcHandlers(options?: { readonly voiceBridg
       return { state: "ready", message: "" };
     }
     return healthProbeFn();
+  });
+
+  handleChat("openpets:default-pet-chat-open-voice-setup", () => {
+    voiceSetupOpenerFn?.();
+    return { ok: Boolean(voiceSetupOpenerFn) };
   });
 }
 

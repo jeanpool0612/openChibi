@@ -20,6 +20,7 @@ export type ProviderRoleOverviewProps = {
   readonly onSelectRole: (role: ProviderRole, profileId: string | null) => void;
   readonly onOpenCreate: (presetId?: string) => void;
   readonly onOpenEdit: (profile: ProviderProfileSummary) => void;
+  readonly onOpenVoiceSettings?: () => void;
 };
 
 const ROLE_DEFAULT_PRESET: Record<ProviderRole, string> = {
@@ -63,6 +64,7 @@ export function ProviderRoleOverview({
   onSelectRole,
   onOpenCreate,
   onOpenEdit,
+  onOpenVoiceSettings,
 }: ProviderRoleOverviewProps) {
   const { t } = useI18n();
   const profiles = snapshot?.profiles ?? [];
@@ -79,20 +81,42 @@ export function ProviderRoleOverview({
   }
 
   function renderContext(role: ProviderRole, activeProfile: ProviderProfileSummary | undefined, compatibleCount: number) {
+    const isSttLocalInstalled = Boolean(
+      snapshot?.presets.some((preset) => preset.id === "whisper" && preset.label.includes("whisper.cpp")),
+    );
+    const voiceSetupLink = role === "stt" && onOpenVoiceSettings ? (
+      <button
+        type="button"
+        className="cc-link-button"
+        disabled={isBusy}
+        onClick={onOpenVoiceSettings}
+      >
+        {isSttLocalInstalled ? "Gestionar Whisper local (whisper.cpp)" : "Instalar voz local (whisper.cpp)"}
+      </button>
+    ) : null;
+
     if (!activeProfile) {
       if (compatibleCount === 0) {
         return (
-          <button
-            type="button"
-            className="cc-link-button"
-            disabled={isBusy}
-            onClick={() => onOpenCreate(ROLE_DEFAULT_PRESET[role])}
-          >
-            {t("cc.assistant.providers.addForRole", { role: roleName(role) })}
-          </button>
+          <small className="cc-provider-context">
+            {voiceSetupLink}
+            <button
+              type="button"
+              className="cc-link-button"
+              disabled={isBusy}
+              onClick={() => onOpenCreate(ROLE_DEFAULT_PRESET[role])}
+            >
+              {t("cc.assistant.providers.addForRole", { role: roleName(role) })}
+            </button>
+          </small>
         );
       }
-      return <small>{t(`settings.providers.role.${role}.subtitle`)}</small>;
+      return (
+        <small className="cc-provider-context">
+          <span>{t(`settings.providers.role.${role}.subtitle`)}</span>
+          {voiceSetupLink}
+        </small>
+      );
     }
 
     const policy = getProfileCredentialPolicy(activeProfile);
@@ -100,6 +124,7 @@ export function ProviderRoleOverview({
     return (
       <small className="cc-provider-context">
         <span>{profileModelLine(activeProfile, role)}</span>
+        {voiceSetupLink}
         {needsKey && (
           <button
             type="button"

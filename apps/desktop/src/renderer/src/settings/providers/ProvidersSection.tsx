@@ -40,6 +40,7 @@ export type ProvidersSectionProps = {
   readonly setMessage: (msg: string) => void;
   readonly setError: (err: string) => void;
   readonly api?: ProvidersSectionApi;
+  readonly onOpenVoiceSettings?: () => void;
 };
 
 export function ProvidersSection({
@@ -50,6 +51,7 @@ export function ProvidersSection({
   setMessage,
   setError,
   api: injectedApi,
+  onOpenVoiceSettings,
 }: ProvidersSectionProps) {
   const { t } = useI18n();
   const [modalOpen, setModalOpen] = useState(false);
@@ -180,6 +182,7 @@ export function ProvidersSection({
         onSelectRole={handleSelectRole}
         onOpenCreate={handleOpenCreate}
         onOpenEdit={handleOpenEdit}
+        onOpenVoiceSettings={onOpenVoiceSettings}
       />
 
       <ProviderLibrary
@@ -206,6 +209,7 @@ export function ProvidersSection({
         onCancelTranscriptionTest={handleModalCancelTranscriptionTest}
         onPlayPreview={(bytes, mimeType) => getApi().playProviderPreview(bytes, mimeType)}
         onStopPreview={() => getApi().stopProviderPreview()}
+        onOpenVoiceSettings={onOpenVoiceSettings}
       />
     </div>
   );

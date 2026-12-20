@@ -13,18 +13,21 @@ export type ControlCenterRoute =
   | "feedback";
 
 export type ControlCenterAssistantTab = "providers" | "history";
+export type ControlCenterSettingsTab = "general" | "desktop" | "voice";
 export type ControlCenterFeedFilter = "all" | "updates";
 export type ControlCenterFeedbackCategory = "all" | "pet" | "plugin" | "feature" | "bug";
 
 export type ControlCenterRouteTarget =
-  | { readonly route: "assistant"; readonly assistantTab?: ControlCenterAssistantTab; readonly petId?: never }
+  | { readonly route: "assistant"; readonly assistantTab?: ControlCenterAssistantTab; readonly settingsTab?: never; readonly petId?: never }
+  | { readonly route: "settings"; readonly settingsTab?: ControlCenterSettingsTab; readonly assistantTab?: never; readonly petId?: never }
   /** `petId` opens that pet's detail (e.g. its wardrobe) once the Pets page loads. */
-  | { readonly route: "pets"; readonly petId?: string; readonly assistantTab?: never }
+  | { readonly route: "pets"; readonly petId?: string; readonly assistantTab?: never; readonly settingsTab?: never }
   | {
       readonly route: "feed";
       readonly feedFilter?: ControlCenterFeedFilter;
       readonly feedCompose?: boolean;
       readonly assistantTab?: never;
+      readonly settingsTab?: never;
       readonly petId?: never;
     }
   | {
@@ -33,9 +36,10 @@ export type ControlCenterRouteTarget =
       readonly feedbackCompose?: boolean;
       readonly feedbackPostId?: string;
       readonly assistantTab?: never;
+      readonly settingsTab?: never;
       readonly petId?: never;
     }
-  | { readonly route: Exclude<ControlCenterRoute, "assistant" | "pets" | "feed" | "feedback">; readonly assistantTab?: never; readonly petId?: never };
+  | { readonly route: Exclude<ControlCenterRoute, "assistant" | "settings" | "pets" | "feed" | "feedback">; readonly assistantTab?: never; readonly settingsTab?: never; readonly petId?: never };
 
 const controlCenterRoutes = new Set<ControlCenterRoute>([
   "dashboard",
@@ -73,6 +77,7 @@ export function normalizeControlCenterRouteTarget(target: unknown): ControlCente
   const candidate = target as {
     readonly route?: unknown;
     readonly assistantTab?: unknown;
+    readonly settingsTab?: unknown;
     readonly petId?: unknown;
     readonly feedFilter?: unknown;
     readonly feedCompose?: unknown;
@@ -96,6 +101,9 @@ export function normalizeControlCenterRouteTarget(target: unknown): ControlCente
   }
   if (route === "assistant" && (candidate.assistantTab === "providers" || candidate.assistantTab === "history")) {
     return { route, assistantTab: candidate.assistantTab };
+  }
+  if (route === "settings" && (candidate.settingsTab === "general" || candidate.settingsTab === "desktop" || candidate.settingsTab === "voice")) {
+    return { route, settingsTab: candidate.settingsTab };
   }
   if (route === "pets" && typeof candidate.petId === "string" && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(candidate.petId)) {
     return { route, petId: candidate.petId };

@@ -170,13 +170,25 @@ export function ControlCenterRoutes(options: {
     }
     if (router.petsRouteActive) return renderPetsPage();
     if (router.currentRoute === "assistant") {
-      return <AssistantPage api={api} initialTab={router.assistantTab ?? "chat"} />;
+      return (
+        <AssistantPage
+          api={api}
+          initialTab={router.assistantTab ?? "chat"}
+          onOpenVoiceSettings={router.openSettingsVoice}
+        />
+      );
     }
     if (router.currentRoute === "guardian") {
       return <GuardianPage api={api} />;
     }
     if (router.currentRoute === "settings") {
-      return <SettingsPage updateStatus={promo.updateStatus} onOpenLocalAiSetup={onOpenLocalAiSetup} />;
+      return (
+        <SettingsPage
+          updateStatus={promo.updateStatus}
+          initialTab={router.settingsTab}
+          onOpenLocalAiSetup={onOpenLocalAiSetup}
+        />
+      );
     }
     if (router.currentRoute === "plugins") {
       return (

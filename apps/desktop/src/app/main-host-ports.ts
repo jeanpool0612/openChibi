@@ -14,6 +14,7 @@ import {
   getCarrierPanelState,
   setDefaultPetChatHealthProbe,
   setDefaultPetChatVoiceBridge,
+  setDefaultPetChatVoiceSetupOpener,
 } from "../pets/default-pet-chat.js";
 import { getPluginHostCapabilitiesForUi } from "../plugins/plugin-host-capabilities.js";
 import { hostSecretsOwner, providerSecretKey } from "../providers/provider-service.js";
@@ -205,7 +206,11 @@ export function registerDefaultPetChatVoicePort(): () => void {
     const outcome = await probeProviderEndpointHealth(profile, secret);
     return { state: outcome.state, message: outcome.message };
   });
+  const disposeVoiceSetupOpener = setDefaultPetChatVoiceSetupOpener(() => {
+    openControlCenterWindowTarget({ route: "settings", settingsTab: "voice" });
+  });
   return () => {
+    disposeVoiceSetupOpener();
     disposeHealth();
     disposeVoice();
   };

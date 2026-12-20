@@ -21,6 +21,7 @@ import {
   createInitialConversationSnapshot,
   createInitialVoiceSnapshot,
   formatVoiceStatusText,
+  isMissingSttVoiceError,
   isValidConversationSnapshot,
   isValidVoiceSnapshot,
   renderChatVoiceControls,
@@ -123,22 +124,34 @@ export function installDefaultPetChat(options: {
     panelResizeObserver.observe(panel.panelEl);
   }
 
-  const showErrorToast = (msg: string | null): void => {
+  const openVoiceSetupFromNotice = (): void => {
+    void ipcRenderer.invoke("openpets:default-pet-chat-open-voice-setup").catch(() => undefined);
+  };
+
+  const showErrorToast = (msg: string | null, toastOptions?: { readonly showVoiceSetupButton?: boolean }): void => {
     if (errorToastTimer) clearTimeout(errorToastTimer);
     if (msg) {
+      const showVoiceBtn = Boolean(toastOptions?.showVoiceSetupButton);
       panel.errorText.textContent = msg;
+      panel.errorAction.style.display = showVoiceBtn ? "inline-flex" : "none";
       panel.errorBanner.style.display = "flex";
-      compact.compactError.textContent = msg;
-      compact.compactError.style.display = "block";
+      compact.compactErrorText.textContent = msg;
+      compact.compactErrorAction.style.display = showVoiceBtn ? "inline-flex" : "none";
+      compact.compactError.style.display = "flex";
+      compact.compactError.style.alignItems = "center";
+      compact.compactError.style.justifyContent = "space-between";
       errorToastTimer = setTimeout(() => {
         panel.errorBanner.style.display = "none";
         compact.compactError.style.display = "none";
-      }, 6000);
+      }, showVoiceBtn ? 10000 : 6000);
     } else {
       panel.errorBanner.style.display = "none";
       compact.compactError.style.display = "none";
     }
   };
+
+  panel.errorAction.addEventListener("click", openVoiceSetupFromNotice);
+  compact.compactErrorAction.addEventListener("click", openVoiceSetupFromNotice);
 
   const autoResizeInput = (): void => {
     panel.input.style.height = "auto";
@@ -411,9 +424,19 @@ export function installDefaultPetChat(options: {
     if (!isValidVoiceSnapshot(snapshot)) return false;
     const order: TalkSnapshotOrder = { sessionId: snapshot.sessionId, sequence };
     if (!shouldAcceptTalkSnapshot(voiceOrder, order.sessionId, order.sequence)) return false;
+    const prevStatus = voiceSnapshot.status;
     voiceOrder = order;
     voiceSnapshot = snapshot;
     latestVoiceSnapshot = snapshot;
+    if (
+      snapshot.status === "paused"
+      && prevStatus !== "paused"
+      && isMissingSttVoiceError(snapshot.error?.message)
+      && !draftState.expanded
+    ) {
+      setCompactOpen(true);
+      showErrorToast("No tienes la voz local configurada todavía.", { showVoiceSetupButton: true });
+    }
     renderAll();
     return true;
   };
@@ -548,13 +571,20 @@ export function installDefaultPetChat(options: {
     void ipcRenderer.invoke("openpets:default-pet-chat-cancel-turn").catch(() => undefined);
   });
 
+  const showVoiceStartFailure = (err: unknown): void => {
+    const rawMsg = err instanceof Error && err.message ? err.message : "No se pudo iniciar la grabación de voz.";
+    if (isMissingSttVoiceError(rawMsg)) {
+      if (!draftState.expanded) setCompactOpen(true);
+      showErrorToast("No tienes la voz local configurada todavía.", { showVoiceSetupButton: true });
+      return;
+    }
+    showErrorToast(rawMsg);
+  };
+
   const triggerComposerVoiceToggle = (): void => {
     const presentation = deriveTalkButtonPresentation(voiceSnapshot);
     if (presentation.disabled) return;
-    void ipcRenderer.invoke("openpets:default-pet-chat-voice-toggle").catch((err: unknown) => {
-      const msg = err instanceof Error && err.message ? err.message : "No se pudo iniciar la grabación de voz.";
-      showErrorToast(msg);
-    });
+    void ipcRenderer.invoke("openpets:default-pet-chat-voice-toggle").catch(showVoiceStartFailure);
   };
 
   panel.composerMicBtn.addEventListener("click", triggerComposerVoiceToggle);
@@ -563,10 +593,7 @@ export function installDefaultPetChat(options: {
   panel.voiceBtn.addEventListener("click", () => {
     const action = deriveFullPanelVoiceAction(voiceSnapshot);
     if (action === "start") {
-      void ipcRenderer.invoke("openpets:default-pet-chat-voice-start").catch((err: unknown) => {
-        const msg = err instanceof Error && err.message ? err.message : "Failed to start voice";
-        showErrorToast(msg);
-      });
+      void ipcRenderer.invoke("openpets:default-pet-chat-voice-start").catch(showVoiceStartFailure);
     } else if (action === "retry") {
       void ipcRenderer.invoke("openpets:default-pet-chat-voice-retry").catch(() => undefined);
     } else if (action === "unmute") {
@@ -593,7 +620,7 @@ export function installDefaultPetChat(options: {
     event.stopPropagation();
     const presentation = deriveTalkButtonPresentation(latestVoiceSnapshot);
     if (!presentation.disabled) {
-      void ipcRenderer.invoke("openpets:default-pet-chat-voice-toggle").catch(() => undefined);
+      void ipcRenderer.invoke("openpets:default-pet-chat-voice-toggle").catch(showVoiceStartFailure);
     }
   }, true);
 
