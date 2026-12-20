@@ -14,7 +14,9 @@ import { refreshPetGazePreference } from "../pets/pet-window.js";
 import { setPetWindowDiagnosticsEnabled } from "../pets/pet-window-diagnostics.js";
 import { refreshAllPetWindows } from "../pets/pet-window-refresh.js";
 import {
+  createProviderProfile,
   getPluginPlatformSettings,
+  selectProviderProfile,
   updatePluginPlatformSettings,
   validateProviderGatesPatch,
   type PluginPlatformSettings,
@@ -106,6 +108,9 @@ export interface UnifiedSettingsSnapshot {
   readonly appUpdateChannel: OpenPetsStateV1["preferences"]["appUpdateChannel"];
   readonly petWindowDiagnosticsEnabled: boolean;
   readonly idleSleepMinutes: OpenPetsStateV1["preferences"]["idleSleepMinutes"];
+  readonly voiceInputLanguage: OpenPetsStateV1["preferences"]["voiceInputLanguage"];
+  readonly voiceAutoSend: boolean;
+  readonly voiceSpokenRepliesEnabled: boolean;
   readonly allowPluginAudio: boolean;
   readonly allowDynamicSpeech: boolean;
   readonly allowPluginVoice: boolean;
@@ -149,6 +154,9 @@ export function getUnifiedSettingsSnapshot(): UnifiedSettingsSnapshot {
     appUpdateChannel: preferences.appUpdateChannel,
     petWindowDiagnosticsEnabled: preferences.petWindowDiagnosticsEnabled,
     idleSleepMinutes: preferences.idleSleepMinutes,
+    voiceInputLanguage: preferences.voiceInputLanguage,
+    voiceAutoSend: preferences.voiceAutoSend,
+    voiceSpokenRepliesEnabled: preferences.voiceSpokenRepliesEnabled,
     allowPluginAudio: platform.allowPluginAudio,
     allowDynamicSpeech: platform.allowDynamicSpeech,
     allowPluginVoice: platform.allowPluginVoice,
@@ -251,6 +259,25 @@ export function applyPreferencesPatch(patch: unknown): OpenPetsStateV1 {
 
   if (state.preferences.idleSleepMinutes !== previous.idleSleepMinutes) {
     idleSleepConfigHandler?.();
+  }
+
+  // When the user enables spoken replies, ensure Windows System voice (system-tts)
+  // is ready if no TTS provider is selected yet.
+  if (state.preferences.voiceSpokenRepliesEnabled && !previous.voiceSpokenRepliesEnabled) {
+    const platform = getPluginPlatformSettings();
+    if (!platform.selections.tts) {
+      const existingSystem = Object.values(platform.profiles).find((p) => p.adapter === "system-tts");
+      const systemId = existingSystem?.id ?? "system-voice";
+      if (!existingSystem) {
+        createProviderProfile({
+          id: systemId,
+          label: "Voz del sistema (Windows)",
+          adapter: "system-tts",
+          model: "",
+        });
+      }
+      selectProviderProfile("tts", systemId);
+    }
   }
 
   const localeChanged = setLocaleFromPreference(state.preferences.locale) !== previousLocale;

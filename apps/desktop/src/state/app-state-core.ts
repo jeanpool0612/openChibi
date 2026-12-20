@@ -127,6 +127,20 @@ export function normalizeIdleSleepMinutes(value: unknown): IdleSleepMinutesValue
   return idleSleepMinutesOptions.find((option) => option === value) ?? defaultIdleSleepMinutes;
 }
 
+/** Language hint passed to local/remote speech-to-text providers. */
+export const voiceInputLanguageOptions = ["es", "en", "auto"] as const;
+export type VoiceInputLanguageValue = typeof voiceInputLanguageOptions[number];
+export const defaultVoiceInputLanguage: VoiceInputLanguageValue = "es";
+export function normalizeVoiceInputLanguage(value: unknown): VoiceInputLanguageValue {
+  return voiceInputLanguageOptions.find((option) => option === value) ?? defaultVoiceInputLanguage;
+}
+
+/** Whether voice transcripts send immediately or open in the chat composer for editing first. */
+export const defaultVoiceAutoSend = false;
+
+/** Whether Chibi reads assistant replies aloud via Windows System voice (off by default). */
+export const defaultVoiceSpokenRepliesEnabled = false;
+
 export const appUpdateChannelOptions = ["stable", "beta"] as const;
 export type AppUpdateChannel = typeof appUpdateChannelOptions[number];
 export const defaultAppUpdateChannel: AppUpdateChannel = "stable";

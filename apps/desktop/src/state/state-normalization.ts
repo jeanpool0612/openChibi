@@ -36,6 +36,9 @@ import {
   defaultPetButtonsSize,
   defaultPetFloorFriction,
   defaultPetScale,
+  defaultVoiceAutoSend,
+  defaultVoiceInputLanguage,
+  defaultVoiceSpokenRepliesEnabled,
   defaultWaitingAnimationDurationMs,
   normalizeAppUpdateChannel,
   normalizeAppearanceTheme,
@@ -55,6 +58,7 @@ import {
   normalizePetHorizontalFlip,
   normalizePetPhysicsFraction,
   normalizePetScale,
+  normalizeVoiceInputLanguage,
   normalizeWaitingAnimationDurationMs,
 } from "./app-state-core.js";
 import type { OpenPetsActivityState, OpenPetsStateV1 } from "./app-state-types.js";
@@ -236,6 +240,9 @@ export function createDefaultState(): OpenPetsStateV1 {
       appUpdateChannel: defaultAppUpdateChannel,
       petWindowDiagnosticsEnabled: false,
       idleSleepMinutes: defaultIdleSleepMinutes,
+      voiceInputLanguage: defaultVoiceInputLanguage,
+      voiceAutoSend: defaultVoiceAutoSend,
+      voiceSpokenRepliesEnabled: defaultVoiceSpokenRepliesEnabled,
     },
     pets: {
       installed: [builtInPet],
@@ -323,5 +330,12 @@ export function normalizePreferences(value: Partial<OpenPetsStateV1["preferences
       ? value.petWindowDiagnosticsEnabled
       : defaultState.preferences.petWindowDiagnosticsEnabled,
     idleSleepMinutes: normalizeIdleSleepMinutes(value.idleSleepMinutes),
+    voiceInputLanguage: normalizeVoiceInputLanguage(value.voiceInputLanguage),
+    voiceAutoSend: typeof value.voiceAutoSend === "boolean"
+      ? value.voiceAutoSend
+      : defaultState.preferences.voiceAutoSend,
+    voiceSpokenRepliesEnabled: typeof value.voiceSpokenRepliesEnabled === "boolean"
+      ? value.voiceSpokenRepliesEnabled
+      : defaultState.preferences.voiceSpokenRepliesEnabled,
   };
 }

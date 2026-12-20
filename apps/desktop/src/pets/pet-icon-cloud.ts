@@ -6,10 +6,11 @@ import type { PetStatusBadgeReaction, PetTransientDisplay } from "./pet-window-t
  * desktop notices. Wellness plugin cards and pinned HUDs continue to use the
  * standard plugin bubble renderer.
  */
-export type PetCloudIcon = "thinking" | "attention" | "warning" | "done" | "heart" | "error" | "sleep";
+export type PetCloudIcon = "thinking" | "listening" | "attention" | "warning" | "done" | "heart" | "error" | "sleep";
 
 const cloudIconLabels: Readonly<Record<PetCloudIcon, string>> = {
   thinking: "Pensando",
+  listening: "Escuchando — habla ahora",
   attention: "Chibi tiene un mensaje — haz clic para abrir el chat",
   warning: "Aviso importante — haz clic para ver detalles",
   done: "Terminado",
@@ -23,6 +24,10 @@ const cloudGlyphSvg: Readonly<Record<PetCloudIcon, string>> = {
     '<circle class="cloud-dot cloud-dot-1" cx="-14" cy="0" r="4.2" fill="#111111"/>'
     + '<circle class="cloud-dot cloud-dot-2" cx="0" cy="0" r="4.2" fill="#111111"/>'
     + '<circle class="cloud-dot cloud-dot-3" cx="14" cy="0" r="4.2" fill="#111111"/>',
+  listening:
+    '<rect x="-5.5" y="-14" width="11" height="17" rx="5.5" fill="#111111"/>'
+    + '<path d="M -11 -1 A 11 11 0 0 0 11 -1" fill="none" stroke="#111111" stroke-width="3.2" stroke-linecap="round"/>'
+    + '<path d="M 0 10 L 0 15 M -6 15 L 6 15" fill="none" stroke="#111111" stroke-width="3.2" stroke-linecap="round"/>',
   attention:
     '<path d="M 0 -13 L 0 3" stroke="#111111" stroke-width="5.2" stroke-linecap="round"/>'
     + '<circle cx="0" cy="11.5" r="3.4" fill="#111111"/>',

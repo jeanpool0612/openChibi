@@ -175,6 +175,19 @@ function selectedSurface() {
 export function expandDefaultPetChat(): void {
   selectedSurface()?.setMode("expanded-chat", true);
 }
+export function deliverDefaultPetChatVoiceDraft(text: string): void {
+  const cleaned = text.trim();
+  if (!cleaned) return;
+  const window = defaultPetWindowRef;
+  if (!window || window.isDestroyed() || window.webContents.isDestroyed()) return;
+  if (!isDefaultPetChatExpanded()) {
+    selectedSurface()?.setMode("expanded-chat", true);
+  } else {
+    window.setFocusable(true);
+    window.focus();
+  }
+  window.webContents.send("openpets:default-pet-chat-draft", { text: cleaned });
+}
 export function collapseDefaultPetChat(): void {
   selectedSurface()?.setMode("collapsed");
 }

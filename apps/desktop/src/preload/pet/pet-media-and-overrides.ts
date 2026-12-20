@@ -487,6 +487,11 @@ export function installPetMediaAndOverrides(options: PetMediaAndOverridesOptions
             .getVoices()
             .find((voice) => voice.name === payload.voice || voice.lang === payload.voice);
           if (match) utterance.voice = match;
+        } else {
+          const voices = speechSynthesis.getVoices();
+          const spanish = voices.find((voice) => typeof voice.lang === "string" && /^es[-_]ES$/i.test(voice.lang))
+            ?? voices.find((voice) => typeof voice.lang === "string" && /^es\b/i.test(voice.lang));
+          if (spanish) utterance.voice = spanish;
         }
         const onEnd = (): void => {
           if (activeTts !== request) return;

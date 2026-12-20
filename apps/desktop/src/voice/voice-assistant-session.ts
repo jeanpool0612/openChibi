@@ -27,6 +27,10 @@ export type VoiceAssistantSessionOptions = {
   readonly synthesizer: VoiceAssistantSynthesizer;
   readonly player: VoiceAssistantPlayer;
   readonly modalityCoordinator?: PetAssistantModalityCoordinator;
+  /** Optional hook to route final transcript into editable chat draft instead of sending immediately. */
+  readonly onTranscriptReady?: (transcript: string, turnId: string) => "drafted" | "send";
+  /** Optional predicate controlling whether assistant replies are spoken aloud (defaults to true for legacy callers). */
+  readonly shouldSpeakResponse?: () => boolean;
 };
 
 type InputStage = {
@@ -243,7 +247,13 @@ export class VoiceAssistantSession implements VoiceAssistantSessionLike {
       }
       const text = normalizeTranscript(result.final);
       if (!text) {
-        this.#pauseInput("Voice input returned no text.");
+        this.#pauseInput("No se detectó texto en el audio.");
+        return;
+      }
+      if (this.#options.onTranscriptReady?.(text, turnId) === "drafted") {
+        this.#setSnapshot({ userTranscript: text, activity: null, error: null });
+        this.#settleTurn(turnId, "completed");
+        this.#endAfterTurn();
         return;
       }
       this.#setSnapshot({ userTranscript: text, activity: "thinking", error: null });
@@ -305,6 +315,11 @@ export class VoiceAssistantSession implements VoiceAssistantSessionLike {
       info("voice", "brain turn completed", { turnId, elapsedMs: Date.now() - stage.startedAt, replyChars: response.length });
       this.#setSnapshot({ assistantTranscript: response, activity: this.#muted ? null : "thinking", error: null });
       this.#emit({ type: "transcript", turnId, speaker: "assistant", kind: "final", text: response });
+      if (this.#options.shouldSpeakResponse && !this.#options.shouldSpeakResponse()) {
+        this.#settleTurn(turnId, "completed");
+        this.#endAfterTurn();
+        return;
+      }
       this.#beginSpeech(turnId, response);
     }, (error: unknown) => {
       if (!this.#isCurrentTurn(stage)) return;

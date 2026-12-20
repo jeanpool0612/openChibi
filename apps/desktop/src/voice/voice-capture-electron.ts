@@ -15,6 +15,7 @@ import {
   type VoiceCaptureRecording,
   type VoiceCaptureResult,
 } from "./voice-capture.js";
+import { inlineBrowserBlobToWav16kJs } from "./wav-encoder.js";
 
 function acquireScript(inputDeviceId: string | null): string {
   const audio = inputDeviceId === null ? "true" : `{ deviceId: { exact: ${JSON.stringify(inputDeviceId)} } }`;
@@ -52,6 +53,7 @@ const stopScript = `(() => {
 
 function recordScript(durationMs: number): string {
   return `(async () => {
+    ${inlineBrowserBlobToWav16kJs}
     const state = globalThis.__openPetsVoiceCapture;
     if (!state || globalThis.__openPetsVoiceCaptureCancelled === true) return "";
     const requestedMimeType = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "";
@@ -71,8 +73,13 @@ function recordScript(durationMs: number): string {
     clearTimeout(timer);
     for (const track of state.stream.getTracks()) track.stop();
     if (state.cancelled || globalThis.__openPetsVoiceCaptureCancelled === true) return "";
-    const mimeType = state.recorder.mimeType || "audio/webm";
-    const bytes = new Uint8Array(await new Blob(state.chunks, { type: mimeType }).arrayBuffer());
+    const recordedMimeType = state.recorder.mimeType || "audio/webm";
+    const recordedBlob = new Blob(state.chunks, { type: recordedMimeType });
+    const wavBytes = await convertBlobToWav16k(recordedBlob);
+    const bytes = wavBytes && wavBytes.length > 44
+      ? wavBytes
+      : new Uint8Array(await recordedBlob.arrayBuffer());
+    const mimeType = wavBytes && wavBytes.length > 44 ? "audio/wav" : recordedMimeType;
     let binary = "";
     for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
     return JSON.stringify({ base64: btoa(binary), mimeType });

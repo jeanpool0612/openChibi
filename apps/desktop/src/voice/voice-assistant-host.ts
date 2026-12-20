@@ -6,6 +6,8 @@ import {
 } from "../pets/companion-carriers.js";
 import type { PetCloudIcon } from "../pets/pet-icon-cloud.js";
 import { getCompanionSnapshot } from "../state/companions-state.js";
+import { getAppStateSnapshot } from "../state/state-store.js";
+import { deliverDefaultPetChatVoiceDraft } from "../pets/default-pet-chat.js";
 import { companionConversationId } from "../assistant/v5-conversation-store.js";
 import { info, warn } from "../shared/logger.js";
 import type { PetAssistantService } from "../assistant/pet-assistant-service.js";
@@ -33,6 +35,7 @@ import { getSharedVoiceMediaPlayer } from "./voice-media-player.js";
 export interface VoiceAssistantHostRuntimeOptions {
   readonly isChatExpanded?: () => boolean;
   readonly isNativeRealtimeSelected?: () => boolean;
+  readonly ensureLocalSttReady?: () => Promise<void>;
 }
 
 export type VoiceAssistantHostOptions = {
@@ -45,6 +48,7 @@ export type VoiceAssistantHostOptions = {
   readonly feedbackReducer?: PetAssistantFeedbackReducer;
   readonly modalityCoordinator?: PetAssistantModalityCoordinator;
   readonly isNativeRealtimeSelected?: () => boolean;
+  readonly ensureLocalSttReady?: () => Promise<void>;
 };
 
 /** Single main-process Talk contract used by IPC, preload, and host controls. */
@@ -73,7 +77,15 @@ export class VoiceAssistantHost {
   constructor(options: VoiceAssistantHostOptions) {
     this.sessionId = options.sessionId;
     this.#feedbackReducer = options.feedbackReducer;
-    const input = new HostVoiceInput(options.provider, options.capture ?? getSharedVoiceCaptureService(), getSharedVoiceDeviceService());
+    const input = new HostVoiceInput(
+      options.provider,
+      options.capture ?? getSharedVoiceCaptureService(),
+      getSharedVoiceDeviceService(),
+      {
+        getLanguage: () => getAppStateSnapshot().preferences.voiceInputLanguage,
+        ensureReady: options.ensureLocalSttReady ?? ensureLocalSttReadyHook,
+      },
+    );
     const adapter = new PetAssistantVoiceAdapter(options.assistant);
     const synthesizer = new ProviderVoiceSynthesizer(options.provider);
     this.#player = new PetWindowVoicePlayer();
@@ -104,6 +116,14 @@ export class VoiceAssistantHost {
         synthesizer,
         player: this.#player,
         modalityCoordinator,
+        onTranscriptReady: (transcript) => {
+          if (!getAppStateSnapshot().preferences.voiceAutoSend) {
+            deliverDefaultPetChatVoiceDraft(transcript);
+            return "drafted";
+          }
+          return "send";
+        },
+        shouldSpeakResponse: () => getAppStateSnapshot().preferences.voiceSpokenRepliesEnabled,
       });
     const realtimeBrainStarts = new Map<string, number>();
     let latestSnapshot = this.#session.snapshot();
@@ -163,6 +183,7 @@ let unsubscribeAssistantFeedback: (() => void) | null = null;
 let unsubscribeConversationSwitch: (() => void) | null = null;
 let isChatExpandedHook: () => boolean = () => false;
 let isNativeRealtimeSelectedHook: () => boolean = () => false;
+let ensureLocalSttReadyHook: (() => Promise<void>) | undefined;
 
 export function startVoiceAssistantHost(
   provider: HostProviderOperations,
@@ -173,10 +194,27 @@ export function startVoiceAssistantHost(
   if (stopping) throw new Error("Voice assistant host shutdown is in progress.");
   isChatExpandedHook = options.isChatExpanded ?? (() => false);
   isNativeRealtimeSelectedHook = options.isNativeRealtimeSelected ?? (() => false);
+  ensureLocalSttReadyHook = options.ensureLocalSttReady;
   feedbackReducer = new PetAssistantFeedbackReducer(defaultPetFeedbackTarget);
   unsubscribeAssistantFeedback = assistant.subscribe((event) => {
     const conversationId = event.type === "terminal" ? event.result.conversationId : event.conversationId;
-    if (conversationId === getPetAssistantConversationId()) feedbackReducer?.applyAssistantEvent(event);
+    if (conversationId === getPetAssistantConversationId()) {
+      feedbackReducer?.applyAssistantEvent(event);
+      // Optional spoken replies for typed/edited chat turns (off by default).
+      // Voice-initiated turns handle speech inside VoiceAssistantSession directly.
+      if (
+        event.type === "terminal"
+        && event.result.status === "completed"
+        && !event.result.turnId.startsWith("voice-session-")
+        && getAppStateSnapshot().preferences.voiceSpokenRepliesEnabled
+      ) {
+        const reply = event.result.response?.trim();
+        const window = getDefaultPetWindowForPlugins();
+        if (reply && window && !window.isDestroyed()) {
+          speakPetWindowTts(window, reply, { requestId: `chat-tts-${event.result.turnId}`, priority: "host" });
+        }
+      }
+    }
   });
   activeHost = new VoiceAssistantHostController(() => {
     const conversationId = getPetAssistantConversationId();
@@ -210,6 +248,7 @@ export function stopVoiceAssistantHost(): Promise<void> {
       feedbackReducer = null;
       isChatExpandedHook = () => false;
       isNativeRealtimeSelectedHook = () => false;
+      ensureLocalSttReadyHook = undefined;
       getPetAssistantModalityCoordinator().releaseModality("voice");
       if (activeHost === host) activeHost = null;
       activeSessionId = 0;

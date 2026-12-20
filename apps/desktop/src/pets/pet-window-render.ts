@@ -286,18 +286,18 @@ export function createPetBodyMarkup(
   const chatButton = preferences.showChatButton
     ? `<button type="button" class="openpets-companion-launcher" data-openpets-companion-launcher aria-label="Abrir chat con Chibi" title="Abrir chat con Chibi">${launcherSvg}</button>`
     : "";
-  let talkAriaLabel = "Talk to companion";
-  let talkTitle = "Talk to companion";
+  let talkAriaLabel = "Hablar con Chibi";
+  let talkTitle = "Hablar con Chibi";
   let talkClass = "openpets-companion-launcher openpets-talk-button";
   let talkDisabled = "";
   if (isVoiceActive) {
     if (canSubmitRecording) {
-      talkAriaLabel = "Stop recording and send";
-      talkTitle = "Stop recording and send";
+      talkAriaLabel = "Detener grabación y enviar";
+      talkTitle = "Detener grabación y enviar";
       talkClass = "openpets-companion-launcher openpets-talk-button is-active";
     } else {
-      talkAriaLabel = "Processing...";
-      talkTitle = "Processing...";
+      talkAriaLabel = "Transcribiendo…";
+      talkTitle = "Transcribiendo…";
       talkClass = "openpets-companion-launcher openpets-talk-button is-processing";
       talkDisabled = ' disabled aria-disabled="true"';
     }

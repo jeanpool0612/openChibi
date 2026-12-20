@@ -71,7 +71,7 @@ export interface HostProviderOperations {
   json(snapshot: ProviderOperationSnapshot, path: string, body: Record<string, unknown>, signal?: AbortSignal, maxBytes?: number): Promise<unknown>;
   binary(snapshot: ProviderOperationSnapshot, path: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<Uint8Array>;
   stream(snapshot: ProviderOperationSnapshot, path: string, body: Record<string, unknown>, onData: (data: string) => void, signal?: AbortSignal): Promise<void>;
-  transcribe(snapshot: ProviderOperationSnapshot, audio: Uint8Array, mimeType: string, signal?: AbortSignal): Promise<string>;
+  transcribe(snapshot: ProviderOperationSnapshot, audio: Uint8Array, mimeType: string, signal?: AbortSignal, language?: string): Promise<string>;
   synthesize(snapshot: ProviderOperationSnapshot, text: string, opts: { voice?: string; rate?: number }, signal?: AbortSignal): Promise<{ readonly bytes: Uint8Array; readonly mimeType: "audio/mpeg" } | null>;
   negotiateRealtime(snapshot: ProviderOperationSnapshot, sdp: string, session: Readonly<Record<string, unknown>>, signal?: AbortSignal): Promise<string>;
 }
@@ -184,12 +184,16 @@ export class HostProviderService implements HostProviderOperations {
     }
   }
 
-  async transcribe(snapshot: ProviderOperationSnapshot, audio: Uint8Array, mimeType: string, signal?: AbortSignal): Promise<string> {
+  async transcribe(snapshot: ProviderOperationSnapshot, audio: Uint8Array, mimeType: string, signal?: AbortSignal, language?: string): Promise<string> {
     const isElevenLabs = snapshot.profile.adapter === "elevenlabs-transcription";
     if (snapshot.profile.adapter !== "openai-compatible-transcription" && !isElevenLabs) throw providerError("Selected provider is not a transcription profile.", "provider.role.unsupported");
     const form = new FormData();
     form.append("file", new Blob([Buffer.from(audio)], { type: mimeType }), `speech.${extension(mimeType)}`);
     form.append(isElevenLabs ? "model_id" : "model", snapshot.profile.model);
+    const normalizedLang = typeof language === "string" ? language.trim().toLowerCase() : "";
+    if (normalizedLang && normalizedLang !== "auto") {
+      form.append(isElevenLabs ? "language_code" : "language", normalizedLang);
+    }
     const request = await this.#request(snapshot, isElevenLabs ? "/speech-to-text" : "/audio/transcriptions", { method: "POST", body: form }, signal);
     try {
       if (!request.response.ok) throw await request.requestError("Transcription failed");

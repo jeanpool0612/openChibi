@@ -357,6 +357,15 @@ export function installDefaultPetChat(options: {
     }
   };
 
+  const syncComposerMicButton = (btn: HTMLButtonElement): void => {
+    const presentation = deriveTalkButtonPresentation(voiceSnapshot);
+    btn.classList.toggle("is-active", presentation.active);
+    btn.classList.toggle("is-processing", presentation.processing);
+    btn.disabled = presentation.disabled;
+    btn.setAttribute("aria-label", presentation.ariaLabel);
+    btn.setAttribute("title", presentation.title);
+  };
+
   const renderAll = (): void => {
     renderStatus();
     renderChatVoiceControls({
@@ -375,6 +384,8 @@ export function installDefaultPetChat(options: {
     updateSendButtonState();
     updateCompactSendButtonState();
     updateOnPetTalkButton(voiceSnapshot);
+    syncComposerMicButton(panel.composerMicBtn);
+    syncComposerMicButton(compact.compactMicBtn);
   };
 
   const applyConversationSnapshot = (snapshot: unknown): boolean => {
@@ -536,6 +547,18 @@ export function installDefaultPetChat(options: {
   panel.cancelTurnBtn.addEventListener("click", () => {
     void ipcRenderer.invoke("openpets:default-pet-chat-cancel-turn").catch(() => undefined);
   });
+
+  const triggerComposerVoiceToggle = (): void => {
+    const presentation = deriveTalkButtonPresentation(voiceSnapshot);
+    if (presentation.disabled) return;
+    void ipcRenderer.invoke("openpets:default-pet-chat-voice-toggle").catch((err: unknown) => {
+      const msg = err instanceof Error && err.message ? err.message : "No se pudo iniciar la grabación de voz.";
+      showErrorToast(msg);
+    });
+  };
+
+  panel.composerMicBtn.addEventListener("click", triggerComposerVoiceToggle);
+  compact.compactMicBtn.addEventListener("click", triggerComposerVoiceToggle);
 
   panel.voiceBtn.addEventListener("click", () => {
     const action = deriveFullPanelVoiceAction(voiceSnapshot);
@@ -764,6 +787,30 @@ export function installDefaultPetChat(options: {
     if (payload.type === "snapshot" && payload.snapshot) {
       applyVoiceSnapshot(payload.snapshot, typeof payload.sequence === "number" ? payload.sequence : 0);
     }
+  });
+
+  ipcRenderer.on("openpets:default-pet-chat-draft", (_event, payload: unknown) => {
+    if (!isObjectRecord(payload) || typeof payload.text !== "string") return;
+    const recognized = payload.text.trim();
+    if (!recognized) return;
+    const existing = draftState.draft.trim();
+    const combined = existing ? `${existing} ${recognized}` : recognized;
+    updateDraftState({ type: "draft-changed", draft: combined });
+    panel.input.value = combined;
+    compact.compactInput.value = combined;
+    autoResizeInput();
+    autoResizeCompactInput();
+    updateSendButtonState();
+    updateCompactSendButtonState();
+    setTimeout(() => {
+      if (draftState.expanded) {
+        panel.input.focus();
+        panel.input.setSelectionRange(combined.length, combined.length);
+      } else if (draftState.compactOpen) {
+        compact.compactInput.focus();
+        compact.compactInput.setSelectionRange(combined.length, combined.length);
+      }
+    }, 60);
   });
 
   // Only the bound primary companion window owns Pet Assistant chat/voice.

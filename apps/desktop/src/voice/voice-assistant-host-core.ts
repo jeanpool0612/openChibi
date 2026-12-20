@@ -146,14 +146,23 @@ export class HostVoiceInput implements VoiceAssistantInput {
   readonly #provider: HostProviderOperations;
   readonly #capture: VoiceCaptureService;
   readonly #devices: VoiceDeviceService | null;
+  readonly #getLanguage?: () => string | undefined;
+  readonly #ensureReady?: () => Promise<void>;
   #active: { readonly requestId: string; readonly service: VoiceListeningService; cancelReason: "user" | "session" | "capture" | null } | null = null;
   readonly #cancelReasons = new Map<string, "user" | "session" | "capture">();
   readonly #pendingSubmissions = new Set<string>();
 
-  constructor(provider: HostProviderOperations, capture: VoiceCaptureService, devices?: VoiceDeviceService) {
+  constructor(
+    provider: HostProviderOperations,
+    capture: VoiceCaptureService,
+    devices?: VoiceDeviceService,
+    options?: { readonly getLanguage?: () => string | undefined; readonly ensureReady?: () => Promise<void> },
+  ) {
     this.#provider = provider;
     this.#capture = capture;
     this.#devices = devices ?? null;
+    this.#getLanguage = options?.getLanguage;
+    this.#ensureReady = options?.ensureReady;
   }
 
   async listen(options: VoiceAssistantInputOptions): Promise<VoiceAssistantInputResult> {
@@ -162,14 +171,22 @@ export class HostVoiceInput implements VoiceAssistantInput {
     const startedAt = Date.now();
     info("voice", "stt requested");
     try {
+      if (this.#ensureReady) {
+        await this.#ensureReady();
+      }
       const deviceOperation = this.#devices
         ? await this.#devices.snapshotOperation(options.signal)
         : { inputDeviceId: null };
       const snapshot = await this.#provider.snapshot("stt");
       if (options.signal.aborted) return this.#cancelledStt(startedAt, this.#cancelReasons.get(options.requestId) ?? "session");
-      const service = new VoiceListeningService(this.#capture, async (capture, signal) => options.signal.aborted ? "" : await this.#provider.transcribe(snapshot, capture.bytes, capture.mimeType, signal), {
-        onPhaseChange: (phase) => options.onSubmitAvailabilityChange?.(phase !== "transcribing"),
-      });
+      const language = this.#getLanguage?.();
+      const service = new VoiceListeningService(
+        this.#capture,
+        async (capture, signal) => options.signal.aborted ? "" : await this.#provider.transcribe(snapshot, capture.bytes, capture.mimeType, signal, language),
+        {
+          onPhaseChange: (phase) => options.onSubmitAvailabilityChange?.(phase !== "transcribing"),
+        },
+      );
       this.#active = { requestId: options.requestId, service, cancelReason: null };
       const resultPromise = service.listenOnce(HOST_RECORDING_DURATION_MS, options.reservation, deviceOperation.inputDeviceId);
       if (this.#pendingSubmissions.delete(options.requestId)) {

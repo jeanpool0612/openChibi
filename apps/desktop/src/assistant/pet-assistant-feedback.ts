@@ -61,6 +61,8 @@ export function applyPetAssistantFeedback(
     target.setActivity(feedback.companionState ?? null);
     if (!isChatOpen && (feedback.state === "thinking" || feedback.state === "acting")) {
       target.showCloud?.("thinking", { persistent: true });
+    } else if (!isChatOpen && feedback.state === "listening") {
+      target.showCloud?.("listening", { persistent: true });
     } else if (feedback.state === "listening" || feedback.state === "speaking") {
       target.clearCloud?.();
     }

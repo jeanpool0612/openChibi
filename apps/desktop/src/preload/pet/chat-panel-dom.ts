@@ -34,7 +34,8 @@ export const composerStylesText = `
     line-height: 16px;
   }
   .chat-send-btn,
-  .chat-cancel-turn-btn {
+  .chat-cancel-turn-btn,
+  .chat-composer-mic-btn {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -46,8 +47,32 @@ export const composerStylesText = `
     border: none;
     box-sizing: border-box;
   }
+  .chat-composer-mic-btn,
+  .compact-composer-mic-btn {
+    border-radius: 10px;
+    background: rgba(148, 163, 184, 0.16);
+    color: inherit;
+    cursor: pointer;
+    transition: background 140ms ease, color 140ms ease, transform 120ms ease;
+  }
+  .chat-composer-mic-btn:hover:not(:disabled),
+  .compact-composer-mic-btn:hover:not(:disabled) {
+    background: rgba(56, 189, 248, 0.22);
+    color: #38bdf8;
+  }
+  .chat-composer-mic-btn.is-active,
+  .compact-composer-mic-btn.is-active {
+    background: rgba(239, 68, 68, 0.22);
+    color: #ef4444;
+  }
+  .chat-composer-mic-btn.is-processing,
+  .compact-composer-mic-btn.is-processing {
+    opacity: 0.6;
+    cursor: progress;
+  }
   .compact-composer-send-btn,
-  .compact-composer-cancel-btn {
+  .compact-composer-cancel-btn,
+  .compact-composer-mic-btn {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -183,7 +208,17 @@ export function buildCompactComposerDom() {
   compactCancelBtn.innerHTML =
     '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg>';
 
+  const compactMicBtn = document.createElement("button");
+  compactMicBtn.type = "button";
+  compactMicBtn.className = "compact-composer-mic-btn";
+  compactMicBtn.dataset.compactChatMicBtn = "true";
+  compactMicBtn.setAttribute("aria-label", `Hablar con ${activePetName}`);
+  compactMicBtn.setAttribute("title", `Hablar con ${activePetName}`);
+  compactMicBtn.innerHTML =
+    '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>';
+
   compactForm.appendChild(compactInput);
+  compactForm.appendChild(compactMicBtn);
   compactForm.appendChild(compactSendBtn);
   compactForm.appendChild(compactCancelBtn);
   compactEl.appendChild(compactForm);
@@ -197,6 +232,7 @@ export function buildCompactComposerDom() {
     compactError,
     compactForm,
     compactInput,
+    compactMicBtn,
     compactSendBtn,
     compactCancelBtn,
   };
@@ -391,7 +427,17 @@ export function buildFullChatPanelDom() {
   cancelTurnBtn.innerHTML =
     '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg>';
 
+  const composerMicBtn = document.createElement("button");
+  composerMicBtn.type = "button";
+  composerMicBtn.className = "chat-composer-mic-btn";
+  composerMicBtn.dataset.chatComposerMicBtn = "true";
+  composerMicBtn.setAttribute("aria-label", `Hablar con ${activePetName}`);
+  composerMicBtn.setAttribute("title", `Hablar con ${activePetName}`);
+  composerMicBtn.innerHTML =
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>';
+
   composer.appendChild(inputWrapper);
+  composer.appendChild(composerMicBtn);
   composer.appendChild(sendBtn);
   composer.appendChild(cancelTurnBtn);
   panelEl.appendChild(composer);
@@ -414,6 +460,7 @@ export function buildFullChatPanelDom() {
     suggestions,
     composer,
     input,
+    composerMicBtn,
     sendBtn,
     cancelTurnBtn,
   };
