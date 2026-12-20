@@ -59,6 +59,8 @@ export interface PetTransientDisplay {
   readonly cloudIcon?: PetCloudIcon;
   /** When true, clicking this transient cloud opens the companion chat panel. */
   readonly openChatOnClick?: boolean;
+  /** Optional host action invoked when the user clicks this transient cloud. */
+  readonly onClick?: () => void;
 }
 
 /** Validated pet.showMedia request payload shared by the default/agent controllers. */

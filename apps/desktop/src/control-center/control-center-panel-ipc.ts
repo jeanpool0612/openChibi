@@ -1,16 +1,18 @@
 import type {
   ControlCenterIpcSenderEvent,
   ControlCenterPanelSummary,
+  ControlCenterPluginErrorNotice,
+  ControlCenterServerMonitorSnapshot,
   TypedControlCenterRegisterHandle,
 } from "../ipc/control-center-ipc-contract.js";
+import { probeProviderEndpointHealth } from "../providers/provider-health.js";
 import type { OpenPetsActivityState } from "../state/app-state-types.js";
 import type { PluginPlatformSettings } from "../state/plugin-platform-settings.js";
-
-const brainProbeTimeoutMs = 2_500;
 
 export async function probeBrainConnection(
   settings: PluginPlatformSettings,
   fetchImpl: typeof fetch = globalThis.fetch,
+  getSecret?: (secretRef: string) => Promise<string | undefined>,
 ): Promise<ControlCenterPanelSummary["brain"]> {
   const selectedId = settings.selections.text;
   const profile = selectedId ? settings.profiles[selectedId] : undefined;
@@ -26,52 +28,19 @@ export async function probeBrainConnection(
   const model = profile.model?.trim() || undefined;
   const baseUrl = profile.baseUrl?.trim() || undefined;
 
-  // Custom / local OpenAI-compatible endpoints (such as Strata at http://192.168.1.50:8080/v1)
-  // are probed via /health first (fast, zero inference), then /models as fallback.
   if (baseUrl) {
-    const normalizedBase = baseUrl.replace(/\/+$/u, "");
-    const candidates: string[] = [];
-    let lastError: string | undefined;
-    try {
-      const parsed = new URL(normalizedBase);
-      candidates.push(`${parsed.origin}/health`);
-    } catch (error) {
-      lastError = error instanceof Error ? error.message : String(error);
-    }
-    candidates.push(`${normalizedBase}/models`);
-    for (const probeUrl of candidates) {
-      const startedAt = Date.now();
-      try {
-        const response = await fetchImpl(probeUrl, {
-          method: "GET",
-          headers: { Accept: "application/json" },
-          signal: AbortSignal.timeout(brainProbeTimeoutMs),
-        });
-        const latencyMs = Math.max(1, Date.now() - startedAt);
-        // Treat 2xx and 401/403 (auth-gated endpoint responding) as reachable.
-        if (response.ok || response.status === 401 || response.status === 403) {
-          return {
-            configured: true,
-            label,
-            ...(model ? { model } : {}),
-            baseUrl,
-            connected: true,
-            latencyMs,
-          };
-        }
-        lastError = `HTTP ${response.status}`;
-      } catch (error) {
-        lastError = error instanceof Error ? error.message : String(error);
-      }
-    }
-
+    const secret = profile.secretRef && getSecret
+      ? await getSecret(profile.secretRef).catch(() => undefined)
+      : undefined;
+    const outcome = await probeProviderEndpointHealth(profile, secret, fetchImpl);
     return {
       configured: true,
       label,
       ...(model ? { model } : {}),
       baseUrl,
-      connected: false,
-      ...(lastError ? { error: lastError } : {}),
+      connected: outcome.reachable && outcome.state === "ready",
+      ...(outcome.latencyMs !== undefined ? { latencyMs: outcome.latencyMs } : {}),
+      ...(!outcome.reachable || outcome.state !== "ready" ? { error: outcome.message } : {}),
     };
   }
 
@@ -88,11 +57,21 @@ export function installControlCenterPanelIpcHandlers<TEvent extends ControlCente
   readonly getAppVersion: () => string;
   readonly getActivity: () => OpenPetsActivityState;
   readonly getPlatformSettings: () => PluginPlatformSettings;
+  readonly getSecret?: (secretRef: string) => Promise<string | undefined>;
+  readonly getServerMonitorSnapshot?: () => ControlCenterServerMonitorSnapshot;
+  readonly checkServerHealthNow?: () => Promise<ControlCenterServerMonitorSnapshot>;
+  readonly setServerHealthMonitorEnabled?: (enabled: boolean) => ControlCenterServerMonitorSnapshot;
+  readonly getPluginErrorNotices?: () => readonly ControlCenterPluginErrorNotice[];
+  readonly dismissPluginErrorNotice?: (id: string) => readonly ControlCenterPluginErrorNotice[];
   readonly fetchImpl?: typeof fetch;
 }): void {
   options.registerHandle("openpets:get-panel-summary", async () => {
     const activity = options.getActivity();
-    const brain = await probeBrainConnection(options.getPlatformSettings(), options.fetchImpl);
+    const brain = await probeBrainConnection(
+      options.getPlatformSettings(),
+      options.fetchImpl,
+      options.getSecret,
+    );
     return {
       appVersion: options.getAppVersion(),
       activity: {
@@ -103,6 +82,42 @@ export function installControlCenterPanelIpcHandlers<TEvent extends ControlCente
         ...(activity.lastActivityAt !== undefined ? { lastActivityAt: activity.lastActivityAt } : {}),
       },
       brain,
+      ...(options.getServerMonitorSnapshot ? { serverMonitor: options.getServerMonitorSnapshot() } : {}),
+      ...(options.getPluginErrorNotices ? { pluginErrors: options.getPluginErrorNotices() } : {}),
     };
+  });
+
+  options.registerHandle("openpets:check-server-health-now", async () => {
+    if (options.checkServerHealthNow) {
+      return options.checkServerHealthNow();
+    }
+    return {
+      enabled: false,
+      intervalMs: 120_000,
+      status: "unknown",
+      label: "Strata (IA local)",
+    };
+  });
+
+  options.registerHandle("openpets:set-server-health-monitor-enabled", (_event, enabled: unknown) => {
+    if (typeof enabled !== "boolean") throw new Error("Invalid server health monitor state.");
+    if (options.setServerHealthMonitorEnabled) {
+      return options.setServerHealthMonitorEnabled(enabled);
+    }
+    return {
+      enabled,
+      intervalMs: 120_000,
+      status: "unknown",
+      label: "Strata (IA local)",
+    };
+  });
+
+  options.registerHandle("openpets:get-plugin-error-notices", () => {
+    return options.getPluginErrorNotices?.() ?? [];
+  });
+
+  options.registerHandle("openpets:dismiss-plugin-error-notice", (_event, id: unknown) => {
+    if (typeof id !== "string" || !id.trim()) throw new Error("Invalid plugin error notice id.");
+    return options.dismissPluginErrorNotice?.(id) ?? [];
   });
 }

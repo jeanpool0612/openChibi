@@ -50,6 +50,9 @@ import { setCrossDisplayRoamingEnabled } from "../platform/display.js";
 import { openExternalUrl } from "../platform/external-url-opener.js";
 import { getFullscreenStatus } from "../platform/window-tracker.js";
 import { getPluginService } from "../plugins/plugin-service.js";
+import { dismissPluginErrorNotice, listPluginErrorNotices } from "../plugins/plugin-error-notices.js";
+import { hostSecretsOwner, providerSecretKey } from "../providers/provider-service.js";
+import { getServerHealthMonitor, getServerHealthMonitorSnapshot } from "../providers/server-health-runtime.js";
 import { debug, error as logError, openLogsFolder, warn } from "../shared/logger.js";
 import { getCompanionSnapshot, setPluginPresenter, updateCompanion } from "../state/companions-state.js";
 import {
@@ -763,6 +766,7 @@ export function installInternalUiHandlers(): void {
     }
     if (event.gatesChanged) {
       broadcastProvidersRefresh();
+      void getServerHealthMonitor()?.checkNow();
     }
   });
 
@@ -800,6 +804,27 @@ export function installInternalUiHandlers(): void {
     getAppVersion: getCurrentAppVersion,
     getActivity: () => getAppStateSnapshot().activity,
     getPlatformSettings: getPluginPlatformSettings,
+    getSecret: async (secretRef) => {
+      const secrets = new PluginSecretsStore(app.getPath("userData"));
+      return secrets.get(hostSecretsOwner, providerSecretKey(secretRef));
+    },
+    getServerMonitorSnapshot: getServerHealthMonitorSnapshot,
+    checkServerHealthNow: async () => {
+      const monitor = getServerHealthMonitor();
+      return monitor ? monitor.checkNow() : getServerHealthMonitorSnapshot();
+    },
+    setServerHealthMonitorEnabled: (enabled) => {
+      const monitor = getServerHealthMonitor();
+      if (monitor) monitor.setEnabled(enabled);
+      return getServerHealthMonitorSnapshot();
+    },
+    getPluginErrorNotices: listPluginErrorNotices,
+    dismissPluginErrorNotice: (id) => {
+      const remaining = dismissPluginErrorNotice(id);
+      broadcastPluginRecordsRefresh();
+      broadcastDashboardRefresh();
+      return remaining;
+    },
   });
 
   installControlCenterGuardianIpcHandlers({

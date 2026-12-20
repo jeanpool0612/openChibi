@@ -346,7 +346,12 @@ export function createCompanionPresentationBridge(deps: CompanionPresentationBri
 
   function applyExternalPetCloud(
     cloudIcon: PetCloudIcon,
-    options?: { readonly openChatOnClick?: boolean; readonly durationMs?: number; readonly persistent?: boolean },
+    options?: {
+      readonly openChatOnClick?: boolean;
+      readonly onClick?: () => void;
+      readonly durationMs?: number;
+      readonly persistent?: boolean;
+    },
   ): { readonly shown: boolean; readonly reason?: string } {
     if (deps.isPaused()) {
       return { shown: false, reason: "paused" };
@@ -365,6 +370,7 @@ export function createCompanionPresentationBridge(deps: CompanionPresentationBri
     setTransientDisplay({
       cloudIcon,
       openChatOnClick: options?.openChatOnClick,
+      ...(options?.onClick ? { onClick: options.onClick } : {}),
       ...(options?.durationMs === undefined ? {} : { displayDurationMs: options.durationMs }),
     });
     deps.showForExternalEvent();
@@ -403,6 +409,9 @@ export function createCompanionPresentationBridge(deps: CompanionPresentationBri
     }
     if (result.display?.openChatOnClick) {
       deps.openChat?.();
+    }
+    if (result.display?.onClick) {
+      result.display.onClick();
     }
     if (window && !window.isDestroyed()) {
       deps.refreshContent();

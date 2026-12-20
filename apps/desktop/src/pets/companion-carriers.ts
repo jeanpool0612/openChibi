@@ -293,7 +293,12 @@ export const applyExternalPetStatusReaction = (reaction: OpenPetsReaction | null
   requirePrimaryCarrier().applyExternalPetStatusReaction(reaction);
 export const applyExternalPetCloud = (
   icon: PetCloudIcon,
-  options?: { readonly openChatOnClick?: boolean; readonly durationMs?: number; readonly persistent?: boolean },
+  options?: {
+    readonly openChatOnClick?: boolean;
+    readonly onClick?: () => void;
+    readonly durationMs?: number;
+    readonly persistent?: boolean;
+  },
 ) => requirePrimaryCarrier().applyExternalPetCloud(icon, options);
 export const clearExternalPetCloud = () => getPrimaryCompanionCarrier()?.clearExternalPetCloud();
 export const applyExternalPetMoveBy = (options: PetMoveOptions) => requirePrimaryCarrier().applyExternalPetMoveBy(options);

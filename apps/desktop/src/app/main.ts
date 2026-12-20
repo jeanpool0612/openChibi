@@ -32,6 +32,11 @@ import { getPluginPlatformSettings, initializePluginPlatformSettings } from "../
 import { defaultConfirmPermissions, defaultOpenDialog, defaultSoundOpenDialog } from "../plugins/plugin-dialogs.js";
 import { ElectronPluginJsHost } from "../plugins/plugin-js-host.js";
 import { initializePluginService } from "../plugins/plugin-service.js";
+import { subscribePluginErrorNotices } from "../plugins/plugin-error-notices.js";
+import { createServerHealthMonitor } from "../providers/server-health-monitor.js";
+import { registerServerHealthMonitor } from "../providers/server-health-runtime.js";
+import { hostSecretsOwner, providerSecretKey } from "../providers/provider-service.js";
+import { PluginSecretsStore } from "../state/plugin-secrets.js";
 import { selectPetAssistantConversation, startPetAssistantHost } from "../assistant/pet-assistant-host.js";
 import { createV5ConversationStore } from "../assistant/v5-conversation-store.js";
 import {
@@ -578,6 +583,57 @@ if (!gotSingleInstanceLock) {
     const devPluginMode = roots.length > 0 || paths.length > 0;
     initializePluginPlatformSettings(app.getPath("userData"));
     const pluginCapabilities = createElectronPluginHostCapabilities(app.getPath("userData"));
+    const providerSecretsStore = new PluginSecretsStore(app.getPath("userData"));
+    const healthPollOverrideMs = Number(process.env.OPENPETS_SERVER_HEALTH_POLL_MS);
+    const serverHealthMonitor = createServerHealthMonitor({
+      getSettings: getPluginPlatformSettings,
+      getSecret: (secretRef) => providerSecretsStore.get(hostSecretsOwner, providerSecretKey(secretRef)),
+      ...(Number.isFinite(healthPollOverrideMs) && healthPollOverrideMs >= 5_000
+        ? { intervalMs: healthPollOverrideMs }
+        : {}),
+      onCloudAlert: (kind, snap) => {
+        info("app", "server health monitor transition", {
+          kind,
+          status: snap.status,
+          baseUrl: snap.baseUrl,
+          message: snap.message,
+        });
+        try {
+          applyExternalPetCloud(kind === "alert" ? "warning" : "done", {
+            durationMs: kind === "alert" ? 12_000 : 6_000,
+            onClick: () => openControlCenterWindow(),
+          });
+        } catch (error) {
+          debug("app", "server health cloud skipped", { error: error instanceof Error ? error.message : String(error) });
+        }
+      },
+      onSnapshotChanged: () => {
+        broadcastDashboardRefresh();
+      },
+    });
+    registerServerHealthMonitor(serverHealthMonitor);
+    const unsubscribePluginErrors = subscribePluginErrorNotices((notice) => {
+      warn("plugin", "plugin error notice recorded", {
+        pluginId: notice.pluginId,
+        title: notice.title,
+      });
+      try {
+        applyExternalPetCloud("error", {
+          durationMs: 12_000,
+          onClick: () => openControlCenterWindow("plugins"),
+        });
+      } catch (error) {
+        debug("plugin", "plugin error cloud skipped", { error: error instanceof Error ? error.message : String(error) });
+      }
+      broadcastPluginRecordsRefresh();
+      broadcastDashboardRefresh();
+    });
+    app.once("before-quit", () => {
+      serverHealthMonitor.stop();
+      registerServerHealthMonitor(null);
+      unsubscribePluginErrors();
+    });
+    serverHealthMonitor.start();
     initializePcGuardianService({
       userDataPath: app.getPath("userData"),
       folderPaths: {

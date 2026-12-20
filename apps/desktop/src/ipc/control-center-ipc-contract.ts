@@ -178,6 +178,28 @@ export type ControlCenterInstalledPet = InstalledPetState & {
   readonly edition?: string;
 };
 
+export type ControlCenterServerMonitorSnapshot = {
+  readonly enabled: boolean;
+  readonly intervalMs: number;
+  readonly status: "unconfigured" | "unknown" | "online" | "offline" | "auth-error";
+  readonly label: string;
+  readonly model?: string;
+  readonly baseUrl?: string;
+  readonly latencyMs?: number;
+  readonly message?: string;
+  readonly checkedAt?: number;
+};
+
+export type ControlCenterPluginErrorNotice = {
+  readonly id: string;
+  readonly pluginId: string;
+  readonly pluginName: string;
+  readonly title: string;
+  readonly message: string;
+  readonly technicalDetail?: string;
+  readonly createdAt: number;
+};
+
 export type ControlCenterPanelSummary = {
   readonly appVersion: string;
   readonly activity: {
@@ -196,6 +218,8 @@ export type ControlCenterPanelSummary = {
     readonly latencyMs?: number;
     readonly error?: string;
   };
+  readonly serverMonitor?: ControlCenterServerMonitorSnapshot;
+  readonly pluginErrors?: readonly ControlCenterPluginErrorNotice[];
 };
 
 export type ControlCenterPetsStateSnapshot = {
@@ -1738,6 +1762,22 @@ export interface ControlCenterInvokeMap {
     readonly args: readonly [];
     readonly result: ControlCenterPanelSummary;
   };
+  "openpets:check-server-health-now": {
+    readonly args: readonly [];
+    readonly result: ControlCenterServerMonitorSnapshot;
+  };
+  "openpets:set-server-health-monitor-enabled": {
+    readonly args: readonly [enabled: boolean];
+    readonly result: ControlCenterServerMonitorSnapshot;
+  };
+  "openpets:get-plugin-error-notices": {
+    readonly args: readonly [];
+    readonly result: readonly ControlCenterPluginErrorNotice[];
+  };
+  "openpets:dismiss-plugin-error-notice": {
+    readonly args: readonly [id: string];
+    readonly result: readonly ControlCenterPluginErrorNotice[];
+  };
   "openpets:local-ai-setup-probe": {
     readonly args: readonly [];
     readonly result: LocalAiSetupProbeResult;
@@ -2107,6 +2147,10 @@ export interface ControlCenterApi {
   readonly rotateRemoteClient: InvokeMethod<"openpets:remote-rotate-client">;
   readonly revokeRemoteClient: InvokeMethod<"openpets:remote-revoke-client">;
   readonly getPanelSummary: InvokeMethod<"openpets:get-panel-summary">;
+  readonly checkServerHealthNow: InvokeMethod<"openpets:check-server-health-now">;
+  readonly setServerHealthMonitorEnabled: InvokeMethod<"openpets:set-server-health-monitor-enabled">;
+  readonly getPluginErrorNotices: InvokeMethod<"openpets:get-plugin-error-notices">;
+  readonly dismissPluginErrorNotice: InvokeMethod<"openpets:dismiss-plugin-error-notice">;
   readonly probeLocalAiSetup: InvokeMethod<"openpets:local-ai-setup-probe">;
   readonly testLocalAiServer: InvokeMethod<"openpets:local-ai-setup-test-server">;
   readonly connectLocalAiProvider: InvokeMethod<"openpets:local-ai-setup-connect">;

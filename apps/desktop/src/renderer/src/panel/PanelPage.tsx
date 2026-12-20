@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   IconActivity,
+  IconAlertTriangle,
   IconArrowRight,
   IconBolt,
   IconCpu,
@@ -12,6 +13,7 @@ import {
   IconRefresh,
   IconShieldCheck,
   IconStar,
+  IconX,
 } from "@tabler/icons-react";
 
 import logoUrl from "../../../../assets/openpets-logo.webp";
@@ -41,6 +43,9 @@ import "./panel-page.css";
 export type PanelPageApi = Pick<
   ControlCenterApi,
   | "getPanelSummary"
+  | "checkServerHealthNow"
+  | "setServerHealthMonitorEnabled"
+  | "dismissPluginErrorNotice"
   | "getCompanions"
   | "getPetsState"
   | "getConversationHistory"
@@ -255,6 +260,8 @@ export function PanelPage({
   const installedPetsCount = petsState?.pets.installed.length ?? companions?.companions.length ?? 0;
 
   const brain = summary?.brain;
+  const serverMonitor = summary?.serverMonitor;
+  const pluginErrors = summary?.pluginErrors ?? [];
   const brainStatusClass = !brain?.configured ? "warn" : brain.connected ? "ok" : "off";
   const brainStatusLabel = !brain?.configured
     ? "Sin configurar"
@@ -531,7 +538,9 @@ export function PanelPage({
                   <div className="panel-status-copy">
                     <span className="panel-status-name">{brain?.label || "Strata (IA local)"}</span>
                     <span className="panel-status-detail">
-                      {brain?.model || brain?.baseUrl || "Configura tu servidor en Asistente > Proveedores"}
+                      {brain?.error
+                        ? brain.error
+                        : (brain?.model || brain?.baseUrl || "Configura tu servidor en Asistente > Proveedores")}
                     </span>
                   </div>
                 </div>
@@ -540,6 +549,51 @@ export function PanelPage({
                   {brainStatusLabel}
                 </span>
               </button>
+
+              <div
+                className="panel-status-row"
+                style={{ cursor: "default", flexDirection: "column", alignItems: "stretch", gap: 8 }}
+              >
+                <div className="panel-status-left">
+                  <span className="panel-status-icon"><IconActivity /></span>
+                  <div className="panel-status-copy">
+                    <span className="panel-status-name">Monitor «Estado del servidor» (/health)</span>
+                    <span className="panel-status-detail">
+                      {serverMonitor?.enabled === false
+                        ? "Pausado — no mostrará nubecitas ⚠ / ✓ sobre Chibi."
+                        : serverMonitor?.checkedAt
+                          ? `Última comprobación: ${formatDateTime(serverMonitor.checkedAt, locale)} · Avisos ⚠ / ✓ cada ${Math.max(1, Math.round(serverMonitor.intervalMs / 60_000))} min`
+                          : "Comprueba /health automáticamente y avisa con ⚠ o ✓ sobre Chibi."}
+                    </span>
+                  </div>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6 }}>
+                  <Button
+                    variant="secondary"
+                    size="compact"
+                    disabled={refreshing}
+                    onClick={() => {
+                      void api.checkServerHealthNow()
+                        .then(() => loadAll(true))
+                        .catch(() => undefined);
+                    }}
+                  >
+                    Comprobar
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="compact"
+                    onClick={() => {
+                      const nextEnabled = serverMonitor?.enabled === false;
+                      void api.setServerHealthMonitorEnabled(nextEnabled)
+                        .then(() => loadAll(false))
+                        .catch(() => undefined);
+                    }}
+                  >
+                    {serverMonitor?.enabled === false ? "Activar" : "Pausar"}
+                  </Button>
+                </div>
+              </div>
 
               <button
                 type="button"
@@ -594,9 +648,61 @@ export function PanelPage({
               </button>
             </div>
 
+            {pluginErrors.length > 0 && (
+              <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 12, fontWeight: 700, color: "#fca5a5" }}>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <IconAlertTriangle size={14} />
+                    Avisos de plugins ({pluginErrors.length})
+                  </span>
+                  <button
+                    type="button"
+                    className="panel-link-btn"
+                    onClick={() => onNavigate("plugins")}
+                  >
+                    Ver en Plugins
+                  </button>
+                </div>
+                {pluginErrors.slice(0, 3).map((notice) => (
+                  <div
+                    key={notice.id}
+                    style={{
+                      background: "rgba(239, 68, 68, 0.12)",
+                      border: "1px solid rgba(248, 113, 113, 0.35)",
+                      borderRadius: 10,
+                      padding: "10px 12px",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "flex-start",
+                      gap: 10,
+                    }}
+                  >
+                    <div style={{ fontSize: 12.5, lineHeight: 1.4 }}>
+                      <div style={{ fontWeight: 700, color: "#fecaca" }}>
+                        {notice.pluginName} · {notice.title}
+                      </div>
+                      <div style={{ marginTop: 2 }}>{notice.message}</div>
+                    </div>
+                    <button
+                      type="button"
+                      className="cc-icon-button"
+                      aria-label="Descartar aviso"
+                      onClick={() => {
+                        void api.dismissPluginErrorNotice(notice.id)
+                          .then(() => loadAll(false))
+                          .catch(() => undefined);
+                      }}
+                    >
+                      <IconX size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div className="panel-version-foot">
               <span>VERSIÓN</span>
-              <strong>Chibi Desk v0.1.0</strong>
+              <strong>Chibi Desk v0.2.0</strong>
             </div>
           </section>
         </div>
