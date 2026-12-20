@@ -37,6 +37,7 @@ import {
 } from "./plugin-manifest.js";
 import { getMarketplacePlugin, getMarketplacePlugins, type MarketplaceQuery } from "./plugin-marketplace.js";
 import { resolveSafePluginInstallDir } from "./plugin-package.js";
+import { recordPluginErrorNotice } from "./plugin-error-notices.js";
 import type { PluginPetApi } from "./plugin-pet-api.js";
 import { PluginRuntime, type PluginRuntimeOptions, type PluginRuntimeScheduler } from "./plugin-runtime.js";
 import {
@@ -189,7 +190,17 @@ export class PluginService {
         logger: options.runtimeLogger && throttleRepeatedPluginFailures(options.runtimeLogger),
         capabilities: options.capabilities,
         onPluginRuntimeError: options.onPluginRuntimeError,
-        onPluginStateChanged: options.onPluginStateChanged,
+        onPluginStateChanged: (pluginId) => {
+          const rec = this.stateStore.getRecord(pluginId);
+          if (rec?.brokenReason) {
+            recordPluginErrorNotice({
+              pluginId,
+              pluginName: this.#formatPluginIdLabel(rec.id),
+              rawError: rec.brokenReason,
+            });
+          }
+          options.onPluginStateChanged?.(pluginId);
+        },
         onPluginOverviewChanged: options.onPluginOverviewChanged,
       });
     }
@@ -331,7 +342,11 @@ export class PluginService {
     if (!record) return this.#error("Plugin is not installed.");
     await ensurePluginLocales(id, record.installPath).catch(() => undefined);
     try { await this.runtime.executeCommand(id, commandId, args); }
-    catch (error) { return this.#error(safeCommandError(error, id)); }
+    catch (error) {
+      const safe = safeCommandError(error, id);
+      const notice = recordPluginErrorNotice({ pluginId: id, pluginName: await this.#pluginDisplayName(record), rawError: safe });
+      return this.#error(notice.message);
+    }
     return { ok: true, snapshot: await this.getSnapshot() };
   }
 
@@ -355,9 +370,11 @@ export class PluginService {
     try {
       await this.runtime.executeOverviewAction(id, actionId);
     } catch (error) {
+      const safe = safeCommandError(error, id);
+      const notice = recordPluginErrorNotice({ pluginId: id, pluginName: await this.#pluginDisplayName(record), rawError: safe });
       return {
         ok: false,
-        error: safeCommandError(error, id),
+        error: notice.message,
         overview: this.getPluginOverview(id),
         snapshot: await this.getSnapshot(),
       };
@@ -367,6 +384,24 @@ export class PluginService {
       overview: this.getPluginOverview(id),
       snapshot: await this.getSnapshot(),
     };
+  }
+
+  #formatPluginIdLabel(pluginId: string): string {
+    return pluginId
+      .replace(/^openpets\./i, "")
+      .split(/[-_.]+/)
+      .filter(Boolean)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(" ") || pluginId;
+  }
+
+  async #pluginDisplayName(record: PluginStateRecord): Promise<string> {
+    try {
+      const manifest = await this.#readManifest(record);
+      return manifest?.name || this.#formatPluginIdLabel(record.id);
+    } catch {
+      return this.#formatPluginIdLabel(record.id);
+    }
   }
 
   /** Host-internal assistant discovery; not exposed through plugin SDK routes. */

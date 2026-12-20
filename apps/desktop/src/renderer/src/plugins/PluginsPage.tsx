@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { IconChevronRight, IconFolderOpen, IconRotateClockwise } from "@tabler/icons-react";
+import { IconAlertTriangle, IconChevronRight, IconFolderOpen, IconRotateClockwise, IconX } from "@tabler/icons-react";
 
-import type { ControlCenterApi } from "../../../ipc/control-center-ipc-contract.js";
+import type { ControlCenterApi, ControlCenterPluginErrorNotice } from "../../../ipc/control-center-ipc-contract.js";
 import { MarketplaceBrowser, type MarketplaceBrowseFilters } from "../components/MarketplaceBrowser.js";
 import { Button } from "../components/ui/Button.js";
 import { useTransientToast } from "../hooks/useTransientToast.js";
@@ -27,6 +27,8 @@ import "./plugins-page.css";
 export type PluginsPageApi = Pick<
   ControlCenterApi,
   | "getPluginsSnapshot"
+  | "getPluginErrorNotices"
+  | "dismissPluginErrorNotice"
   | "setInspectedPluginId"
   | "onPluginsRefresh"
   | "onPluginOverviewChanged"
@@ -112,6 +114,7 @@ export function PluginsPage({
     else clearMessage();
   };
   const [error, setError] = useState("");
+  const [errorNotices, setErrorNotices] = useState<readonly ControlCenterPluginErrorNotice[]>([]);
   const tabChosen = useRef(false);
   const handledDeepLinkSeq = useRef(0);
   const onDeepLinkHandledRef = useRef(onDeepLinkHandled);
@@ -142,8 +145,12 @@ export function PluginsPage({
 
   async function load(clearError = true) {
     if (clearError) setError("");
-    const next = await api.getPluginsSnapshot();
+    const [next, notices] = await Promise.all([
+      api.getPluginsSnapshot(),
+      api.getPluginErrorNotices().catch(() => [] as readonly ControlCenterPluginErrorNotice[]),
+    ]);
     setSnapshot(next);
+    setErrorNotices(notices);
     if (!tabChosen.current) {
       tabChosen.current = true;
       setTab(next.plugins.length > 0 ? "installed" : "browse");
@@ -319,6 +326,62 @@ export function PluginsPage({
 
       {error && <PageNotice tone="error" onDismiss={() => setError("")}>{error}</PageNotice>}
       {message && <PageNotice tone="success">{message}</PageNotice>}
+
+      {errorNotices.length > 0 && (
+        <section
+          aria-label="Errores recientes de plugins"
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 8,
+            marginBottom: 14,
+          }}
+        >
+          {errorNotices.map((notice) => (
+            <div
+              key={notice.id}
+              role="alert"
+              style={{
+                background: "rgba(239, 68, 68, 0.12)",
+                border: "1px solid rgba(248, 113, 113, 0.4)",
+                borderRadius: 12,
+                padding: "12px 14px",
+                display: "flex",
+                alignItems: "flex-start",
+                justifyContent: "space-between",
+                gap: 12,
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+                <IconAlertTriangle size={18} style={{ color: "#f87171", flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                <div style={{ fontSize: 13, lineHeight: 1.45 }}>
+                  <div style={{ fontWeight: 700, color: "#fecaca" }}>
+                    {notice.pluginName} — {notice.title}
+                  </div>
+                  <div style={{ marginTop: 2 }}>{notice.message}</div>
+                  {notice.technicalDetail && (
+                    <div style={{ marginTop: 4, fontSize: 11.5, opacity: 0.78 }}>
+                      Detalle técnico: <code>{notice.technicalDetail}</code>
+                    </div>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="cc-icon-button"
+                aria-label="Descartar error"
+                onClick={() => {
+                  void api.dismissPluginErrorNotice(notice.id)
+                    .then((remaining) => setErrorNotices(remaining))
+                    .catch(() => setErrorNotices((prev) => prev.filter((item) => item.id !== notice.id)));
+                }}
+              >
+                <IconX size={15} />
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
 
       <PageTabs
         label={t("cc.plugins.title")}
