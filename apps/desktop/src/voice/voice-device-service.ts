@@ -12,8 +12,8 @@ import {
 } from "./voice-device-resolver.js";
 
 export const VOICE_MEDIA_PARTITION = "persist:openpets-voice-media";
-export const VOICE_DEVICE_ENUMERATION_TIMEOUT_MS = 2_000;
-export const VOICE_OUTPUT_PROBE_TIMEOUT_MS = 2_000;
+export const VOICE_DEVICE_ENUMERATION_TIMEOUT_MS = 8_000;
+export const VOICE_OUTPUT_PROBE_TIMEOUT_MS = 8_000;
 
 export type VoiceOutputSelectionStatus = "supported" | "unsupported" | "unavailable";
 

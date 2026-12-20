@@ -91,9 +91,22 @@ export function VoiceInputSettingsSection({
     stopMicTest();
     try {
       const preferredId = voiceDevices?.preferredInputDeviceId ?? null;
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: preferredId ? { deviceId: { ideal: preferredId } } : true,
-      });
+      const preferredLabel = preferredId
+        ? voiceDevices?.input.devices.find((d) => d.deviceId === preferredId)?.label?.trim() ?? ""
+        : "";
+      let stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (preferredLabel) {
+        const localDevices = await navigator.mediaDevices.enumerateDevices();
+        const match = localDevices.find(
+          (d) => d.kind === "audioinput" && d.label.trim().toLowerCase() === preferredLabel.toLowerCase(),
+        );
+        if (match?.deviceId) {
+          for (const track of stream.getTracks()) track.stop();
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: { deviceId: { exact: match.deviceId } },
+          });
+        }
+      }
       const AudioCtx = window.AudioContext;
       const ctx = new AudioCtx();
       const source = ctx.createMediaStreamSource(stream);

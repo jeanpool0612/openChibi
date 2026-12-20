@@ -7,6 +7,7 @@ import { VOICE_DEVICE_ENUMERATION_TIMEOUT_MS, VOICE_MEDIA_PARTITION, VOICE_OUTPU
 import type { VoiceDeviceDescription } from "./voice-device-resolver.js";
 import { isVoiceMediaPermissionAllowed } from "./voice-device-permissions.js";
 import { createHardenedBrowserWindow } from "../shared/window-factory.js";
+import { warn } from "../shared/logger.js";
 
 let configuredSession: Session | null = null;
 let captureUrls: readonly string[] | null = null;
@@ -30,14 +31,15 @@ export function getVoiceMediaSession(): Session {
      ));
    });
    voiceSession.setPermissionCheckHandler((contents, permission, _origin, details) => {
+     const url = contents?.getURL() || (typeof details?.requestingUrl === "string" ? details.requestingUrl : "");
      return isVoiceMediaPermissionAllowed(
        permission as string,
-       contents?.getURL() ?? "",
+       url,
        details,
        captureUrls ?? [],
        speakerSelectionUrls ?? [],
      );
-  });
+   });
   configuredSession = voiceSession;
   return voiceSession;
 }
@@ -87,9 +89,32 @@ export async function enumerateTrustedVoiceDevices(signal?: AbortSignal): Promis
   try {
     const operation = (async () => {
       await window.loadFile(htmlPath);
-      return await window.webContents.executeJavaScript("navigator.mediaDevices.enumerateDevices().then((devices) => devices.map(({ deviceId, kind, label }) => ({ deviceId, kind, label })))", true) as readonly VoiceDeviceDescription[];
+      const script = `(async () => {
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== "function") return [];
+        const readList = async () => (await navigator.mediaDevices.enumerateDevices()).map(({ deviceId, kind, label }) => ({ deviceId, kind, label }));
+        let list = await readList();
+        const needsUnlock = list.length === 0 || list.some((d) => (d.kind === "audioinput" || d.kind === "audiooutput") && (!d.deviceId || !d.label));
+        if (needsUnlock && typeof navigator.mediaDevices.getUserMedia === "function") {
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            for (const track of stream.getTracks()) track.stop();
+            list = await readList();
+          } catch (error) {
+            void error;
+          }
+        }
+        return list;
+      })()`;
+      return await window.webContents.executeJavaScript(script, true) as readonly VoiceDeviceDescription[];
     })();
     return await raceWithAbortAndDeadline(operation, signal, VOICE_DEVICE_ENUMERATION_TIMEOUT_MS);
+  } catch (error) {
+    if (!signal?.aborted) {
+      warn("voice", "voice device enumeration failed", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+    throw error;
   } finally {
     if (!window.isDestroyed()) window.destroy();
   }
