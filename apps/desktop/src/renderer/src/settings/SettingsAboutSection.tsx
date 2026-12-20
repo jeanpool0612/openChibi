@@ -11,7 +11,7 @@ export function SettingsAboutSection({
   readonly version?: string;
   readonly portableActive?: boolean;
 }) {
-  const coreLabel = version ? ` (núcleo OpenPets ${version})` : "";
+  const appVersionLabel = version ? `v${version}` : "v0.2.0";
   const modeLabel = portableActive ? " · Modo portable" : "";
 
   return (
@@ -21,7 +21,7 @@ export function SettingsAboutSection({
     >
       <SettingRow
         label="Chibi Desk"
-        description={`Versión v0.2.0${coreLabel}${modeLabel} · Creado por Jeanpool Figueroa (Chibi Games)`}
+        description={`Versión ${appVersionLabel} (núcleo OpenPets 5.0.0)${modeLabel} · Creado por Jeanpool Figueroa (Chibi Games)`}
         control={(
           <img
             src={logoUrl}
