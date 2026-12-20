@@ -1,7 +1,7 @@
 ; Chibi Desk — Personalización del instalador NSIS (Chibi Games)
 
 !macro customHeader
-  BrandingText "Chibi Desk v0.1.0 · Chibi Games"
+  BrandingText "Chibi Desk v${VERSION} · Chibi Games"
 !macroend
 
 !macro customWelcomePage
@@ -61,7 +61,7 @@
 
 !macro customInstall
   WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" "Publisher" "Chibi Games"
-  WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" "DisplayVersion" "0.1.0"
+  WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" "HelpLink" "https://github.com/jeanpool0612"
   WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" "URLInfoAbout" "https://github.com/jeanpool0612/openChibi"
   WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" "URLUpdateInfo" "https://github.com/jeanpool0612/openChibi/releases"
