@@ -10,6 +10,7 @@ import {
   IconRefresh,
   IconServer,
   IconSparkles,
+  IconWorld,
   IconX,
 } from "@tabler/icons-react";
 
@@ -166,6 +167,15 @@ export function LocalAiSetupModal({
     } finally {
       setConnecting(false);
     }
+  }
+
+  function selectTailscaleEndpoint(url: string, model?: string): void {
+    setServerUrl(url);
+    setServerModel(model ?? "");
+    setServerModels(model ? [model] : []);
+    setServerError("");
+    setChooseMode("server");
+    setStep("choose");
   }
 
   async function handleTestServer(): Promise<void> {
@@ -347,6 +357,62 @@ export function LocalAiSetupModal({
                     </div>
                   )}
 
+                  {probe.tailscale?.installed && (
+                    <div className={`local-ai-card ${probe.tailscale.connected ? "highlight" : ""}`}>
+                      <div className="local-ai-card-head">
+                        <span className="local-ai-card-title">
+                          <IconWorld size={16} />
+                          Tailscale (acceso fuera de casa)
+                        </span>
+                        <span className={`local-ai-badge ${probe.tailscale.connected ? "ok" : "subtle"}`}>
+                          {probe.tailscale.connected ? "Conectado" : "Desconectado"}
+                        </span>
+                      </div>
+                      {probe.tailscale.connected ? (
+                        <>
+                          <p className="local-ai-model-desc" style={{ margin: 0 }}>
+                            Usa la dirección <code>100.x.x.x</code> de tu servidor en Tailscale para que Chibi siga funcionando aunque salgas de casa.
+                            {probe.tailscale.selfIp ? ` Tu IP actual: ${probe.tailscale.selfIp}.` : ""}
+                          </p>
+                          {probe.tailscale.peers.filter((peer) => peer.online).slice(0, 4).map((peer) => (
+                            <div key={peer.ip} className="local-ai-model-option">
+                              <div className="local-ai-model-copy">
+                                <div className="local-ai-model-title">
+                                  <span>{peer.hostName}</span>
+                                  <span className="local-ai-badge subtle">{peer.ip}</span>
+                                  {peer.detectedServices.length > 0 && (
+                                    <span className="local-ai-badge ok">IA detectada</span>
+                                  )}
+                                </div>
+                                <div className="local-ai-model-desc">
+                                  {peer.detectedServices.length > 0
+                                    ? peer.detectedServices.map((svc) => svc.label).join(" · ")
+                                    : `Disponible en tu red Tailscale (${peer.ip})`}
+                                </div>
+                              </div>
+                              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                                <Button
+                                  variant="primary"
+                                  size="compact"
+                                  onClick={() => selectTailscaleEndpoint(
+                                    peer.detectedServices[0]?.baseUrl ?? `http://${peer.ip}:8080/v1`,
+                                    peer.detectedServices[0]?.models[0],
+                                  )}
+                                >
+                                  Usar {peer.ip}
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                        </>
+                      ) : (
+                        <p className="local-ai-model-desc" style={{ margin: 0 }}>
+                          Tailscale está instalado pero inactivo. Conéctalo si quieres usar tu servidor <code>100.x.x.x</code> fuera de casa.
+                        </p>
+                      )}
+                    </div>
+                  )}
+
                   <div className="local-ai-hw-grid">
                     <div className="local-ai-hw-card">
                       <span className="local-ai-hw-label">GPU / VRAM</span>
@@ -460,6 +526,37 @@ export function LocalAiSetupModal({
                 </>
               ) : (
                 <div className="local-ai-card">
+                  {probe.tailscale?.installed && probe.tailscale.connected && (
+                    <div className="local-ai-notice ok" style={{ marginBottom: 10 }}>
+                      <div style={{ fontWeight: 600, marginBottom: 4 }}>
+                        Tailscale detectado: conecta con tu servidor <code>100.x.x.x</code> para usarlo también fuera de casa
+                      </div>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                        {probe.tailscale.peers.filter((peer) => peer.online).slice(0, 4).map((peer) => (
+                          <Button
+                            key={peer.ip}
+                            variant="secondary"
+                            size="compact"
+                            onClick={() => selectTailscaleEndpoint(
+                              peer.detectedServices[0]?.baseUrl ?? `http://${peer.ip}:8080/v1`,
+                              peer.detectedServices[0]?.models[0],
+                            )}
+                          >
+                            {peer.hostName} ({peer.ip}:8080)
+                          </Button>
+                        ))}
+                        {probe.tailscale.peers.filter((peer) => peer.online).length === 0 && probe.tailscale.selfIp && (
+                          <Button
+                            variant="secondary"
+                            size="compact"
+                            onClick={() => selectTailscaleEndpoint(`http://${probe.tailscale!.selfIp}:8080/v1`)}
+                          >
+                            Usar {probe.tailscale.selfIp}:8080
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  )}
                   <div className="local-ai-form-row">
                     <label htmlFor="local-ai-server-url">URL base del servidor (compatible OpenAI)</label>
                     <div className="local-ai-inline-row">

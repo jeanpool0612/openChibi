@@ -1,5 +1,5 @@
 import { execFile, spawn, type ChildProcess } from "node:child_process";
-import { statfsSync } from "node:fs";
+import { existsSync, statfsSync } from "node:fs";
 import { homedir, totalmem } from "node:os";
 import { parse } from "node:path";
 import { promisify } from "node:util";
@@ -8,6 +8,7 @@ import {
   buildHardwareRecommendation,
   checkDiskSpaceForDownload,
   compareSemverLoose,
+  parseTailscaleStatusJson,
   RECOMMENDED_MIN_STRATA_VERSION,
   type DetectedLocalService,
   type HardwareProfile,
@@ -17,6 +18,7 @@ import {
   type LocalAiServerTestResult,
   type LocalAiSetupProbeResult,
   type LocalAiSetupProgress,
+  type TailscaleStatusInfo,
 } from "./local-ai-setup-contract.js";
 import { debug, info, warn } from "../shared/logger.js";
 import { hostSecretsOwner, providerSecretKey } from "../providers/provider-service.js";
@@ -38,6 +40,7 @@ export interface LocalAiSetupServiceDeps {
   readonly onNotifyErrorCloud?: (message: string) => void;
   readonly detectHardware?: () => Promise<HardwareProfile>;
   readonly detectInstalledClis?: () => Promise<InstalledLocalAiClis>;
+  readonly detectTailscale?: () => Promise<TailscaleStatusInfo>;
 }
 
 function normalizeBaseUrl(raw: string): string {
@@ -277,6 +280,119 @@ async function readStrataVersion(): Promise<string | undefined> {
   }
 }
 
+const TAILSCALE_PEER_PROBE_TIMEOUT_MS = 1_200;
+const TAILSCALE_MAX_PROBED_PEERS = 4;
+
+async function probeTailscalePeerAiServices(
+  ip: string,
+  hostName: string,
+  fetchImpl: typeof fetch,
+): Promise<readonly DetectedLocalService[]> {
+  const results = await Promise.all([
+    (async (): Promise<DetectedLocalService | null> => {
+      try {
+        const res = await fetchImpl(`http://${ip}:8080/health`, {
+          method: "GET",
+          signal: AbortSignal.timeout(TAILSCALE_PEER_PROBE_TIMEOUT_MS),
+        });
+        if (!res.ok) return null;
+        return {
+          engine: "strata",
+          label: `Strata en ${hostName} (${ip}:8080)`,
+          baseUrl: `http://${ip}:8080/v1`,
+          healthUrl: `http://${ip}:8080/health`,
+          models: [],
+        };
+      } catch {
+        return null;
+      }
+    })(),
+    (async (): Promise<DetectedLocalService | null> => {
+      try {
+        const res = await fetchImpl(`http://${ip}:11434/api/tags`, {
+          method: "GET",
+          signal: AbortSignal.timeout(TAILSCALE_PEER_PROBE_TIMEOUT_MS),
+        });
+        if (!res.ok) return null;
+        const models = parseOllamaTagNames(await res.json().catch(() => null));
+        return {
+          engine: "ollama",
+          label: `Ollama en ${hostName} (${ip}:11434)`,
+          baseUrl: `http://${ip}:11434/v1`,
+          healthUrl: `http://${ip}:11434/api/tags`,
+          models,
+        };
+      } catch {
+        return null;
+      }
+    })(),
+  ]);
+  return results.filter((entry): entry is DetectedLocalService => entry !== null);
+}
+
+function findTailscaleExecutable(): string | null {
+  if (process.platform === "win32") {
+    const candidates = [
+      "C:\\Program Files\\Tailscale\\tailscale.exe",
+      "C:\\Program Files (x86)\\Tailscale\\tailscale.exe",
+    ];
+    for (const candidate of candidates) {
+      if (existsSync(candidate)) return candidate;
+    }
+  }
+  return null;
+}
+
+export async function detectTailscaleStatus(
+  fetchImpl: typeof fetch = globalThis.fetch,
+): Promise<TailscaleStatusInfo> {
+  const mockJson = process.env.OPENPETS_TAILSCALE_MOCK_JSON?.trim();
+  if (mockJson) {
+    return parseTailscaleStatusJson(mockJson);
+  }
+
+  let executable = findTailscaleExecutable();
+  if (!executable && await commandExists("tailscale")) {
+    executable = "tailscale";
+  }
+  if (!executable) {
+    return { installed: false, connected: false, peers: [] };
+  }
+
+  let rawJson = "";
+  try {
+    const { stdout } = await execFileAsync(executable, ["status", "--json"], {
+      timeout: 2_500,
+      windowsHide: true,
+    });
+    rawJson = stdout;
+  } catch {
+    return { installed: true, connected: false, peers: [] };
+  }
+
+  const parsed = parseTailscaleStatusJson(rawJson);
+  if (!parsed.connected || parsed.peers.length === 0) {
+    return parsed;
+  }
+
+  const onlinePeers = parsed.peers.filter((peer) => peer.online).slice(0, TAILSCALE_MAX_PROBED_PEERS);
+  const probedByIp = new Map<string, readonly DetectedLocalService[]>();
+  await Promise.all(
+    onlinePeers.map(async (peer) => {
+      const detected = await probeTailscalePeerAiServices(peer.ip, peer.hostName, fetchImpl);
+      if (detected.length > 0) probedByIp.set(peer.ip, detected);
+    }),
+  );
+
+  return {
+    ...parsed,
+    peers: parsed.peers.map((peer) => ({
+      ...peer,
+      detectedServices: probedByIp.get(peer.ip) ?? [],
+    })),
+  };
+}
+
 export async function detectInstalledLocalAiClis(): Promise<InstalledLocalAiClis> {
   const [winget, ollama, strata] = await Promise.all([
     commandExists("winget"),
@@ -334,6 +450,7 @@ export class LocalAiSetupService {
   readonly #onNotifyErrorCloud?: (message: string) => void;
   readonly #detectHardware: () => Promise<HardwareProfile>;
   readonly #detectClis: () => Promise<InstalledLocalAiClis>;
+  readonly #detectTailscale: () => Promise<TailscaleStatusInfo>;
 
   #activeAbort: AbortController | null = null;
   #activeChild: ChildProcess | null = null;
@@ -348,6 +465,7 @@ export class LocalAiSetupService {
     this.#onNotifyErrorCloud = deps.onNotifyErrorCloud;
     this.#detectHardware = deps.detectHardware ?? detectSystemHardware;
     this.#detectClis = deps.detectInstalledClis ?? detectInstalledLocalAiClis;
+    this.#detectTailscale = deps.detectTailscale ?? (() => detectTailscaleStatus(this.#fetchImpl));
   }
 
   getLastProgress(): LocalAiSetupProgress {
@@ -360,10 +478,11 @@ export class LocalAiSetupService {
   }
 
   async probeEnvironment(): Promise<LocalAiSetupProbeResult> {
-    const [hardware, detectedServices, installedClis] = await Promise.all([
+    const [hardware, detectedServices, installedClis, tailscale] = await Promise.all([
       this.#detectHardware(),
       detectRunningLocalServices(this.#fetchImpl),
       this.#detectClis(),
+      this.#detectTailscale().catch((): TailscaleStatusInfo => ({ installed: false, connected: false, peers: [] })),
     ]);
     const recommendation = buildHardwareRecommendation(hardware);
     const platform = getPluginPlatformSettings();
@@ -373,6 +492,7 @@ export class LocalAiSetupService {
       detectedServices,
       recommendation,
       installedClis,
+      tailscale,
       hasConfiguredBrain,
       onboardingCompleted: isOnboardingCompleted(),
     };

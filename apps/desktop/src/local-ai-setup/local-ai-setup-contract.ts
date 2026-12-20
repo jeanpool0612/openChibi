@@ -45,11 +45,91 @@ export interface LocalAiRecommendation {
   readonly options: readonly RecommendedModelOption[];
 }
 
+export interface TailscalePeerService {
+  readonly hostName: string;
+  readonly dnsName?: string;
+  readonly ip: string;
+  readonly online: boolean;
+  readonly detectedServices: readonly DetectedLocalService[];
+}
+
+export interface TailscaleStatusInfo {
+  readonly installed: boolean;
+  readonly connected: boolean;
+  readonly selfIp?: string;
+  readonly selfHostName?: string;
+  readonly peers: readonly TailscalePeerService[];
+}
+
+function pickTailscaleIpv4(ips: unknown): string | undefined {
+  if (!Array.isArray(ips)) return undefined;
+  const strings = ips.filter((entry): entry is string => typeof entry === "string");
+  return strings.find((ip) => /^100\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(ip.trim()))?.trim();
+}
+
+export function parseTailscaleStatusJson(rawJson: string): TailscaleStatusInfo {
+  try {
+    const parsed = JSON.parse(rawJson) as Record<string, unknown>;
+    const backendState = typeof parsed.BackendState === "string" ? parsed.BackendState : "";
+    const connected = backendState === "Running";
+    const selfRecord = parsed.Self && typeof parsed.Self === "object"
+      ? (parsed.Self as Record<string, unknown>)
+      : undefined;
+    const selfIp = pickTailscaleIpv4(selfRecord?.TailscaleIPs);
+    const selfHostName = typeof selfRecord?.HostName === "string" && selfRecord.HostName.trim()
+      ? selfRecord.HostName.trim()
+      : undefined;
+
+    const peers: TailscalePeerService[] = [];
+    const peerMap = parsed.Peer && typeof parsed.Peer === "object"
+      ? (parsed.Peer as Record<string, unknown>)
+      : undefined;
+    if (peerMap) {
+      for (const value of Object.values(peerMap)) {
+        if (!value || typeof value !== "object") continue;
+        const peer = value as Record<string, unknown>;
+        const ip = pickTailscaleIpv4(peer.TailscaleIPs);
+        if (!ip) continue;
+        const hostName = (typeof peer.HostName === "string" && peer.HostName.trim())
+          ? peer.HostName.trim()
+          : ip;
+        const dnsName = typeof peer.DNSName === "string" && peer.DNSName.trim()
+          ? peer.DNSName.trim().replace(/\.$/, "")
+          : undefined;
+        peers.push({
+          hostName,
+          ...(dnsName ? { dnsName } : {}),
+          ip,
+          online: Boolean(peer.Online),
+          detectedServices: [],
+        });
+      }
+    }
+
+    peers.sort((a, b) => Number(b.online) - Number(a.online) || a.hostName.localeCompare(b.hostName));
+
+    return {
+      installed: true,
+      connected,
+      ...(selfIp ? { selfIp } : {}),
+      ...(selfHostName ? { selfHostName } : {}),
+      peers,
+    };
+  } catch {
+    return {
+      installed: true,
+      connected: false,
+      peers: [],
+    };
+  }
+}
+
 export interface LocalAiSetupProbeResult {
   readonly hardware: HardwareProfile;
   readonly detectedServices: readonly DetectedLocalService[];
   readonly recommendation: LocalAiRecommendation;
   readonly installedClis: InstalledLocalAiClis;
+  readonly tailscale?: TailscaleStatusInfo;
   readonly hasConfiguredBrain: boolean;
   readonly onboardingCompleted: boolean;
 }
