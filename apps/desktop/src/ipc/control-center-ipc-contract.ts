@@ -141,6 +141,11 @@ import type {
   VoiceInputResolution,
   VoiceOutputResolution,
 } from "../voice/voice-device-resolver.js";
+import type {
+  LocalWhisperInstallInput,
+  LocalWhisperProbeResult,
+  LocalWhisperProgress,
+} from "../voice/local-whisper-contract.js";
 
 // ---------------------------------------------------------------------------
 // Shared Control Center IPC wire types (zero Node or Electron imports)
@@ -356,6 +361,9 @@ export type ControlCenterSettingsPreferences = Pick<
   | "appUpdateChannel"
   | "petWindowDiagnosticsEnabled"
   | "idleSleepMinutes"
+  | "voiceInputLanguage"
+  | "voiceAutoSend"
+  | "voiceSpokenRepliesEnabled"
 > & {
   readonly locale?: LocalePreference;
 };
@@ -393,6 +401,9 @@ export type ControlCenterPreferencePatch = {
   readonly appUpdateChannel?: AppUpdateChannel;
   readonly petWindowDiagnosticsEnabled?: boolean;
   readonly idleSleepMinutes?: OpenPetsStateV1["preferences"]["idleSleepMinutes"];
+  readonly voiceInputLanguage?: OpenPetsStateV1["preferences"]["voiceInputLanguage"];
+  readonly voiceAutoSend?: boolean;
+  readonly voiceSpokenRepliesEnabled?: boolean;
 };
 
 export type ControlCenterSettingsStateSnapshot = {
@@ -1874,6 +1885,26 @@ export interface ControlCenterInvokeMap {
     readonly args: readonly [filePath: string];
     readonly result: { readonly ok: boolean };
   };
+  "openpets:local-whisper-probe": {
+    readonly args: readonly [];
+    readonly result: LocalWhisperProbeResult;
+  };
+  "openpets:local-whisper-install": {
+    readonly args: readonly [input: LocalWhisperInstallInput];
+    readonly result: LocalWhisperProgress;
+  };
+  "openpets:local-whisper-cancel": {
+    readonly args: readonly [];
+    readonly result: { readonly ok: boolean };
+  };
+  "openpets:local-whisper-start": {
+    readonly args: readonly [];
+    readonly result: LocalWhisperProbeResult;
+  };
+  "openpets:local-whisper-stop": {
+    readonly args: readonly [];
+    readonly result: LocalWhisperProbeResult;
+  };
 }
 
 export type ControlCenterInvokeChannel = keyof ControlCenterInvokeMap;
@@ -1900,6 +1931,7 @@ export interface ControlCenterEventMap {
   "openpets:update-status-changed": readonly [status: UpdateStatus];
   "openpets:guardian-snapshot-changed": readonly [snapshot: GuardianSnapshot];
   "openpets:local-ai-setup-progress": readonly [progress: LocalAiSetupProgress];
+  "openpets:local-whisper-progress": readonly [progress: LocalWhisperProgress];
 }
 
 export type ControlCenterEventChannel = keyof ControlCenterEventMap;
@@ -2159,6 +2191,12 @@ export interface ControlCenterApi {
   readonly cancelLocalAiInstall: InvokeMethod<"openpets:local-ai-setup-cancel">;
   readonly dismissLocalAiSetup: InvokeMethod<"openpets:local-ai-setup-dismiss">;
   readonly onLocalAiSetupProgress: EventSubscriber<"openpets:local-ai-setup-progress">;
+  readonly probeLocalWhisper: InvokeMethod<"openpets:local-whisper-probe">;
+  readonly installLocalWhisper: InvokeMethod<"openpets:local-whisper-install">;
+  readonly cancelLocalWhisper: InvokeMethod<"openpets:local-whisper-cancel">;
+  readonly startLocalWhisper: InvokeMethod<"openpets:local-whisper-start">;
+  readonly stopLocalWhisper: InvokeMethod<"openpets:local-whisper-stop">;
+  readonly onLocalWhisperProgress: EventSubscriber<"openpets:local-whisper-progress">;
   readonly getGuardianSnapshot: InvokeMethod<"openpets:guardian-snapshot">;
   readonly updateGuardianSettings: InvokeMethod<"openpets:guardian-update-settings">;
   readonly runGuardianScan: InvokeMethod<"openpets:guardian-scan">;

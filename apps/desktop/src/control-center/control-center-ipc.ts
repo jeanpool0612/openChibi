@@ -96,6 +96,11 @@ import { getUpdateCoordinator } from "../updates/update-coordinator.js";
 import { createInitialUnifiedUpdateSnapshot } from "../updates/update-coordinator-core.js";
 import { isWhatsNewPreviewEnabled, whatsNewEntries } from "../updates/whats-new.js";
 import { getSharedVoiceDeviceService } from "../voice/voice-device-service.js";
+import {
+  getLocalWhisperService,
+  setLocalWhisperConfiguredCallback,
+  subscribeLocalWhisperProgress,
+} from "../voice/local-whisper-runtime.js";
 import { installControlCenterAgentSetupIpcHandlers } from "./control-center-agent-setup-ipc.js";
 import { createTypedControlCenterRegistrar } from "./control-center-ipc-registrar.js";
 import { installControlCenterAiSetupIpcHandlers } from "./control-center-ai-setup-ipc.js";
@@ -130,6 +135,7 @@ import {
   broadcastCompanionsRefresh,
   broadcastDashboardRefresh,
   broadcastLocalAiSetupProgress,
+  broadcastLocalWhisperProgress,
   broadcastMotionUnlocksChanged,
   broadcastPluginRecordsRefresh,
   broadcastProvidersRefresh,
@@ -254,6 +260,9 @@ function getSettingsStateSnapshot(): {
     | "appUpdateChannel"
     | "petWindowDiagnosticsEnabled"
     | "idleSleepMinutes"
+    | "voiceInputLanguage"
+    | "voiceAutoSend"
+    | "voiceSpokenRepliesEnabled"
   >;
   petScaleOptions: typeof petScaleOptions;
   hudScaleOptions: typeof hudScaleOptions;
@@ -301,6 +310,9 @@ function getSettingsStateSnapshot(): {
       appUpdateChannel: state.preferences.appUpdateChannel,
       petWindowDiagnosticsEnabled: state.preferences.petWindowDiagnosticsEnabled,
       idleSleepMinutes: state.preferences.idleSleepMinutes,
+      voiceInputLanguage: state.preferences.voiceInputLanguage,
+      voiceAutoSend: state.preferences.voiceAutoSend,
+      voiceSpokenRepliesEnabled: state.preferences.voiceSpokenRepliesEnabled,
     },
     petScaleOptions,
     hudScaleOptions,
@@ -797,6 +809,28 @@ export function installInternalUiHandlers(): void {
       });
       return localAiSetupService;
     },
+  });
+
+  subscribeLocalWhisperProgress(broadcastLocalWhisperProgress);
+  setLocalWhisperConfiguredCallback(() => {
+    refreshDefaultPetContent();
+    broadcastProvidersRefresh();
+    broadcastSettingsRefresh();
+    broadcastDashboardRefresh();
+  });
+  registerHandle("openpets:local-whisper-probe", () => getLocalWhisperService().probe());
+  registerHandle("openpets:local-whisper-install", (_event, input) => getLocalWhisperService().install(input));
+  registerHandle("openpets:local-whisper-cancel", () => {
+    getLocalWhisperService().cancelInstall();
+    return { ok: true };
+  });
+  registerHandle("openpets:local-whisper-start", async () => {
+    await getLocalWhisperService().startServer();
+    return getLocalWhisperService().probe();
+  });
+  registerHandle("openpets:local-whisper-stop", async () => {
+    await getLocalWhisperService().stopServer();
+    return getLocalWhisperService().probe();
   });
 
   installControlCenterPanelIpcHandlers({

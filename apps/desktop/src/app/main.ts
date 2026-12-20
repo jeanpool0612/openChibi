@@ -43,6 +43,10 @@ import {
   startVoiceAssistantHost,
   toggleVoiceAssistant,
 } from "../voice/voice-assistant-host.js";
+import {
+  getLocalWhisperService,
+  shutdownLocalWhisperService,
+} from "../voice/local-whisper-runtime.js";
 import { createAppTray, refreshTrayMenu } from "./tray.js";
 import { getActiveSessionOverlayWebContentsId, subscribeSessionOverlayClosed } from "../pets/pet-session-overlay.js";
 import {
@@ -632,6 +636,7 @@ if (!gotSingleInstanceLock) {
       serverHealthMonitor.stop();
       registerServerHealthMonitor(null);
       unsubscribePluginErrors();
+      void shutdownLocalWhisperService();
     });
     serverHealthMonitor.start();
     initializePcGuardianService({
@@ -831,6 +836,7 @@ if (!gotSingleInstanceLock) {
           const selected = settings.selections.text;
           return selected !== null && settings.profiles[selected]?.adapter === "openai-realtime";
         },
+        ensureLocalSttReady: () => getLocalWhisperService().ensureRunningForActiveStt(),
       });
       let assistantCompanionId = getCompanionSnapshot().primaryCompanionId;
       stopCompanionAssistantSelection = subscribeCompanions((snapshot) => {

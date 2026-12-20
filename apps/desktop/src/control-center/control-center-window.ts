@@ -10,6 +10,7 @@ import type {
 import type { AgentProvisioningActivityItem } from "../integrations/agent-provisioning-service.js";
 import type { GuardianSnapshot } from "../guardian/guardian-contract.js";
 import type { LocalAiSetupProgress } from "../local-ai-setup/local-ai-setup-contract.js";
+import type { LocalWhisperProgress } from "../voice/local-whisper-contract.js";
 import type { PetInstallProgress } from "../pets/pet-installation.js";
 import { subscribeRenderedOutfits } from "../pets/pet-wardrobe-render-state.js";
 import { subscribePetWardrobeChanges } from "../pets/pet-wardrobe.js";
@@ -423,4 +424,9 @@ export function broadcastGuardianSnapshot(snapshot: GuardianSnapshot): void {
 /** Push live Local AI first-launch wizard progress to Control Center while open. */
 export function broadcastLocalAiSetupProgress(progress: LocalAiSetupProgress): void {
   sendControlCenterEvent("openpets:local-ai-setup-progress", progress);
+}
+
+/** Push live Local Whisper installation progress to Control Center while open. */
+export function broadcastLocalWhisperProgress(progress: LocalWhisperProgress): void {
+  sendControlCenterEvent("openpets:local-whisper-progress", progress);
 }
