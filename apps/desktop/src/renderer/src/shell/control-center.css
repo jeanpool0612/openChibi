@@ -1204,6 +1204,12 @@ body.theme-dark .cc-status-yellow {
   overflow: hidden;
 }
 
+.cc-list:has(.cc-select-list) {
+  overflow: visible;
+  position: relative;
+  z-index: 25;
+}
+
 .cc-row {
   display: flex;
   align-items: center;
