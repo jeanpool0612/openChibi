@@ -11,7 +11,7 @@ export function SettingsAboutSection({
   readonly version?: string;
   readonly portableActive?: boolean;
 }) {
-  const appVersionLabel = version ? `v${version}` : "v0.2.0";
+  const appVersionLabel = version ? `v${version}` : "v0.2.1";
   const modeLabel = portableActive ? " · Modo portable" : "";
 
   return (
