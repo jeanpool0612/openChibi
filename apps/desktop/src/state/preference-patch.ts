@@ -5,7 +5,7 @@
  * without an Electron process context.
  */
 
-import { type AppUpdateChannel, defaultAppUpdateChannel, defaultAutoUpdateApp, defaultAutoUpdatePets, defaultAutoUpdatePlugins, normalizeAppUpdateChannel, type MotionPlaybackSpeedValue, normalizeMotionPlaybackSpeed, type BubbleDurationScaleValue, type BubbleScaleValue, type BubbleTheme, normalizeBubbleDurationScale, normalizeBubbleScale, normalizeBubbleTheme, normalizeAppearanceTheme, normalizeHudScale, normalizeIdleSleepMinutes, normalizePetButtonsPosition, normalizePetButtonsSize, normalizePetScale, normalizeVoiceInputLanguage, normalizeWaitingAnimationDurationMs, type AppearanceTheme, type IdleSleepMinutesValue, type PetButtonsPosition, type PetButtonsSize, type VoiceInputLanguageValue, type WaitingAnimationDurationMs } from "./app-state-core.js";
+import { type AppUpdateChannel, defaultAppUpdateChannel, defaultAutoUpdateApp, defaultAutoUpdatePets, defaultAutoUpdatePlugins, normalizeAppUpdateChannel, type MotionPlaybackSpeedValue, normalizeMotionPlaybackSpeed, type BubbleDurationScaleValue, type BubbleScaleValue, type BubbleTheme, normalizeBubbleDurationScale, normalizeBubbleScale, normalizeBubbleTheme, normalizeAppearanceTheme, normalizeHudScale, normalizeIdleSleepMinutes, normalizePetButtonsPosition, normalizePetButtonsSize, normalizePetScale, normalizeVoiceInputLanguage, normalizeVoiceSilenceTimeoutMs, normalizeWaitingAnimationDurationMs, type AppearanceTheme, type IdleSleepMinutesValue, type PetButtonsPosition, type PetButtonsSize, type VoiceInputLanguageValue, type VoiceSilenceTimeoutMs, type WaitingAnimationDurationMs } from "./app-state-core.js";
 import { isSupportedLocale, type LocalePreference } from "../i18n/index.js";
 import { validatePetAssistantPersonalityPatch, type PetAssistantPersonalityPatch } from "../assistant/pet-assistant-personality.js";
 import { validateGlobalShortcut } from "../app/global-shortcut-service.js";
@@ -47,6 +47,8 @@ export type PreferencePatch = {
   idleSleepMinutes?: IdleSleepMinutesValue;
   voiceInputLanguage?: VoiceInputLanguageValue;
   voiceAutoSend?: boolean;
+  voiceSilenceTimeoutMs?: VoiceSilenceTimeoutMs;
+  voiceContinuousMode?: boolean;
   voiceSpokenRepliesEnabled?: boolean;
 };
 
@@ -259,6 +261,21 @@ export function validatePreferencePatch(value: unknown): PreferencePatch {
       throw new Error("Invalid voice-auto-send value.");
     }
     patch.voiceAutoSend = value.voiceAutoSend;
+  }
+
+  if ("voiceSilenceTimeoutMs" in value) {
+    const silenceMs = normalizeVoiceSilenceTimeoutMs(value.voiceSilenceTimeoutMs);
+    if (silenceMs !== value.voiceSilenceTimeoutMs) {
+      throw new Error("Invalid voice silence timeout value.");
+    }
+    patch.voiceSilenceTimeoutMs = silenceMs;
+  }
+
+  if ("voiceContinuousMode" in value) {
+    if (typeof value.voiceContinuousMode !== "boolean") {
+      throw new Error("Invalid voice-continuous-mode value.");
+    }
+    patch.voiceContinuousMode = value.voiceContinuousMode;
   }
 
   if ("voiceSpokenRepliesEnabled" in value) {

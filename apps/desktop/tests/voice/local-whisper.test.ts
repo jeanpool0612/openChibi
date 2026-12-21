@@ -47,25 +47,33 @@ test("checkDiskSpaceForWhisper and estimateWhisperInstallMb calculate space safe
   assert.ok(lowSpace.deficitMb > 0);
 });
 
-test("voice preferences default to Spanish, auto-send, and spoken replies disabled", () => {
+test("voice preferences default to Spanish, auto-send, 1.5s silence, continuous off, and spoken replies disabled", () => {
   const state = createDefaultState();
   assert.equal(state.preferences.voiceInputLanguage, "es");
   assert.equal(state.preferences.voiceAutoSend, true);
+  assert.equal(state.preferences.voiceSilenceTimeoutMs, 1500);
+  assert.equal(state.preferences.voiceContinuousMode, false);
   assert.equal(state.preferences.voiceSpokenRepliesEnabled, false);
 
   const valid = validatePreferencePatch({
     voiceInputLanguage: "auto",
     voiceAutoSend: false,
+    voiceSilenceTimeoutMs: 2000,
+    voiceContinuousMode: true,
     voiceSpokenRepliesEnabled: true,
   });
   assert.deepEqual(valid, {
     voiceInputLanguage: "auto",
     voiceAutoSend: false,
+    voiceSilenceTimeoutMs: 2000,
+    voiceContinuousMode: true,
     voiceSpokenRepliesEnabled: true,
   });
 
   assert.throws(() => validatePreferencePatch({ voiceInputLanguage: "fr" }));
   assert.throws(() => validatePreferencePatch({ voiceAutoSend: "yes" }));
+  assert.throws(() => validatePreferencePatch({ voiceSilenceTimeoutMs: 1234 }));
+  assert.throws(() => validatePreferencePatch({ voiceContinuousMode: "on" }));
   assert.throws(() => validatePreferencePatch({ voiceSpokenRepliesEnabled: 1 }));
 });
 
@@ -164,6 +172,56 @@ test("VoiceAssistantSession skips TTS when shouldSpeakResponse returns false", a
   assert.equal(assistantPrompt, "¿Cómo está el PC?");
   assert.equal(ttsCalled, false);
   assert.equal(playerCalled, false);
+});
+
+test("VoiceAssistantSession continuous mode listens again after reply and ends cleanly on silent follow-up", async () => {
+  const heard: string[] = [];
+  const errors: string[] = [];
+  const utterances = ["Hola Chibi", "¿Qué hora es?", "[BLANK_AUDIO]"];
+  let listenCount = 0;
+
+  const session = new VoiceAssistantSession({
+    microphoneArbiter: new VoiceMicrophoneArbiter(),
+    input: {
+      listen: async () => {
+        const next = utterances[listenCount++] ?? "";
+        return { status: "completed", final: next };
+      },
+      cancel: async () => undefined,
+    },
+    assistant: {
+      subscribe: () => () => undefined,
+      startTurn: async (_cid, text) => {
+        heard.push(text);
+        return { status: "completed", response: `Respuesta a ${text}` };
+      },
+    },
+    synthesizer: {
+      synthesize: async () => ({ kind: "system", text: "" }),
+    },
+    player: {
+      play: async () => undefined,
+      stop: async () => undefined,
+    },
+    onTranscriptReady: () => "send",
+    shouldSpeakResponse: () => false,
+    shouldContinueConversation: () => true,
+  });
+
+  const ended = new Promise<void>((resolve) => {
+    session.subscribe((event) => {
+      if (event.type === "error") errors.push(event.message);
+      if (event.type === "ended") resolve();
+    });
+  });
+
+  await session.start();
+  await ended;
+
+  assert.deepEqual(heard, ["Hola Chibi", "¿Qué hora es?"]);
+  assert.equal(listenCount, 3);
+  assert.deepEqual(errors, []);
+  assert.equal(session.snapshot().status, "ended");
 });
 
 test("HostProviderService.transcribe forwards language=es and omits auto", async () => {

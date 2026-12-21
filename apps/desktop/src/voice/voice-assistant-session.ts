@@ -31,6 +31,8 @@ export type VoiceAssistantSessionOptions = {
   readonly onTranscriptReady?: (transcript: string, turnId: string) => "drafted" | "send";
   /** Optional predicate controlling whether assistant replies are spoken aloud (defaults to true for legacy callers). */
   readonly shouldSpeakResponse?: () => boolean;
+  /** Optional predicate enabling hands-free continuous conversation (automatically listens again after each reply). */
+  readonly shouldContinueConversation?: () => boolean;
 };
 
 type InputStage = {
@@ -87,6 +89,8 @@ export class VoiceAssistantSession implements VoiceAssistantSessionLike {
   #muted = false;
   #nextRequest = 1;
   #nextTurnOrdinal = 0;
+  #completedTurns = 0;
+  #continueTimer: NodeJS.Timeout | null = null;
   #modalityLease: PetAssistantModalityLease | null = null;
 
   constructor(options: VoiceAssistantSessionOptions) {
@@ -145,6 +149,7 @@ export class VoiceAssistantSession implements VoiceAssistantSessionLike {
   async #mute(): Promise<void> {
     if (!this.#started) throw new Error("Voice assistant session has not started.");
     if (this.#ended || this.#muted) return;
+    this.#clearContinueTimer();
     this.#muted = true;
     this.#setSnapshot({ muted: true, status: "muted", activity: null, canSubmitRecording: false });
     const input = this.#input;
@@ -185,6 +190,7 @@ export class VoiceAssistantSession implements VoiceAssistantSessionLike {
 
   async #interrupt(): Promise<void> {
     if (!this.#started || this.#ended) return;
+    this.#clearContinueTimer();
     const input = this.#input;
     const turn = this.#turn;
     const speech = this.#speech;
@@ -247,6 +253,10 @@ export class VoiceAssistantSession implements VoiceAssistantSessionLike {
       }
       const text = normalizeTranscript(result.final);
       if (!text) {
+        if (this.#completedTurns > 0 && this.#options.shouldContinueConversation?.() === true) {
+          void this.#end("ended");
+          return;
+        }
         this.#pauseInput("No se detectó texto en el audio.");
         return;
       }
@@ -317,7 +327,7 @@ export class VoiceAssistantSession implements VoiceAssistantSessionLike {
       this.#emit({ type: "transcript", turnId, speaker: "assistant", kind: "final", text: response });
       if (this.#options.shouldSpeakResponse && !this.#options.shouldSpeakResponse()) {
         this.#settleTurn(turnId, "completed");
-        this.#endAfterTurn();
+        this.#endAfterTurn(true);
         return;
       }
       this.#beginSpeech(turnId, response);
@@ -349,7 +359,7 @@ export class VoiceAssistantSession implements VoiceAssistantSessionLike {
         if (!this.#isCurrentSpeech(stage)) return;
         this.#finishSpeech(stage);
         this.#settleTurn(turnId, "completed");
-        this.#endAfterTurn();
+        this.#endAfterTurn(true);
       }, (error: unknown) => {
         if (!this.#isCurrentSpeech(stage)) return;
         this.#finishSpeech(stage);
@@ -366,10 +376,29 @@ export class VoiceAssistantSession implements VoiceAssistantSessionLike {
     });
   }
 
-  #endAfterTurn(): void {
+  #clearContinueTimer(): void {
+    if (this.#continueTimer) {
+      clearTimeout(this.#continueTimer);
+      this.#continueTimer = null;
+    }
+  }
+
+  #endAfterTurn(completed = false): void {
     if (this.#ended) return;
-    // Talk is a one-shot interaction.  The next capture must be created by a
-    // fresh explicit activation, never by the terminal output callback.
+    if (completed) this.#completedTurns += 1;
+    if (completed && !this.#muted && this.#options.shouldContinueConversation?.() === true) {
+      this.#clearContinueTimer();
+      this.#setSnapshot({ status: "active", activity: null, canSubmitRecording: false, error: null });
+      this.#continueTimer = setTimeout(() => {
+        this.#continueTimer = null;
+        if (this.#ended || this.#muted || this.#input || this.#turn || this.#speech) return;
+        this.#beginListen();
+      }, 350);
+      this.#continueTimer.unref?.();
+      return;
+    }
+    // Talk is a one-shot interaction by default. The next capture must be
+    // created by a fresh explicit activation unless continuous mode is enabled.
     void this.#end("ended");
   }
 
@@ -390,6 +419,7 @@ export class VoiceAssistantSession implements VoiceAssistantSessionLike {
 
   async #finishEnd(reason: "ended" | "shutdown"): Promise<void> {
     this.#ended = true;
+    this.#clearContinueTimer();
     ++this.#generation;
     this.#setSnapshot({ status: "ending", activity: null, canSubmitRecording: false });
     const turn = this.#turn;
@@ -496,7 +526,15 @@ function normalizeTurnIdPrefix(value: string): string {
   return normalized;
 }
 
-function normalizeTranscript(value: string): string { return value.trim(); }
+function normalizeTranscript(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  // Ignore common whisper.cpp non-speech silence tokens so quiet follow-ups stop cleanly.
+  if (/^(\[(blank_audio|silence|silencio|music|música|inaudible|no_speech)\]|\((silence|silencio|music|música|inaudible)\)|\.{2,})$/i.test(trimmed)) {
+    return "";
+  }
+  return trimmed;
+}
 function errorMessage(error: unknown): string { return error instanceof Error && error.message ? error.message : String(error); }
 function errorCode(error: unknown): string | undefined {
   if (!error || typeof error !== "object" || !("code" in error)) return undefined;

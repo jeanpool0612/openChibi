@@ -4,6 +4,7 @@ import { app } from "electron";
 
 import { debug } from "../shared/logger.js";
 import { createHardenedBrowserWindow } from "../shared/window-factory.js";
+import { getAppStateSnapshot } from "../state/state-store.js";
 import { createVoiceCaptureCancellation } from "./voice-capture-cancellation.js";
 import { getVoiceMediaSession } from "./voice-device-electron.js";
 import { VOICE_MEDIA_PARTITION } from "./voice-device-service.js";
@@ -51,7 +52,7 @@ const stopScript = `(() => {
   return true;
 })()`;
 
-function recordScript(durationMs: number): string {
+function recordScript(durationMs: number, silenceTimeoutMs: number): string {
   return `(async () => {
     ${inlineBrowserBlobToWav16kJs}
     const state = globalThis.__openPetsVoiceCapture;
@@ -70,13 +71,14 @@ function recordScript(durationMs: number): string {
       else state.resolveStopped?.();
     };
     const timer = setTimeout(stopRecording, ${durationMs});
-    // Automatic end-of-speech silence detection (VAD): stops cleanly ~1.4s after
-    // the user finishes speaking so they don't have to click pause/stop manually.
+    // Automatic end-of-speech silence detection (VAD): stops cleanly after
+    // silenceTimeoutMs of silence once speech is detected (0 = manual stop only).
+    const configuredSilenceMs = ${Math.max(0, Math.round(silenceTimeoutMs))};
     let audioCtx = null;
     let vadTimer = null;
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) {
+      if (configuredSilenceMs > 0 && AudioCtx) {
         audioCtx = new AudioCtx();
         const source = audioCtx.createMediaStreamSource(state.stream);
         const analyser = audioCtx.createAnalyser();
@@ -109,7 +111,7 @@ function recordScript(durationMs: number): string {
             if (speechMs >= 180) hasSpoken = true;
           } else {
             silenceMs += 60;
-            if (hasSpoken && silenceMs >= 1400) {
+            if (hasSpoken && silenceMs >= configuredSilenceMs) {
               stopRecording();
             } else if (!hasSpoken && elapsed >= 7000) {
               stopRecording();
@@ -117,8 +119,8 @@ function recordScript(durationMs: number): string {
           }
         }, 60);
       }
-    } catch {
-      // Fallback safely to max duration timer / manual stop if Web Audio is unavailable.
+    } catch (_err) {
+      void _err;
     }
     await stopped;
     clearTimeout(timer);
@@ -178,8 +180,14 @@ export function createElectronVoiceCaptureFactory(): VoiceCaptureFactory {
           await attempt.cancel();
           throw new Error("Voice capture was cancelled before microphone acquisition.");
         }
-        debug("plugin", "voice microphone acquired", { durationMs });
-        const recordingResult = execute<string>(recordScript(durationMs)).then((encoded) => {
+        let silenceTimeoutMs = 1500;
+        try {
+          silenceTimeoutMs = getAppStateSnapshot().preferences.voiceSilenceTimeoutMs;
+        } catch (error) {
+          debug("voice", "voiceSilenceTimeoutMs fallback to 1500ms", { error: String(error) });
+        }
+        debug("plugin", "voice microphone acquired", { durationMs, silenceTimeoutMs });
+        const recordingResult = execute<string>(recordScript(durationMs, silenceTimeoutMs)).then((encoded) => {
           let payload: { base64?: unknown; mimeType?: unknown } = {};
           try {
             payload = JSON.parse(encoded) as { base64?: unknown; mimeType?: unknown };

@@ -37,7 +37,9 @@ import {
   defaultPetFloorFriction,
   defaultPetScale,
   defaultVoiceAutoSend,
+  defaultVoiceContinuousMode,
   defaultVoiceInputLanguage,
+  defaultVoiceSilenceTimeoutMs,
   defaultVoiceSpokenRepliesEnabled,
   defaultWaitingAnimationDurationMs,
   normalizeAppUpdateChannel,
@@ -59,6 +61,7 @@ import {
   normalizePetPhysicsFraction,
   normalizePetScale,
   normalizeVoiceInputLanguage,
+  normalizeVoiceSilenceTimeoutMs,
   normalizeWaitingAnimationDurationMs,
 } from "./app-state-core.js";
 import type { OpenPetsActivityState, OpenPetsStateV1 } from "./app-state-types.js";
@@ -242,6 +245,8 @@ export function createDefaultState(): OpenPetsStateV1 {
       idleSleepMinutes: defaultIdleSleepMinutes,
       voiceInputLanguage: defaultVoiceInputLanguage,
       voiceAutoSend: defaultVoiceAutoSend,
+      voiceSilenceTimeoutMs: defaultVoiceSilenceTimeoutMs,
+      voiceContinuousMode: defaultVoiceContinuousMode,
       voiceSpokenRepliesEnabled: defaultVoiceSpokenRepliesEnabled,
     },
     pets: {
@@ -334,6 +339,10 @@ export function normalizePreferences(value: Partial<OpenPetsStateV1["preferences
     voiceAutoSend: typeof value.voiceAutoSend === "boolean"
       ? value.voiceAutoSend
       : defaultState.preferences.voiceAutoSend,
+    voiceSilenceTimeoutMs: normalizeVoiceSilenceTimeoutMs(value.voiceSilenceTimeoutMs),
+    voiceContinuousMode: typeof value.voiceContinuousMode === "boolean"
+      ? value.voiceContinuousMode
+      : defaultState.preferences.voiceContinuousMode,
     voiceSpokenRepliesEnabled: typeof value.voiceSpokenRepliesEnabled === "boolean"
       ? value.voiceSpokenRepliesEnabled
       : defaultState.preferences.voiceSpokenRepliesEnabled,

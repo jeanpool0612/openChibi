@@ -363,6 +363,8 @@ export type ControlCenterSettingsPreferences = Pick<
   | "idleSleepMinutes"
   | "voiceInputLanguage"
   | "voiceAutoSend"
+  | "voiceSilenceTimeoutMs"
+  | "voiceContinuousMode"
   | "voiceSpokenRepliesEnabled"
 > & {
   readonly locale?: LocalePreference;
@@ -403,6 +405,8 @@ export type ControlCenterPreferencePatch = {
   readonly idleSleepMinutes?: OpenPetsStateV1["preferences"]["idleSleepMinutes"];
   readonly voiceInputLanguage?: OpenPetsStateV1["preferences"]["voiceInputLanguage"];
   readonly voiceAutoSend?: boolean;
+  readonly voiceSilenceTimeoutMs?: OpenPetsStateV1["preferences"]["voiceSilenceTimeoutMs"];
+  readonly voiceContinuousMode?: boolean;
   readonly voiceSpokenRepliesEnabled?: boolean;
 };
 

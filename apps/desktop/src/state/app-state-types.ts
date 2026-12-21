@@ -17,6 +17,7 @@ import type {
   PetButtonsPosition,
   PetButtonsSize,
   VoiceInputLanguageValue,
+  VoiceSilenceTimeoutMs,
   WaitingAnimationDurationMs,
 } from "./app-state-core.js";
 import type { CompanionSnapshot } from "./companion-state.js";
@@ -193,8 +194,12 @@ export interface OpenPetsStateV1 {
     readonly idleSleepMinutes: IdleSleepMinutesValue;
     /** Default recognition language passed to STT ("es", "en", or "auto"). */
     readonly voiceInputLanguage: VoiceInputLanguageValue;
-    /** If false (default), recognized speech opens in the chat box to edit before sending. */
+    /** Whether recognized speech sends immediately (true by default) or opens in chat to edit first. */
     readonly voiceAutoSend: boolean;
+    /** Milliseconds of post-speech silence before voice recording auto-sends (0 = manual). */
+    readonly voiceSilenceTimeoutMs: VoiceSilenceTimeoutMs;
+    /** Whether voice mode automatically starts listening again after each reply. */
+    readonly voiceContinuousMode: boolean;
     /** Optional spoken replies via Windows System voice (off by default). */
     readonly voiceSpokenRepliesEnabled: boolean;
   };

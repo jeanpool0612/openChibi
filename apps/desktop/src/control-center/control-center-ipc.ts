@@ -263,6 +263,8 @@ function getSettingsStateSnapshot(): {
     | "idleSleepMinutes"
     | "voiceInputLanguage"
     | "voiceAutoSend"
+    | "voiceSilenceTimeoutMs"
+    | "voiceContinuousMode"
     | "voiceSpokenRepliesEnabled"
   >;
   petScaleOptions: typeof petScaleOptions;
@@ -313,6 +315,8 @@ function getSettingsStateSnapshot(): {
       idleSleepMinutes: state.preferences.idleSleepMinutes,
       voiceInputLanguage: state.preferences.voiceInputLanguage,
       voiceAutoSend: state.preferences.voiceAutoSend,
+      voiceSilenceTimeoutMs: state.preferences.voiceSilenceTimeoutMs,
+      voiceContinuousMode: state.preferences.voiceContinuousMode,
       voiceSpokenRepliesEnabled: state.preferences.voiceSpokenRepliesEnabled,
     },
     petScaleOptions,

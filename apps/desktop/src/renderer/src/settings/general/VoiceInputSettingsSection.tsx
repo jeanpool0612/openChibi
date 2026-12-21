@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   IconCheck,
+  IconClock,
   IconCpu,
   IconDownload,
   IconKeyboard,
   IconLanguage,
+  IconMessages,
   IconMicrophone,
   IconPlayerPlay,
   IconPlayerStop,
@@ -226,6 +228,14 @@ export function VoiceInputSettingsSection({
   const sendModeOptions: ChoiceOption<"draft" | "auto">[] = [
     { value: "auto", label: "Enviar directamente al asistente (recomendado)" },
     { value: "draft", label: "Mostrar en el chat para editar" },
+  ];
+
+  const silenceTimeoutOptions: ChoiceOption<SettingsState["preferences"]["voiceSilenceTimeoutMs"]>[] = [
+    { value: 1000, label: "1 segundo (rápido)" },
+    { value: 1500, label: "1,5 segundos (recomendado)" },
+    { value: 2000, label: "2 segundos" },
+    { value: 3000, label: "3 segundos (pausas largas)" },
+    { value: 0, label: "Manual (pulsar micrófono para enviar)" },
   ];
 
   const locked = !settings || Boolean(busy);
@@ -457,6 +467,33 @@ export function VoiceInputSettingsSection({
                 disabled={locked}
                 options={sendModeOptions}
                 onChange={(mode) => onPatchPreferences({ voiceAutoSend: mode === "auto" }, "cc.settings.toast.saved")}
+              />
+            )}
+          />
+          <SettingRow
+            icon={<IconClock />}
+            label="Pausa de silencio para enviar"
+            description="Tiempo de silencio tras dejar de hablar antes de detener la grabación y enviar automáticamente."
+            control={(
+              <Select
+                label="Pausa de silencio para enviar"
+                value={prefs.voiceSilenceTimeoutMs}
+                disabled={locked}
+                options={silenceTimeoutOptions}
+                onChange={(voiceSilenceTimeoutMs) => onPatchPreferences({ voiceSilenceTimeoutMs }, "cc.settings.toast.saved")}
+              />
+            )}
+          />
+          <SettingRow
+            icon={<IconMessages />}
+            label="Conversación continua (manos libres)"
+            description="Al terminar de responder Chibi, el micrófono vuelve a escuchar automáticamente para seguir hablando sin volver a pulsarlo (se detiene al guardar silencio o pulsar parar)."
+            control={(
+              <Switch
+                label="Conversación continua (manos libres)"
+                checked={prefs.voiceContinuousMode}
+                disabled={locked || !prefs.voiceAutoSend}
+                onChange={(voiceContinuousMode) => onPatchPreferences({ voiceContinuousMode }, "cc.settings.toast.saved")}
               />
             )}
           />

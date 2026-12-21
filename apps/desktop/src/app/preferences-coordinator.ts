@@ -110,6 +110,8 @@ export interface UnifiedSettingsSnapshot {
   readonly idleSleepMinutes: OpenPetsStateV1["preferences"]["idleSleepMinutes"];
   readonly voiceInputLanguage: OpenPetsStateV1["preferences"]["voiceInputLanguage"];
   readonly voiceAutoSend: boolean;
+  readonly voiceSilenceTimeoutMs: OpenPetsStateV1["preferences"]["voiceSilenceTimeoutMs"];
+  readonly voiceContinuousMode: boolean;
   readonly voiceSpokenRepliesEnabled: boolean;
   readonly allowPluginAudio: boolean;
   readonly allowDynamicSpeech: boolean;
@@ -156,6 +158,8 @@ export function getUnifiedSettingsSnapshot(): UnifiedSettingsSnapshot {
     idleSleepMinutes: preferences.idleSleepMinutes,
     voiceInputLanguage: preferences.voiceInputLanguage,
     voiceAutoSend: preferences.voiceAutoSend,
+    voiceSilenceTimeoutMs: preferences.voiceSilenceTimeoutMs,
+    voiceContinuousMode: preferences.voiceContinuousMode,
     voiceSpokenRepliesEnabled: preferences.voiceSpokenRepliesEnabled,
     allowPluginAudio: platform.allowPluginAudio,
     allowDynamicSpeech: platform.allowDynamicSpeech,

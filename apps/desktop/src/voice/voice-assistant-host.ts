@@ -125,6 +125,9 @@ export class VoiceAssistantHost {
           return "send";
         },
         shouldSpeakResponse: () => getAppStateSnapshot().preferences.voiceSpokenRepliesEnabled,
+        shouldContinueConversation: () =>
+          getAppStateSnapshot().preferences.voiceContinuousMode
+          && getAppStateSnapshot().preferences.voiceAutoSend,
       });
     const realtimeBrainStarts = new Map<string, number>();
     let latestSnapshot = this.#session.snapshot();

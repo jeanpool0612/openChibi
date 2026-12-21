@@ -138,6 +138,17 @@ export function normalizeVoiceInputLanguage(value: unknown): VoiceInputLanguageV
 /** Whether voice transcripts send immediately (default) or open in the chat composer for editing first. */
 export const defaultVoiceAutoSend = true;
 
+/** Milliseconds of post-speech silence before voice recording stops and sends automatically (0 = manual). */
+export const voiceSilenceTimeoutMsOptions = [1000, 1500, 2000, 3000, 0] as const;
+export type VoiceSilenceTimeoutMs = (typeof voiceSilenceTimeoutMsOptions)[number];
+export const defaultVoiceSilenceTimeoutMs: VoiceSilenceTimeoutMs = 1500;
+export function normalizeVoiceSilenceTimeoutMs(value: unknown): VoiceSilenceTimeoutMs {
+  return voiceSilenceTimeoutMsOptions.find((option) => option === value) ?? defaultVoiceSilenceTimeoutMs;
+}
+
+/** Whether Chibi automatically listens again after answering in voice mode (off by default). */
+export const defaultVoiceContinuousMode = false;
+
 /** Whether Chibi reads assistant replies aloud via Windows System voice (off by default). */
 export const defaultVoiceSpokenRepliesEnabled = false;
 
