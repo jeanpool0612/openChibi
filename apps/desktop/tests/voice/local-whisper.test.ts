@@ -7,7 +7,11 @@ import {
   selectWhisperReleaseAsset,
   type WhisperReleaseAsset,
 } from "../../src/voice/local-whisper-contract.js";
-import { createDefaultState } from "../../src/state/state-normalization.js";
+import {
+  createDefaultState,
+  migrateLegacyVoiceAutoSendDefault,
+  normalizePreferences,
+} from "../../src/state/state-normalization.js";
 import { validatePreferencePatch } from "../../src/state/preference-patch.js";
 import { VoiceAssistantSession } from "../../src/voice/voice-assistant-session.js";
 import { HostVoiceInput, VoiceAssistantHostController } from "../../src/voice/voice-assistant-host-core.js";
@@ -488,4 +492,97 @@ test("HostVoiceInput skips Whisper on silent audio and discards Whisper hallucin
   assert.equal(assistantCalled, false);
   assert.deepEqual(errors, [VOICE_NO_SPEECH_MESSAGE]);
   await session.shutdown();
+});
+
+test("legacy v0.2.0 voiceAutoSend=false migrates once to true even after default preference spread, while preserving later user opt-out", () => {
+  const fresh = createDefaultState();
+  assert.equal(fresh.preferences.voiceAutoSend, true);
+  assert.equal(fresh.preferences.voiceAutoSendDefaultMigrated, undefined);
+
+  // Simulate exact startup spread in normalizeStateWithMeta:
+  // normalizePreferences({ ...defaultState.preferences, ...persistedV020Prefs })
+  const persistedV020Prefs = { voiceAutoSend: false };
+  const loadedV020 = {
+    ...fresh,
+    preferences: normalizePreferences({
+      ...fresh.preferences,
+      ...persistedV020Prefs,
+    }),
+  };
+  assert.equal(loadedV020.preferences.voiceAutoSend, false);
+  assert.equal(loadedV020.preferences.voiceAutoSendDefaultMigrated, undefined);
+
+  const firstRun = migrateLegacyVoiceAutoSendDefault(loadedV020);
+  assert.equal(firstRun.migrated, true);
+  assert.equal(firstRun.state.preferences.voiceAutoSend, true);
+  assert.equal(firstRun.state.preferences.voiceAutoSendDefaultMigrated, true);
+
+  // Later, if the user explicitly disables auto-send in Settings, restarts must keep it false
+  const reloadedAfterOptOut = {
+    ...firstRun.state,
+    preferences: normalizePreferences({
+      ...fresh.preferences,
+      ...firstRun.state.preferences,
+      voiceAutoSend: false,
+    }),
+  };
+  const nextRun = migrateLegacyVoiceAutoSendDefault(reloadedAfterOptOut);
+  assert.equal(nextRun.migrated, false);
+  assert.equal(nextRun.state.preferences.voiceAutoSend, false);
+  assert.equal(nextRun.state.preferences.voiceAutoSendDefaultMigrated, true);
+});
+
+test("with voiceAutoSend enabled, voice transcript expands chat, sends automatically, and leaves input box empty", async () => {
+  let chatExpanded = false;
+  let draftBoxValue = "";
+  const sentMessages: string[] = [];
+  const emittedUserTranscripts: string[] = [];
+  const emittedAssistantTranscripts: string[] = [];
+  const voiceAutoSend = createDefaultState().preferences.voiceAutoSend;
+  assert.equal(voiceAutoSend, true);
+
+  const session = new VoiceAssistantSession({
+    microphoneArbiter: new VoiceMicrophoneArbiter(),
+    input: {
+      listen: async () => ({ status: "completed", final: "Chibi, qué horas es." }),
+      cancel: async () => undefined,
+    },
+    assistant: {
+      subscribe: () => () => undefined,
+      startTurn: async (_cid, text) => {
+        sentMessages.push(text);
+        return { status: "completed", response: "Son las 22:45." };
+      },
+    },
+    synthesizer: { synthesize: async () => ({ kind: "system", text: "" }) },
+    player: { play: async () => undefined, stop: async () => undefined },
+    onTranscriptReady: (transcript) => {
+      if (!voiceAutoSend) {
+        draftBoxValue = transcript;
+        return "drafted";
+      }
+      chatExpanded = true;
+      return "send";
+    },
+    shouldSpeakResponse: () => false,
+  });
+
+  const ended = new Promise<void>((resolve) => {
+    session.subscribe((event) => {
+      if (event.type === "transcript" && event.kind === "final") {
+        if (event.speaker === "user") emittedUserTranscripts.push(event.text);
+        if (event.speaker === "assistant") emittedAssistantTranscripts.push(event.text);
+      }
+      if (event.type === "ended") resolve();
+    });
+  });
+
+  await session.start();
+  await ended;
+
+  assert.equal(chatExpanded, true);
+  assert.deepEqual(sentMessages, ["Chibi, qué horas es."]);
+  assert.deepEqual(emittedUserTranscripts, ["Chibi, qué horas es."]);
+  assert.deepEqual(emittedAssistantTranscripts, ["Son las 22:45."]);
+  assert.equal(draftBoxValue, "", "Chat input box must stay empty when voiceAutoSend is enabled");
 });

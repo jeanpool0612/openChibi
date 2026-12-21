@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { app } from "electron";
 
 import { writeAtomicBytes } from "../shared/atomic-json-store.js";
-import { warn } from "../shared/logger.js";
+import { info, warn } from "../shared/logger.js";
 import type { OpenPetsStateV1 } from "./app-state-types.js";
 import type { CompanionSnapshot } from "./companion-state.js";
-import { cloneState } from "./state-normalization.js";
+import { cloneState, migrateLegacyVoiceAutoSendDefault } from "./state-normalization.js";
 import {
   normalizeStateWithMeta,
   serializeState,
@@ -114,7 +114,16 @@ export function initializeAppState(): void {
     needsDiskPetRediscovery = domain.recovered
       || droppedInvalidPetsDuringStartup
       || existsSync(join(domain.rootPath, pendingPetRediscoveryMarkerName));
-    currentState = normalizeStateWithMeta(persisted, false).state;
+    const loadedState = normalizeStateWithMeta(persisted, false).state;
+    const voiceAutoSendMigration = migrateLegacyVoiceAutoSendDefault(loadedState);
+    currentState = voiceAutoSendMigration.state;
+    if (voiceAutoSendMigration.migrated) {
+      writeStateToDisk(currentState);
+      info("state", "migrated legacy voiceAutoSend default to true", {
+        previousVoiceAutoSend: loadedState.preferences.voiceAutoSend,
+        voiceAutoSend: currentState.preferences.voiceAutoSend,
+      });
+    }
     console.log(`OpenPets state initialized at ${statePath}.`);
   } catch (error) {
     statePath = null;

@@ -196,6 +196,8 @@ export interface OpenPetsStateV1 {
     readonly voiceInputLanguage: VoiceInputLanguageValue;
     /** Whether recognized speech sends immediately (true by default) or opens in chat to edit first. */
     readonly voiceAutoSend: boolean;
+    /** Internal one-time migration marker so v0.2.0 installs upgrade to voiceAutoSend=true once without overriding later user toggles. */
+    readonly voiceAutoSendDefaultMigrated?: boolean;
     /** Milliseconds of post-speech silence before voice recording auto-sends (0 = manual). */
     readonly voiceSilenceTimeoutMs: VoiceSilenceTimeoutMs;
     /** Whether voice mode automatically starts listening again after each reply. */

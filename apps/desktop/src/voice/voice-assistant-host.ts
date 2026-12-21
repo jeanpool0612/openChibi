@@ -117,10 +117,13 @@ export class VoiceAssistantHost {
         player: this.#player,
         modalityCoordinator,
         onTranscriptReady: (transcript) => {
-          if (!getAppStateSnapshot().preferences.voiceAutoSend) {
+          const autoSend = getAppStateSnapshot().preferences.voiceAutoSend;
+          if (!autoSend) {
+            info("voice", "voice transcript routed to chat draft", { autoSend, transcriptChars: transcript.length });
             deliverDefaultPetChatVoiceDraft(transcript);
             return "drafted";
           }
+          info("voice", "voice transcript auto-sending to assistant", { autoSend, transcriptChars: transcript.length });
           expandDefaultPetChat();
           return "send";
         },

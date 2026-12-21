@@ -245,6 +245,7 @@ export function createDefaultState(): OpenPetsStateV1 {
       idleSleepMinutes: defaultIdleSleepMinutes,
       voiceInputLanguage: defaultVoiceInputLanguage,
       voiceAutoSend: defaultVoiceAutoSend,
+      voiceAutoSendDefaultMigrated: undefined,
       voiceSilenceTimeoutMs: defaultVoiceSilenceTimeoutMs,
       voiceContinuousMode: defaultVoiceContinuousMode,
       voiceSpokenRepliesEnabled: defaultVoiceSpokenRepliesEnabled,
@@ -339,6 +340,7 @@ export function normalizePreferences(value: Partial<OpenPetsStateV1["preferences
     voiceAutoSend: typeof value.voiceAutoSend === "boolean"
       ? value.voiceAutoSend
       : defaultState.preferences.voiceAutoSend,
+    voiceAutoSendDefaultMigrated: value.voiceAutoSendDefaultMigrated === true ? true : undefined,
     voiceSilenceTimeoutMs: normalizeVoiceSilenceTimeoutMs(value.voiceSilenceTimeoutMs),
     voiceContinuousMode: typeof value.voiceContinuousMode === "boolean"
       ? value.voiceContinuousMode
@@ -346,5 +348,29 @@ export function normalizePreferences(value: Partial<OpenPetsStateV1["preferences
     voiceSpokenRepliesEnabled: typeof value.voiceSpokenRepliesEnabled === "boolean"
       ? value.voiceSpokenRepliesEnabled
       : defaultState.preferences.voiceSpokenRepliesEnabled,
+  };
+}
+
+/**
+ * One-time upgrade migration from v0.2.0 (where `voiceAutoSend` defaulted to `false`)
+ * to v0.2.1+ (where auto-send on silence defaults to `true`). Once marked migrated,
+ * any subsequent explicit user toggle to `false` is preserved across restarts.
+ */
+export function migrateLegacyVoiceAutoSendDefault(
+  state: OpenPetsStateV1,
+): { readonly state: OpenPetsStateV1; readonly migrated: boolean } {
+  if (state.preferences.voiceAutoSendDefaultMigrated === true) {
+    return { state, migrated: false };
+  }
+  return {
+    migrated: true,
+    state: {
+      ...state,
+      preferences: {
+        ...state.preferences,
+        voiceAutoSend: defaultVoiceAutoSend,
+        voiceAutoSendDefaultMigrated: true,
+      },
+    },
   };
 }
