@@ -67,6 +67,7 @@ const api: ControlCenterApi = {
   setLaunchAtLogin: (enabled) => invoke("openpets:set-launch-at-login", enabled),
   showTestSpeechBubble: () => invoke("openpets:show-test-speech-bubble"),
   openLogsFolder: () => invoke("openpets:open-logs-folder"),
+  openChibiIssues: (kind) => invoke("openpets:open-chibi-issues", kind),
   getPortableStatus: () => invoke("openpets:get-portable-status"),
   dismissPortableNotice: () => invoke("openpets:dismiss-portable-notice"),
   openPortableDataFolder: () => invoke("openpets:open-portable-data-folder"),

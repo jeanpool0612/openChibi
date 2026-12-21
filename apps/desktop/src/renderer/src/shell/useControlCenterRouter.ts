@@ -41,16 +41,38 @@ function initialControlCenterRoute(): ControlCenterRouteTarget {
  */
 export function useControlCenterRouter(options: {
   readonly api: ControlCenterApi;
+  readonly legacyFeaturesEnabled?: boolean;
   readonly onRouteResetPetFilters?: () => void;
 }) {
-  const { api, onRouteResetPetFilters } = options;
+  const { api, legacyFeaturesEnabled = false, onRouteResetPetFilters } = options;
 
   const [initialTarget] = useState<ControlCenterRouteTarget>(() => initialControlCenterRoute());
-  const [currentRoute, setCurrentRoute] = useState<ShellRoute>(() => (
-    initialTarget.route === "whats-new" ? "feed" : initialTarget.route
-  ));
+  const resolveRoute = useCallback((route: ShellRoute | "whats-new"): {
+    readonly route: ShellRoute;
+    readonly settingsTab?: "general" | "desktop" | "voice" | "advanced";
+    readonly advancedSubTab?: "agents" | "ai-setup";
+  } => {
+    if (!legacyFeaturesEnabled) {
+      if (route === "whats-new" || route === "feed" || route === "teams") {
+        return { route: "dashboard" };
+      }
+      if (route === "integrations") {
+        return { route: "settings", settingsTab: "advanced", advancedSubTab: "agents" };
+      }
+      if (route === "ai-setup") {
+        return { route: "settings", settingsTab: "advanced", advancedSubTab: "ai-setup" };
+      }
+    }
+    return { route: route === "whats-new" ? "feed" : route };
+  }, [legacyFeaturesEnabled]);
+
+  const initialResolved = resolveRoute(initialTarget.route);
+  const [currentRoute, setCurrentRoute] = useState<ShellRoute>(() => initialResolved.route);
   const [assistantTab, setAssistantTab] = useState<"providers" | "history" | undefined>(initialTarget.assistantTab);
-  const [settingsTab, setSettingsTab] = useState<"general" | "desktop" | "voice" | undefined>(initialTarget.settingsTab);
+  const [settingsTab, setSettingsTab] = useState<"general" | "desktop" | "voice" | "advanced" | undefined>(
+    initialTarget.settingsTab ?? initialResolved.settingsTab,
+  );
+  const [advancedSubTab, setAdvancedSubTab] = useState<"agents" | "ai-setup" | undefined>(initialResolved.advancedSubTab);
   const [selectedId, setSelectedId] = useState(initialTarget.route === "pets" ? initialTarget.petId ?? "" : "");
   const [pluginsDeepLink, setPluginsDeepLink] = useState<PluginsDeepLink | null>(null);
   const [feedbackDeepLink, setFeedbackDeepLink] = useState<FeedbackDeepLink | null>(() => (
@@ -77,14 +99,16 @@ export function useControlCenterRouter(options: {
   const pendingDeepLinkPetIdRef = useRef<string | null>(null);
 
   const navigateToRoute = useCallback((route: ShellRoute): void => {
+    const resolved = resolveRoute(route);
     petDeepLinkGenRef.current += 1;
     pendingDeepLinkPetIdRef.current = null;
     setPluginsDeepLink(null);
-    setCurrentRoute(route);
+    setCurrentRoute(resolved.route);
     setAssistantTab(undefined);
-    setSettingsTab(undefined);
+    setSettingsTab(resolved.settingsTab);
+    setAdvancedSubTab(resolved.advancedSubTab);
     setSelectedId("");
-  }, []);
+  }, [resolveRoute]);
 
   const openSettingsVoice = useCallback((): void => {
     petDeepLinkGenRef.current += 1;
@@ -159,35 +183,38 @@ export function useControlCenterRouter(options: {
     if (normalized.route === "whats-new") {
       return;
     }
-    setCurrentRoute(normalized.route);
-    setAssistantTab(normalized.route === "assistant" ? normalized.assistantTab : undefined);
-    setSettingsTab(normalized.route === "settings" ? normalized.settingsTab : undefined);
-    if (normalized.route === "feed" && (normalized.feedFilter || normalized.feedCompose)) {
+    const resolved = resolveRoute(normalized.route);
+    setCurrentRoute(resolved.route);
+    setAssistantTab(resolved.route === "assistant" ? normalized.assistantTab : undefined);
+    setSettingsTab(resolved.route === "settings" ? (normalized.settingsTab ?? resolved.settingsTab) : undefined);
+    setAdvancedSubTab(resolved.advancedSubTab);
+    if (resolved.route === "feed" && normalized.route === "feed" && (normalized.feedFilter || normalized.feedCompose)) {
       setFeedDeepLink({
         ...(normalized.feedFilter ? { filter: normalized.feedFilter } : {}),
         ...(normalized.feedCompose ? { compose: normalized.feedCompose } : {}),
         seq: ++deepLinkSeqRef.current,
       });
     }
-    if (normalized.route === "feedback") {
+    if (resolved.route === "feedback" && normalized.route === "feedback") {
       setFeedbackDeepLink({
         category: normalized.feedbackCategory,
         compose: normalized.feedbackCompose,
         postId: normalized.feedbackPostId,
       });
     }
-    if (normalized.route === "pets" && normalized.petId) {
+    if (resolved.route === "pets" && normalized.route === "pets" && normalized.petId) {
       // A pet link must open even if the current search or filter hides it.
       onRouteResetPetFilters?.();
       setSelectedId(normalized.petId);
     }
-  }), [api, onRouteResetPetFilters]);
+  }), [api, onRouteResetPetFilters, resolveRoute]);
 
   return {
     currentRoute,
     petsRouteActive: isPetsRoute(currentRoute),
     assistantTab,
     settingsTab,
+    advancedSubTab,
     selectedId,
     setSelectedId,
     pluginsDeepLink,

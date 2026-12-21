@@ -13,7 +13,7 @@ export type ControlCenterRoute =
   | "feedback";
 
 export type ControlCenterAssistantTab = "providers" | "history";
-export type ControlCenterSettingsTab = "general" | "desktop" | "voice";
+export type ControlCenterSettingsTab = "general" | "desktop" | "voice" | "advanced";
 export type ControlCenterFeedFilter = "all" | "updates";
 export type ControlCenterFeedbackCategory = "all" | "pet" | "plugin" | "feature" | "bug";
 
@@ -102,7 +102,15 @@ export function normalizeControlCenterRouteTarget(target: unknown): ControlCente
   if (route === "assistant" && (candidate.assistantTab === "providers" || candidate.assistantTab === "history")) {
     return { route, assistantTab: candidate.assistantTab };
   }
-  if (route === "settings" && (candidate.settingsTab === "general" || candidate.settingsTab === "desktop" || candidate.settingsTab === "voice")) {
+  if (
+    route === "settings"
+    && (
+      candidate.settingsTab === "general"
+      || candidate.settingsTab === "desktop"
+      || candidate.settingsTab === "voice"
+      || candidate.settingsTab === "advanced"
+    )
+  ) {
     return { route, settingsTab: candidate.settingsTab };
   }
   if (route === "pets" && typeof candidate.petId === "string" && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(candidate.petId)) {

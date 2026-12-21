@@ -66,6 +66,7 @@ test("extracted Control Center IPC routes enforce sender authorization and bound
     hasTransientPluginBubble: () => false,
     showTestSpeechBubble: () => ({ shown: true }),
     openLogsFolder: async () => {},
+    openChibiIssues: async () => {},
     getPortableStatus: () => ({
       active: false,
       dataDir: null,

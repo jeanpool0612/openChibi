@@ -9,6 +9,7 @@ import type {
   ControlCenterTestSpeechBubbleResult,
   TypedControlCenterRegisterHandle,
 } from "../ipc/control-center-ipc-contract.js";
+import type { ChibiIssuesLinkKind } from "../shared/openpets-legacy-features.js";
 import type { OpenPetsStateV1 } from "../state/app-state-types.js";
 
 export function isLaunchAtLoginSupported(): boolean {
@@ -30,6 +31,7 @@ export function installControlCenterSettingsIpcHandlers(options: {
   readonly hasTransientPluginBubble: () => boolean;
   readonly showTestSpeechBubble: () => ControlCenterTestSpeechBubbleResult;
   readonly openLogsFolder: () => Promise<void>;
+  readonly openChibiIssues: (kind?: ChibiIssuesLinkKind) => Promise<void>;
   readonly getPortableStatus: () => ControlCenterPortableStatus;
   readonly dismissPortableNotice: () => ControlCenterPortableStatus;
   readonly openPortableDataFolder: () => Promise<void>;
@@ -70,6 +72,11 @@ export function installControlCenterSettingsIpcHandlers(options: {
   });
 
   options.registerHandle("openpets:open-logs-folder", () => options.openLogsFolder());
+  options.registerHandle("openpets:open-chibi-issues", (_event, kind?: unknown) => {
+    const normalized: ChibiIssuesLinkKind =
+      kind === "bug" || kind === "feature" || kind === "repo" || kind === "issues" ? kind : "issues";
+    return options.openChibiIssues(normalized);
+  });
   options.registerHandle("openpets:get-portable-status", () => options.getPortableStatus());
   options.registerHandle("openpets:dismiss-portable-notice", () => options.dismissPortableNotice());
   options.registerHandle("openpets:open-portable-data-folder", () => options.openPortableDataFolder());

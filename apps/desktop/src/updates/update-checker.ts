@@ -27,7 +27,7 @@ import {
 export type { UpdateStatus, UpdateStatusState };
 
 const githubRepository = process.env.OPENPETS_GITHUB_REPOSITORY || "jeanpool0612/openChibi";
-const updatesFeedUrl = process.env.OPENPETS_UPDATES_FEED_URL?.trim() || "https://openpets.dev/updates/v1.json";
+const updatesFeedUrl = process.env.OPENPETS_UPDATES_FEED_URL?.trim() || "";
 const releasesPageUrl = `https://github.com/${githubRepository}/releases`;
 const releaseCheckTimeoutMs = 6_000;
 const maxManifestBytes = 128 * 1024;
@@ -48,7 +48,7 @@ const builtinPreviewManifest: ReleaseManifest = {
   ],
   releaseNotesUrl: `https://github.com/${githubRepository}/releases`,
   downloads: {
-    default: "https://openpets.dev/download",
+    default: releasesPageUrl,
   },
 };
 
@@ -242,6 +242,9 @@ export function getCurrentAppVersion(): string {
 }
 
 export async function loadUpdateReleaseManifest(): Promise<ReleaseManifest | null> {
+  if (!updatesFeedUrl) {
+    return null;
+  }
   try {
     const feed = await fetchNotificationJson(updatesFeedUrl, {
       maxBytes: maxManifestBytes,

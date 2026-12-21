@@ -131,9 +131,9 @@ export function GetPetsPage({
   readonly claimingTargetKey?: string | null;
   readonly onToggleFavorite: (petId: string, favorited: boolean) => void;
   readonly onOpenMyPets: () => void;
-  readonly onOpenStudio: () => void;
+  readonly onOpenStudio?: () => void;
   readonly onImportFile: () => void;
-  readonly onOpenWebsiteGallery: () => void;
+  readonly onOpenWebsiteGallery?: () => void;
   readonly onRequestPet?: () => void;
 }) {
   const { t } = useI18n();
@@ -220,10 +220,12 @@ export function GetPetsPage({
         art="getpets"
         actions={(
           <>
-            <Button variant="primary" size="compact" icon={<IconSparkles />} onClick={onOpenStudio}>
-              {t("pets.studio.action")}
-            </Button>
-            <Button variant="secondary" size="compact" icon={<IconFileZip />} disabled={busy} onClick={onImportFile}>
+            {onOpenStudio && (
+              <Button variant="primary" size="compact" icon={<IconSparkles />} onClick={onOpenStudio}>
+                {t("pets.studio.action")}
+              </Button>
+            )}
+            <Button variant={onOpenStudio ? "secondary" : "primary"} size="compact" icon={<IconFileZip />} disabled={busy} onClick={onImportFile}>
               {t("cc.getPets.import.action")}
             </Button>
           </>
@@ -238,10 +240,12 @@ export function GetPetsPage({
           onChange={onFormatTabChange}
         />
         <span className="cc-spacer" />
-        <button type="button" className="cc-link-button" onClick={onOpenWebsiteGallery}>
-          {t("cc.getPets.gallery.website")}
-          <IconExternalLink aria-hidden="true" />
-        </button>
+        {onOpenWebsiteGallery && (
+          <button type="button" className="cc-link-button" onClick={onOpenWebsiteGallery}>
+            {t("cc.getPets.gallery.website")}
+            <IconExternalLink aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       <div className="cc-gallery-toolbar">
@@ -318,7 +322,7 @@ export function GetPetsPage({
                 : filter === "favorites"
                   ? t("cc.getPets.empty.favoritesBody")
                   : t("cc.getPets.motion.emptyBody")}
-              actions={(
+              actions={(!searching || onOpenStudio) ? (
                 <Button
                   variant="secondary"
                   size="compact"
@@ -330,6 +334,15 @@ export function GetPetsPage({
                     : filter === "favorites"
                       ? t("pets.filter.all")
                       : t("cc.getPets.motion.openMyPets")}
+                </Button>
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="compact"
+                  icon={<IconPaw />}
+                  onClick={() => onQueryChange("")}
+                >
+                  {t("pets.filter.all")}
                 </Button>
               )}
             />
@@ -384,14 +397,25 @@ export function GetPetsPage({
                 : t("cc.getPets.empty.body")}
               actions={(
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
-                  <Button
-                    variant="secondary"
-                    size="compact"
-                    icon={filter === "favorites" && !searching ? <IconPaw /> : <IconBrush />}
-                    onClick={filter === "favorites" && !searching ? () => onFilterChange("all") : onOpenStudio}
-                  >
-                    {filter === "favorites" && !searching ? t("pets.filter.all") : t("pets.studio.action")}
-                  </Button>
+                  {(filter === "favorites" && !searching) ? (
+                    <Button
+                      variant="secondary"
+                      size="compact"
+                      icon={<IconPaw />}
+                      onClick={() => onFilterChange("all")}
+                    >
+                      {t("pets.filter.all")}
+                    </Button>
+                  ) : onOpenStudio ? (
+                    <Button
+                      variant="secondary"
+                      size="compact"
+                      icon={<IconBrush />}
+                      onClick={onOpenStudio}
+                    >
+                      {t("pets.studio.action")}
+                    </Button>
+                  ) : null}
                   {onRequestPet && (
                     <Button variant="primary" size="compact" icon={<IconPaw />} onClick={onRequestPet}>
                       {t("cc.feedback.cta.requestPet")}

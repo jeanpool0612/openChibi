@@ -121,7 +121,7 @@ export function PluginDetailTabs({
   readonly onRefreshLocal: () => void;
   readonly onReload: () => void;
   readonly onUpdate: (plugin: SafePluginRecord) => Promise<void>;
-  readonly onOpenExternal: (url: string) => void;
+  readonly onOpenExternal?: (url: string) => void;
   readonly onStopLocalOverride: () => void;
   readonly onUninstall: () => void;
   readonly onMessage: (message: string) => void;
@@ -392,7 +392,7 @@ export function PluginDetailTabs({
           </Button>
         )}
 
-        {marketplaceDetail && (
+        {marketplaceDetail && onOpenExternal && (
           <button
             type="button"
             className="cc-link-button"

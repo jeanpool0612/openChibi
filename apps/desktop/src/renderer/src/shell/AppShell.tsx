@@ -9,12 +9,13 @@ type NavItem = {
   readonly id: ShellRoute;
   readonly labelKey: string;
   readonly icon: React.ReactNode;
+  readonly legacyOnly?: boolean;
 };
 
 const primaryNav: readonly NavItem[] = [
   { id: "dashboard", labelKey: "cc.nav.dashboard", icon: <IconLayoutDashboard /> },
   { id: "pets", labelKey: "cc.nav.companions", icon: <IconPaw /> },
-  { id: "feed", labelKey: "cc.nav.feed", icon: <IconFlame /> },
+  { id: "feed", labelKey: "cc.nav.feed", icon: <IconFlame />, legacyOnly: true },
   { id: "get-pets", labelKey: "cc.nav.getPets", icon: <IconShoppingBag /> },
   { id: "plugins", labelKey: "cc.nav.plugins", icon: <IconPuzzle /> },
   { id: "assistant", labelKey: "cc.nav.assistant", icon: <IconSparkles /> },
@@ -22,16 +23,17 @@ const primaryNav: readonly NavItem[] = [
 ];
 
 const secondaryNav: readonly NavItem[] = [
-  { id: "ai-setup", labelKey: "cc.nav.aiSetup", icon: <IconWand /> },
-  { id: "integrations", labelKey: "cc.nav.agents", icon: <IconTerminal2 /> },
-  { id: "teams", labelKey: "cc.nav.teams", icon: <IconUsers /> },
+  { id: "ai-setup", labelKey: "cc.nav.aiSetup", icon: <IconWand />, legacyOnly: true },
+  { id: "integrations", labelKey: "cc.nav.agents", icon: <IconTerminal2 />, legacyOnly: true },
+  { id: "teams", labelKey: "cc.nav.teams", icon: <IconUsers />, legacyOnly: true },
   { id: "feedback", labelKey: "cc.nav.feedback", icon: <IconMessageHeart /> },
   { id: "settings", labelKey: "cc.nav.settings", icon: <IconSettings /> },
 ];
 
 /**
- * The Control Center window frame: a sidebar with the main destinations and a
- * quieter group for AI setup, agents, teams, what's new, and settings.
+ * The Control Center window frame: a clean sidebar with Chibi Desk's core
+ * destinations. Inherited OpenPets routes (Feed, Teams, top-level Agents / AI Setup)
+ * remain intact behind `legacyFeaturesEnabled` for easy upstream syncing.
  */
 export function AppShell({
   route,
@@ -39,6 +41,7 @@ export function AppShell({
   companionCount,
   whatsNewUnreadCount = 0,
   updateAvailableVersion,
+  legacyFeaturesEnabled = false,
   onOpenUpdate,
   onNavigate,
   children,
@@ -48,11 +51,14 @@ export function AppShell({
   readonly companionCount: number | null;
   readonly whatsNewUnreadCount?: number;
   readonly updateAvailableVersion?: string | null;
+  readonly legacyFeaturesEnabled?: boolean;
   readonly onOpenUpdate?: () => void;
   readonly onNavigate: (route: ShellRoute) => void;
   readonly children: React.ReactNode;
 }) {
   const { t } = useI18n();
+  const visiblePrimaryNav = primaryNav.filter((item) => legacyFeaturesEnabled || !item.legacyOnly);
+  const visibleSecondaryNav = secondaryNav.filter((item) => legacyFeaturesEnabled || !item.legacyOnly);
   const renderItem = (item: NavItem, quiet: boolean) => {
     const active = item.id === route;
     const showUnreadDot = item.id === "feed" && whatsNewUnreadCount > 0 && !active;
@@ -83,11 +89,11 @@ export function AppShell({
           </div>
         </div>
         <nav className="cc-nav" aria-label={t("cc.nav.main")}>
-          {primaryNav.map((item) => renderItem(item, false))}
+          {visiblePrimaryNav.map((item) => renderItem(item, false))}
         </nav>
         <div className="cc-nav-divider" />
         <nav className="cc-nav" aria-label={t("cc.nav.more")}>
-          {secondaryNav.map((item) => renderItem(item, true))}
+          {visibleSecondaryNav.map((item) => renderItem(item, true))}
         </nav>
         {updateAvailableVersion && onOpenUpdate && (
           <div className="cc-sidebar-footer">

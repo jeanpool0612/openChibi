@@ -18,6 +18,7 @@ import {
 } from "../control-center/control-center-window.js";
 import { getVoiceAssistantSnapshot, onVoiceAssistantEvent, toggleVoiceAssistant } from "../voice/voice-assistant-host.js";
 import { openExternalUrl } from "../platform/external-url-opener.js";
+import { isOpenPetsLegacyFeaturesEnabled } from "../shared/openpets-legacy-features.js";
 import { loadMenuIcons, type MenuIconName } from "./menu-icons.js";
 
 let tray: Tray | null = null;
@@ -165,11 +166,13 @@ function applyTrayMenu(
       ...iconFor("apps"),
       click: () => openControlCenterWindow(),
     },
-    {
-      label: t("tray.integrations"),
-      ...iconFor("terminal"),
-      click: () => openControlCenterWindow("integrations"),
-    },
+    ...(isOpenPetsLegacyFeaturesEnabled()
+      ? [{
+          label: t("tray.integrations"),
+          ...iconFor("terminal"),
+          click: () => openControlCenterWindow("integrations"),
+        }]
+      : []),
     {
       label: t("cc.nav.guardian"),
       ...iconFor("controlCenter"),

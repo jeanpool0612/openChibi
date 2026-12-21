@@ -14,15 +14,16 @@ export function useMotionUnlocks(options: {
   readonly api: ControlCenterApi;
   readonly onError: (message: string) => void;
   readonly onOpenFeed: () => void;
+  readonly enabled?: boolean;
 }) {
-  const { api, onError, onOpenFeed } = options;
+  const { api, onError, onOpenFeed, enabled = true } = options;
 
   const [motionUnlocks, setMotionUnlocks] = useState<MotionUnlocksUiSnapshot | null>(null);
   const [claimingTargetKey, setClaimingTargetKey] = useState<string | null>(null);
   const [unlockNotice, setUnlockNotice] = useState<MotionUnlockNotification | null>(null);
 
   const loadMotionUnlocks = useCallback((refreshStudio = false) => {
-    if (!api.getMotionUnlocks) return;
+    if (!enabled || !api.getMotionUnlocks) return;
     void api.getMotionUnlocks({ refreshStudio })
       .then((snapshot) => {
         setMotionUnlocks(snapshot);
@@ -31,9 +32,10 @@ export function useMotionUnlocks(options: {
         }
       })
       .catch(() => undefined);
-  }, [api]);
+  }, [api, enabled]);
 
   useEffect(() => {
+    if (!enabled) return;
     loadMotionUnlocks(false);
     const unsubUnlocks = api.onMotionUnlocksChanged((event) => {
       if (event.newlyUnlocked.length > 0) {
@@ -53,7 +55,7 @@ export function useMotionUnlocks(options: {
       unsubSession();
       window.removeEventListener("focus", handleWindowFocus);
     };
-  }, [api, loadMotionUnlocks]);
+  }, [api, enabled, loadMotionUnlocks]);
 
   // Re-evaluate timed `limited_claim` drops right when their next startsAt or
   // endsAt boundary arrives so open Control Center windows never show stale CTAs.

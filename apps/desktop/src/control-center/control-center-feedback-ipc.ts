@@ -30,6 +30,8 @@ export interface ControlCenterFeedbackIpcDependencies {
   readonly setDisplayName: (displayName: string | undefined) => void;
   readonly getLocale?: () => string;
   readonly collectDiagnostics: () => FeedbackDiagnostics | Promise<FeedbackDiagnostics>;
+  /** When false, upstream OpenPets feedback network calls are blocked (Chibi Desk uses GitHub Issues). */
+  readonly legacyFeedbackEnabled?: boolean;
   readonly logger: {
     readonly debug: (message: string, fields?: Record<string, unknown>) => void;
     readonly warn: (message: string, fields?: Record<string, unknown>) => void;
@@ -89,8 +91,15 @@ export function installControlCenterFeedbackIpcHandlers({
   setDisplayName,
   getLocale,
   collectDiagnostics,
+  legacyFeedbackEnabled = true,
   logger,
 }: ControlCenterFeedbackIpcDependencies): void {
+  const disabledResult = {
+    ok: false,
+    kind: "offline",
+    message: "Los comentarios de Chibi Desk se gestionan en GitHub Issues (https://github.com/jeanpool0612/openChibi/issues).",
+  } as const;
+
   registerHandle("openpets:feedback-profile-get", async (): Promise<FeedbackProfileSnapshot> => {
     return {
       displayName: getDisplayName() ?? "",
@@ -99,6 +108,7 @@ export function installControlCenterFeedbackIpcHandlers({
   });
 
   registerHandle("openpets:feedback-list", async (_event, rawQuery: unknown) => {
+    if (!legacyFeedbackEnabled) return disabledResult;
     const parsed = normalizeListQuery(rawQuery);
     const locale = parsed.locale ?? resolveRequestedLocale(undefined, getLocale);
     const result = await client.list(getDeviceId(), { ...parsed, ...(locale ? { locale } : {}) });
@@ -106,6 +116,7 @@ export function installControlCenterFeedbackIpcHandlers({
   });
 
   registerHandle("openpets:feedback-similar", async (_event, rawQuery: unknown, rawCategory: unknown, rawLocale: unknown) => {
+    if (!legacyFeedbackEnabled) return { ok: true, data: [] } as const;
     const query = typeof rawQuery === "string" ? rawQuery.slice(0, 120) : "";
     const category: FeedbackCategoryFilter | undefined =
       rawCategory === "all" || isFeedbackCategory(rawCategory) ? rawCategory : undefined;
@@ -118,6 +129,7 @@ export function installControlCenterFeedbackIpcHandlers({
   });
 
   registerHandle("openpets:feedback-detail", async (_event, rawPostId: unknown, rawLocale: unknown) => {
+    if (!legacyFeedbackEnabled) return disabledResult;
     const postId = assertSafeId(rawPostId, "postId");
     const locale = resolveRequestedLocale(rawLocale, getLocale);
     const result = await client.detail(getDeviceId(), postId, locale);
@@ -125,6 +137,7 @@ export function installControlCenterFeedbackIpcHandlers({
   });
 
   registerHandle("openpets:feedback-create", async (_event, rawInput: unknown) => {
+    if (!legacyFeedbackEnabled) return disabledResult;
     if (!rawInput || typeof rawInput !== "object" || Array.isArray(rawInput)) {
       return { ok: false, kind: "validation", message: "Invalid feedback submission." } as const;
     }
@@ -163,6 +176,7 @@ export function installControlCenterFeedbackIpcHandlers({
   });
 
   registerHandle("openpets:feedback-edit", async (_event, rawPostId: unknown, rawPatch: unknown) => {
+    if (!legacyFeedbackEnabled) return disabledResult;
     const postId = assertSafeId(rawPostId, "postId");
     if (!rawPatch || typeof rawPatch !== "object" || Array.isArray(rawPatch)) {
       return { ok: false, kind: "validation", message: "Invalid edit payload." } as const;
@@ -175,12 +189,14 @@ export function installControlCenterFeedbackIpcHandlers({
   });
 
   registerHandle("openpets:feedback-delete", async (_event, rawPostId: unknown) => {
+    if (!legacyFeedbackEnabled) return disabledResult;
     const postId = assertSafeId(rawPostId, "postId");
     const result = await client.remove(getDeviceId(), postId);
     return logFailure(logger, "delete", result);
   });
 
   registerHandle("openpets:feedback-vote", async (_event, rawPostId: unknown, rawOn: unknown) => {
+    if (!legacyFeedbackEnabled) return disabledResult;
     const postId = assertSafeId(rawPostId, "postId");
     if (typeof rawOn !== "boolean") {
       return { ok: false, kind: "validation", message: "Invalid vote state." } as const;
@@ -190,6 +206,7 @@ export function installControlCenterFeedbackIpcHandlers({
   });
 
   registerHandle("openpets:feedback-comment-add", async (_event, rawPostId: unknown, rawInput: unknown) => {
+    if (!legacyFeedbackEnabled) return disabledResult;
     const postId = assertSafeId(rawPostId, "postId");
     if (!rawInput || typeof rawInput !== "object" || Array.isArray(rawInput)) {
       return { ok: false, kind: "validation", message: "Invalid comment payload." } as const;
@@ -206,12 +223,14 @@ export function installControlCenterFeedbackIpcHandlers({
   });
 
   registerHandle("openpets:feedback-comment-delete", async (_event, rawCommentId: unknown) => {
+    if (!legacyFeedbackEnabled) return disabledResult;
     const commentId = assertSafeId(rawCommentId, "commentId");
     const result = await client.deleteComment(getDeviceId(), commentId);
     return logFailure(logger, "comment-delete", result);
   });
 
   registerHandle("openpets:feedback-report", async (_event, rawInput: unknown) => {
+    if (!legacyFeedbackEnabled) return disabledResult;
     if (!rawInput || typeof rawInput !== "object" || Array.isArray(rawInput)) {
       return { ok: false, kind: "validation", message: "Invalid report payload." } as const;
     }

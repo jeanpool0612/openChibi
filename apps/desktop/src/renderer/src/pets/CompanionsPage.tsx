@@ -44,7 +44,7 @@ export function CompanionsPage({ pets, primaryCompanionId, busy, onOpen, onToggl
   readonly onToggleFavorite?: (petId: string, favorited: boolean) => void;
   readonly onRemove: (petId: string) => void;
   readonly onGetPets: () => void;
-  readonly onOpenStudio: () => void;
+  readonly onOpenStudio?: () => void;
   readonly onImportFile: () => void;
 }) {
   const { t } = useI18n();
@@ -133,10 +133,12 @@ export function CompanionsPage({ pets, primaryCompanionId, busy, onOpen, onToggl
           setAdding(false);
           onGetPets();
         }}
-        onOpenStudio={() => {
-          setAdding(false);
-          onOpenStudio();
-        }}
+        onOpenStudio={onOpenStudio
+          ? () => {
+              setAdding(false);
+              onOpenStudio();
+            }
+          : undefined}
         onImportFile={() => {
           setAdding(false);
           onImportFile();
@@ -269,13 +271,15 @@ function AddCompanionDialog({ isOpen, onClose, onGetPets, onOpenStudio, onImport
   readonly isOpen: boolean;
   readonly onClose: () => void;
   readonly onGetPets: () => void;
-  readonly onOpenStudio: () => void;
+  readonly onOpenStudio?: () => void;
   readonly onImportFile: () => void;
 }) {
   const { t } = useI18n();
   const choices = [
     { id: "get", title: t("cc.getPets.title"), body: t("cc.addCompanion.get.body"), action: t("cc.addCompanion.get.action"), onClick: onGetPets, icon: <IconShoppingBag /> },
-    { id: "studio", title: t("pets.studio.eyebrow"), body: t("cc.addCompanion.studio.body"), action: t("cc.addCompanion.studio.action"), onClick: onOpenStudio, icon: <IconBrush /> },
+    ...(onOpenStudio
+      ? [{ id: "studio", title: t("pets.studio.eyebrow"), body: t("cc.addCompanion.studio.body"), action: t("cc.addCompanion.studio.action"), onClick: onOpenStudio, icon: <IconBrush /> }]
+      : []),
     { id: "import", title: t("cc.getPets.import.action"), body: t("cc.getPets.import.body"), action: t("cc.addCompanion.import.action"), onClick: onImportFile, icon: <IconFileZip /> },
   ];
 

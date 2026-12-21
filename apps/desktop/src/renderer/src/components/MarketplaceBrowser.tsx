@@ -32,7 +32,7 @@ export type MarketplaceBrowserProps = {
   readonly onOpenPlugin: (id: string) => void;
   readonly onInstall: (id: string) => Promise<void>;
   readonly onUpdate: (id: string) => Promise<void>;
-  readonly onOpenExternal: (url: string) => void;
+  readonly onOpenExternal?: (url: string) => void;
   readonly onRequestPlugin?: () => void;
 };
 
@@ -219,10 +219,12 @@ export function MarketplaceBrowser({
           onChange={(value) => updateFilters({ sort: value as "popular" | "newest" | "rating" | "name", offset: 0 })}
         />
         <span className="cc-spacer" />
-        <button type="button" className="cc-link-button" onClick={() => onOpenExternal("https://openpets.dev/plugins/publish")}>
-          {t("cc.plugins.browse.publish")}
-          <IconExternalLink aria-hidden="true" />
-        </button>
+        {onOpenExternal && (
+          <button type="button" className="cc-link-button" onClick={() => onOpenExternal("https://openpets.dev/plugins/publish")}>
+            {t("cc.plugins.browse.publish")}
+            <IconExternalLink aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       {actionError && (

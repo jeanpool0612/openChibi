@@ -143,7 +143,7 @@ export function PluginMarketplaceBrowseBody({
   readonly isBusy: boolean;
   readonly selectedScreenshot: string | null;
   readonly onSelectScreenshot: (url: string | null) => void;
-  readonly onOpenExternal: (url: string) => void;
+  readonly onOpenExternal?: (url: string) => void;
   readonly onInstall: (pluginId: string) => Promise<void>;
 }): React.ReactElement {
   const { t } = useI18n();
@@ -195,14 +195,16 @@ export function PluginMarketplaceBrowseBody({
       )}
 
       <div className="cc-plugin-detail-foot">
-        <button
-          type="button"
-          className="cc-link-button"
-          onClick={() => onOpenExternal(`https://openpets.dev/plugins/${encodeURIComponent(detail.id)}`)}
-        >
-          {t("marketplace.projectLinks")}
-          <IconExternalLink aria-hidden="true" />
-        </button>
+        {onOpenExternal && (
+          <button
+            type="button"
+            className="cc-link-button"
+            onClick={() => onOpenExternal(`https://openpets.dev/plugins/${encodeURIComponent(detail.id)}`)}
+          >
+            {t("marketplace.projectLinks")}
+            <IconExternalLink aria-hidden="true" />
+          </button>
+        )}
         <span className="cc-spacer" />
         {teamManaged ? (
           <span className="cc-market-state">{t("marketplace.teamManaged")}</span>

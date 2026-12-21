@@ -90,11 +90,13 @@ export function PluginsPage({
   deepLink,
   onDeepLinkHandled,
   onRequestPlugin,
+  legacyFeaturesEnabled = false,
 }: {
   readonly api: PluginsPageApi;
   readonly deepLink?: PluginsDeepLink | null;
   readonly onDeepLinkHandled?: () => void;
   readonly onRequestPlugin?: () => void;
+  readonly legacyFeaturesEnabled?: boolean;
 }): React.ReactElement {
   const { t } = useI18n();
   const [snapshot, setSnapshot] = useState<PluginServiceSnapshot | null>(null);
@@ -293,7 +295,7 @@ export function PluginsPage({
         applyResult={applyResult}
         onInstall={(id) => run(t("plugins.busy.installing"), () => installFromCatalog(id))}
         onUpdate={(plugin) => run(t("plugins.busy.updating"), () => updateFromCatalog(plugin))}
-        onOpenExternal={openExternalMarketplace}
+        onOpenExternal={legacyFeaturesEnabled ? openExternalMarketplace : undefined}
         onMessage={setMessage}
         onError={setError}
         onBack={() => {
@@ -451,7 +453,7 @@ export function PluginsPage({
             if (!plugin) throw new Error(t("cc.plugins.error.notInstalled"));
             await run(t("plugins.busy.updating"), () => updateFromCatalog(plugin));
           }}
-          onOpenExternal={openExternalMarketplace}
+          onOpenExternal={legacyFeaturesEnabled ? openExternalMarketplace : undefined}
         />
       )}
 

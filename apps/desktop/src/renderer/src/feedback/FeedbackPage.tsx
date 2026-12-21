@@ -21,6 +21,7 @@ import { Button } from "../components/ui/Button.js";
 import { controlCenterApi } from "../control-center-api.js";
 import { useI18n } from "../i18n.js";
 import { IllustratedEmpty, PageHeader, PageNotice } from "../shell/page-kit.js";
+import { ChibiFeedbackView } from "./ChibiFeedbackView.js";
 import { FeedbackDetailView } from "./FeedbackDetailView.js";
 import { FeedbackPostCard } from "./FeedbackPostCard.js";
 import { FeedbackSubmitDialog } from "./FeedbackSubmitDialog.js";
@@ -38,6 +39,21 @@ export interface FeedbackDeepLink {
 }
 
 export function FeedbackPage({
+  deepLink,
+  onConsumeDeepLink,
+  legacyFeaturesEnabled = false,
+}: {
+  readonly deepLink?: FeedbackDeepLink | null;
+  readonly onConsumeDeepLink?: () => void;
+  readonly legacyFeaturesEnabled?: boolean;
+}) {
+  if (!legacyFeaturesEnabled) {
+    return <ChibiFeedbackView />;
+  }
+  return <LegacyOpenPetsFeedbackPage deepLink={deepLink} onConsumeDeepLink={onConsumeDeepLink} />;
+}
+
+function LegacyOpenPetsFeedbackPage({
   deepLink,
   onConsumeDeepLink,
 }: {

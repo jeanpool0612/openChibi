@@ -133,6 +133,7 @@ import type {
   FeedbackSimilarItem,
   FeedbackVoteResult,
 } from "../updates/feedback-contract.js";
+import type { ChibiIssuesLinkKind } from "../shared/openpets-legacy-features.js";
 import type { UpdateStatus } from "../updates/update-contract.js";
 import type { UnifiedUpdateSnapshot } from "../updates/update-coordinator-core.js";
 import type {
@@ -421,6 +422,7 @@ export type ControlCenterSettingsStateSnapshot = {
   readonly voiceAssistantShortcutStatus: ControlCenterGlobalShortcutSnapshot;
   readonly chatShortcutStatus: ControlCenterGlobalShortcutSnapshot;
   readonly petToggleShortcutStatus: ControlCenterGlobalShortcutSnapshot;
+  readonly openPetsLegacyFeaturesEnabled?: boolean;
 };
 
 export type ControlCenterI18nSnapshot = {
@@ -1193,6 +1195,10 @@ export interface ControlCenterInvokeMap {
   };
   "openpets:open-logs-folder": {
     readonly args: readonly [];
+    readonly result: void;
+  };
+  "openpets:open-chibi-issues": {
+    readonly args: readonly [kind?: ChibiIssuesLinkKind];
     readonly result: void;
   };
   "openpets:get-portable-status": {
@@ -2009,6 +2015,7 @@ export interface ControlCenterApi {
   readonly setLaunchAtLogin: InvokeMethod<"openpets:set-launch-at-login">;
   readonly showTestSpeechBubble: InvokeMethod<"openpets:show-test-speech-bubble">;
   readonly openLogsFolder: InvokeMethod<"openpets:open-logs-folder">;
+  readonly openChibiIssues: InvokeMethod<"openpets:open-chibi-issues">;
   readonly getPortableStatus: InvokeMethod<"openpets:get-portable-status">;
   readonly dismissPortableNotice: InvokeMethod<"openpets:dismiss-portable-notice">;
   readonly openPortableDataFolder: InvokeMethod<"openpets:open-portable-data-folder">;

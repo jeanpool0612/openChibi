@@ -43,6 +43,7 @@ export function ControlCenterRoutes(options: {
   ) => Promise<void>;
   readonly onTokenHandoff: (result: RemotePairingResult, endpoint: string | null) => void;
   readonly onOpenLocalAiSetup: () => void;
+  readonly legacyFeaturesEnabled?: boolean;
 }) {
   const {
     api,
@@ -55,6 +56,7 @@ export function ControlCenterRoutes(options: {
     onAnnouncementAction,
     onTokenHandoff,
     onOpenLocalAiSetup,
+    legacyFeaturesEnabled = false,
   } = options;
 
   function renderPetsPage(): React.ReactNode {
@@ -81,7 +83,9 @@ export function ControlCenterRoutes(options: {
           onRename={(displayName) => void pets.handleRename(selected, displayName)}
           onRoaming={(enabled) => void pets.handleRoaming(selected, enabled)}
           onOpenAssistantProviders={router.openAssistantProviders}
-          onOpenCreator={(creatorId) => void api.openCreatorPage(creatorId).catch((err) => pets.setError(String((err as Error)?.message ?? err)))}
+          onOpenCreator={legacyFeaturesEnabled
+            ? (creatorId) => void api.openCreatorPage(creatorId).catch((err) => pets.setError(String((err as Error)?.message ?? err)))
+            : undefined}
           onToggleFavorite={(favorited) => void pets.handleToggleFavorite(selected.id, favorited)}
           installProgress={pets.installProgress}
           claimingTargetKey={unlocks.claimingTargetKey}
@@ -107,7 +111,7 @@ export function ControlCenterRoutes(options: {
           onToggleFavorite={(petId, favorited) => void pets.handleToggleFavorite(petId, favorited)}
           onRemove={(petId) => void pets.act(t("pets.busy.removing"), () => api.removePet(petId))}
           onGetPets={() => router.navigateToRoute("get-pets")}
-          onOpenStudio={pets.openStudio}
+          onOpenStudio={legacyFeaturesEnabled ? pets.openStudio : undefined}
           onImportFile={() => void pets.act(t("pets.busy.importing"), () => api.installLocalPet())}
         />
       );
@@ -145,9 +149,11 @@ export function ControlCenterRoutes(options: {
         claimingTargetKey={unlocks.claimingTargetKey}
         onToggleFavorite={(petId, favorited) => void pets.handleToggleFavorite(petId, favorited)}
         onOpenMyPets={() => router.navigateToRoute("pets")}
-        onOpenStudio={pets.openStudio}
+        onOpenStudio={legacyFeaturesEnabled ? pets.openStudio : undefined}
         onImportFile={() => void pets.act(t("pets.busy.importing"), () => api.installLocalPet())}
-        onOpenWebsiteGallery={() => void api.openGallery().catch((err) => pets.setError(String((err as Error)?.message ?? err)))}
+        onOpenWebsiteGallery={legacyFeaturesEnabled
+          ? () => void api.openGallery().catch((err) => pets.setError(String((err as Error)?.message ?? err)))
+          : undefined}
         onRequestPet={() => {
           router.setFeedbackDeepLink({ category: "pet", compose: true });
           router.navigateToRoute("feedback");
@@ -186,7 +192,9 @@ export function ControlCenterRoutes(options: {
         <SettingsPage
           updateStatus={promo.updateStatus}
           initialTab={router.settingsTab}
+          initialAdvancedSubTab={router.advancedSubTab}
           onOpenLocalAiSetup={onOpenLocalAiSetup}
+          onTokenHandoff={onTokenHandoff}
         />
       );
     }
@@ -196,6 +204,7 @@ export function ControlCenterRoutes(options: {
           api={api}
           deepLink={router.pluginsDeepLink}
           onDeepLinkHandled={() => router.setPluginsDeepLink(null)}
+          legacyFeaturesEnabled={legacyFeaturesEnabled}
           onRequestPlugin={() => {
             router.setFeedbackDeepLink({ category: "plugin", compose: true });
             router.navigateToRoute("feedback");
@@ -209,10 +218,22 @@ export function ControlCenterRoutes(options: {
         <FeedbackPage
           deepLink={router.feedbackDeepLink}
           onConsumeDeepLink={() => router.setFeedbackDeepLink(null)}
+          legacyFeaturesEnabled={legacyFeaturesEnabled}
         />
       );
     }
     if (router.currentRoute === "feed") {
+      if (!legacyFeaturesEnabled) {
+        return (
+          <PanelPage
+            api={api}
+            onNavigate={router.navigateToRoute}
+            onOpenAssistantProviders={router.openAssistantProviders}
+            onOpenAssistantHistory={router.openAssistantHistory}
+            onOpenLocalAiSetup={onOpenLocalAiSetup}
+          />
+        );
+      }
       return (
         <FeedPage
           deepLink={router.feedDeepLink}
@@ -251,6 +272,17 @@ export function ControlCenterRoutes(options: {
     }
     if (router.currentRoute === "integrations") {
       return <AgentsPage api={api} onTokenHandoff={onTokenHandoff} />;
+    }
+    if (!legacyFeaturesEnabled) {
+      return (
+        <PanelPage
+          api={api}
+          onNavigate={router.navigateToRoute}
+          onOpenAssistantProviders={router.openAssistantProviders}
+          onOpenAssistantHistory={router.openAssistantHistory}
+          onOpenLocalAiSetup={onOpenLocalAiSetup}
+        />
+      );
     }
     return <TeamsView api={api} onNavigate={router.navigateToRoute} />;
   }

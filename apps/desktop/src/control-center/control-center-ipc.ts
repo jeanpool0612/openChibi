@@ -54,6 +54,7 @@ import { dismissPluginErrorNotice, listPluginErrorNotices } from "../plugins/plu
 import { hostSecretsOwner, providerSecretKey } from "../providers/provider-service.js";
 import { getServerHealthMonitor, getServerHealthMonitorSnapshot } from "../providers/server-health-runtime.js";
 import { debug, error as logError, openLogsFolder, warn } from "../shared/logger.js";
+import { isOpenPetsLegacyFeaturesEnabled, resolveChibiIssuesUrl } from "../shared/openpets-legacy-features.js";
 import { getCompanionSnapshot, setPluginPresenter, updateCompanion } from "../state/companions-state.js";
 import {
   bubbleDurationScaleOptions,
@@ -277,6 +278,7 @@ function getSettingsStateSnapshot(): {
   voiceAssistantShortcutStatus: GlobalShortcutSnapshot;
   chatShortcutStatus: GlobalShortcutSnapshot;
   petToggleShortcutStatus: GlobalShortcutSnapshot;
+  openPetsLegacyFeaturesEnabled: boolean;
 } {
   const state = getAppStateSnapshot();
   return {
@@ -330,6 +332,7 @@ function getSettingsStateSnapshot(): {
     voiceAssistantShortcutStatus: getGlobalShortcutSnapshot("voiceAssistant"),
     chatShortcutStatus: getGlobalShortcutSnapshot("chat"),
     petToggleShortcutStatus: getGlobalShortcutSnapshot("petToggle"),
+    openPetsLegacyFeaturesEnabled: isOpenPetsLegacyFeaturesEnabled(),
   };
 }
 
@@ -348,6 +351,10 @@ function getI18nSnapshot(): {
 }
 
 export async function handleStudioAuthDeepLink(link: StudioAuthLinkParseResult): Promise<void> {
+  if (!isOpenPetsLegacyFeaturesEnabled()) {
+    debug("ui", "studio auth deep link ignored while OpenPets legacy features are disabled");
+    return;
+  }
   if (!controlCenterFeedIpc) {
     warn("ui", "studio auth deep link arrived before feed IPC was initialized");
     return;
@@ -411,6 +418,14 @@ export function installInternalUiHandlers(): void {
     getCatalogUiState,
     getMotionCatalogUiState,
     getMotionUnlocks: async (options) => {
+      if (!isOpenPetsLegacyFeaturesEnabled()) {
+        return {
+          localProgress: getMotionLocalProgress(null),
+          studioProgress: { signedIn: false, votedRoundIds: [], voteCount: 0, challengeWonSlugs: [], claimedKeys: {} },
+          targets: {},
+          newlyUnlocked: [],
+        };
+      }
       const service = getSharedMotionUnlocksService();
       if (!service) {
         return {
@@ -423,6 +438,9 @@ export function installInternalUiHandlers(): void {
       return service.getSnapshot(options);
     },
     claimMotionUnlock: async (targetKey) => {
+      if (!isOpenPetsLegacyFeaturesEnabled()) {
+        return { ok: false, kind: "server", message: "Las cuentas de OpenPets Studio están desactivadas en Chibi Desk." };
+      }
       const service = getSharedMotionUnlocksService();
       if (!service) {
         return { ok: false, kind: "server", message: "Unlock claims are unavailable." };
@@ -433,10 +451,13 @@ export function installInternalUiHandlers(): void {
     getCatalogPageUiState,
     getCatalogSearchUiState,
     getCatalogInsightsSummary,
-    recordCatalogPetView,
+    recordCatalogPetView: async (slug) => {
+      if (!isOpenPetsLegacyFeaturesEnabled()) return false;
+      return recordCatalogPetView(slug);
+    },
     setPetFavorite: async (petId, favorited, insightsSlug) => {
       const favoritePetIds = persistPetFavorite(petId, favorited);
-      if (!insightsSlug) {
+      if (!insightsSlug || !isOpenPetsLegacyFeaturesEnabled()) {
         return { favoritePetIds };
       }
       const deviceId = getOrCreateInsightsDeviceId();
@@ -523,6 +544,7 @@ export function installInternalUiHandlers(): void {
     hasTransientPluginBubble: () => Boolean(getDefaultPetPluginBubbles()?.transient),
     showTestSpeechBubble: () => applyExternalPetSay(t("settings.general.bubbleTest.message"), "waving"),
     openLogsFolder,
+    openChibiIssues: (kind) => openExternalUrl(resolveChibiIssuesUrl(kind)),
     getPortableStatus: () => {
       const context = getPortableModeContext();
       const userDataDir = app.getPath("userData");
@@ -637,6 +659,7 @@ export function installInternalUiHandlers(): void {
   installControlCenterFeedbackIpcHandlers({
     registerHandle,
     client: createFeedbackClient(),
+    legacyFeedbackEnabled: isOpenPetsLegacyFeaturesEnabled(),
     getDeviceId: getOrCreateInsightsDeviceId,
     getDisplayName: getFeedbackDisplayName,
     setDisplayName: (displayName) => {
@@ -714,9 +737,11 @@ export function installInternalUiHandlers(): void {
     broadcastStudioSessionChanged();
     motionUnlocksService.onStudioSessionChanged();
   });
-  void motionUnlocksService.warmUp().catch((error: unknown) => {
-    warn("ui", "motion unlocks startup warmup failed", { error: String(error) });
-  });
+  if (isOpenPetsLegacyFeaturesEnabled()) {
+    void motionUnlocksService.warmUp().catch((error: unknown) => {
+      warn("ui", "motion unlocks startup warmup failed", { error: String(error) });
+    });
+  }
   controlCenterFeedIpc = installControlCenterFeedIpcHandlers({
     registerHandle,
     getOwnerForSender: (event) => BrowserWindow.fromWebContents(event.sender as WebContents) ?? undefined,
@@ -757,7 +782,7 @@ export function installInternalUiHandlers(): void {
         version: getCurrentAppVersion(),
         getLocale: getActiveLocale,
         preview: resolveAnnouncementsPreviewEnv(app.isPackaged, process.env.OPENPETS_ANNOUNCEMENTS_PREVIEW),
-        remoteFeedEnabled: process.env.CHIBI_ENABLE_UPSTREAM_ANNOUNCEMENTS === "1",
+        remoteFeedEnabled: isOpenPetsLegacyFeaturesEnabled() || process.env.CHIBI_ENABLE_UPSTREAM_ANNOUNCEMENTS === "1",
         openExternal: openExternalUrl,
         log: (message, fields) => debug("ui", message, fields),
       });

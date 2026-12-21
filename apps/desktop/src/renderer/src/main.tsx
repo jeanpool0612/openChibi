@@ -16,7 +16,7 @@ import { RemoteTokenHandoffModal, type RemoteTokenHandoffState } from "./integra
 import { LocalAiSetupModal } from "./local-ai-setup/LocalAiSetupModal.js";
 import { useMotionUnlocks } from "./pets/useMotionUnlocks.js";
 import { usePetsCatalogStore } from "./pets/usePetsCatalogStore.js";
-import { AppSettingsProvider } from "./settings/AppSettingsContext.js";
+import { AppSettingsProvider, useAppSettings } from "./settings/AppSettingsContext.js";
 import { AppShell } from "./shell/AppShell.js";
 import { ControlCenterRoutes } from "./shell/ControlCenterRoutes.js";
 import { useControlCenterRouter } from "./shell/useControlCenterRouter.js";
@@ -42,6 +42,8 @@ const RefreshIcon = () => (
 
 function ControlCenter() {
   const { t } = useI18n();
+  const { settings } = useAppSettings();
+  const legacyFeaturesEnabled = settings?.openPetsLegacyFeaturesEnabled === true;
   const [remoteTokenHandoff, setRemoteTokenHandoff] = useState<RemoteTokenHandoffState>(null);
   const [localAiSetupOpen, setLocalAiSetupOpen] = useState(false);
   const [portableStatus, setPortableStatus] = useState<ControlCenterPortableStatus | null>(null);
@@ -64,18 +66,21 @@ function ControlCenter() {
   }, []);
 
   const promo = usePromoDialogs(api);
-  const router = useControlCenterRouter({ api });
+  const router = useControlCenterRouter({ api, legacyFeaturesEnabled });
 
   // Late binding lets `useMotionUnlocks` report errors into the pets store while
   // letting `usePetsCatalogStore` consume reactive `motionUnlocks` state.
   const storeErrorRef = useRef<(message: string) => void>(() => undefined);
   const handleUnlockError = useCallback((message: string) => storeErrorRef.current(message), []);
-  const handleNavigateFeed = useCallback(() => router.navigateToRoute("feed"), [router.navigateToRoute]);
+  const handleNavigateFeed = useCallback(() => {
+    if (legacyFeaturesEnabled) router.navigateToRoute("feed");
+  }, [legacyFeaturesEnabled, router.navigateToRoute]);
 
   const unlocks = useMotionUnlocks({
     api,
     onError: handleUnlockError,
     onOpenFeed: handleNavigateFeed,
+    enabled: legacyFeaturesEnabled,
   });
 
   const pets = usePetsCatalogStore({
@@ -148,8 +153,9 @@ function ControlCenter() {
       route={router.currentRoute}
       logoUrl={openPetsLogoUrl}
       companionCount={pets.state ? pets.myPets.length : null}
-      whatsNewUnreadCount={promo.announcementSnapshot?.unreadIds.length ?? 0}
+      whatsNewUnreadCount={legacyFeaturesEnabled ? (promo.announcementSnapshot?.unreadIds.length ?? 0) : 0}
       updateAvailableVersion={promo.updateStatus?.state === "available" ? promo.updateStatus.latestVersion ?? null : null}
+      legacyFeaturesEnabled={legacyFeaturesEnabled}
       onOpenUpdate={promo.handleOpenUpdateModal}
       onNavigate={router.navigateToRoute}
     >
@@ -258,6 +264,7 @@ function ControlCenter() {
         onAnnouncementAction={handleAnnouncementAction}
         onTokenHandoff={handleTokenHandoff}
         onOpenLocalAiSetup={() => setLocalAiSetupOpen(true)}
+        legacyFeaturesEnabled={legacyFeaturesEnabled}
       />
 
       <WhatsNewHost api={api} onShown={promo.claimAutoModal} onSettled={promo.handleWhatsNewSettled} />
@@ -272,16 +279,18 @@ function ControlCenter() {
         onStatusChange={promo.handleUpdateStatusChange}
         onSettled={promo.handleUpdatePromptSettled}
       />
-      <AnnouncementsHost
-        api={api}
-        whatsNewSettled={promo.whatsNewSettled}
-        canAutoShow={promo.whatsNewSettled && promo.updatePromptSettled}
-        openDialog={promo.openAnnouncementDialog}
-        closeDialog={promo.closeAnnouncementDialog}
-        suppressBanner={promo.activePromoDialog !== null || Boolean(promo.updateStatus?.state === "available" && promo.updateStatus.shouldShowBanner)}
-        onAction={handleAnnouncementAction}
-        onSnapshotChange={promo.setAnnouncementSnapshot}
-      />
+      {legacyFeaturesEnabled && (
+        <AnnouncementsHost
+          api={api}
+          whatsNewSettled={promo.whatsNewSettled}
+          canAutoShow={promo.whatsNewSettled && promo.updatePromptSettled}
+          openDialog={promo.openAnnouncementDialog}
+          closeDialog={promo.closeAnnouncementDialog}
+          suppressBanner={promo.activePromoDialog !== null || Boolean(promo.updateStatus?.state === "available" && promo.updateStatus.shouldShowBanner)}
+          onAction={handleAnnouncementAction}
+          onSnapshotChange={promo.setAnnouncementSnapshot}
+        />
+      )}
       <RemoteTokenHandoffModal handoff={remoteTokenHandoff} onDismiss={() => setRemoteTokenHandoff(null)} />
       <LocalAiSetupModal
         api={api}

@@ -18,6 +18,7 @@ import { startPetFullscreenHiding, stopPetFullscreenHiding } from "../pets/pet-f
 import { subscribeFullscreenStatus } from "../platform/window-tracker.js";
 import { shutdownPetFetch } from "../pets/pet-fetch.js";
 import { setLocaleFromPreference } from "../i18n/index.js";
+import { isOpenPetsLegacyFeaturesEnabled } from "../shared/openpets-legacy-features.js";
 import { shouldOpenControlCenterOnStartup, type StartupLoginItemState } from "./startup-window-policy.js";
 import { installAppLifecycle } from "./lifecycle.js";
 import { initializeLanController, isDefaultPetAwayForLan, startLanController } from "../lan/lan-controller.js";
@@ -251,6 +252,7 @@ if (!gotSingleInstanceLock) {
 } else {
   installAppLifecycle({
     onTeamEnrollmentLink: (link) => {
+      if (!isOpenPetsLegacyFeaturesEnabled()) return;
       const value = `openpets://teams/enroll?intent=${encodeURIComponent(link.intentId)}`;
       if (!teamService) {
         pendingTeamEnrollmentLink = value;
@@ -267,6 +269,7 @@ if (!gotSingleInstanceLock) {
       handlePetInstallLink(petInstallLinkHandler, link);
     },
     onStudioAuthLink: (link) => {
+      if (!isOpenPetsLegacyFeaturesEnabled()) return;
       if (!studioAuthHandlerReady) {
         pendingStudioAuthLink = link;
         return;
@@ -720,7 +723,9 @@ if (!gotSingleInstanceLock) {
             ? warn("teams", message, fields)
             : info("teams", message, fields),
     });
+    const legacyFeaturesEnabled = isOpenPetsLegacyFeaturesEnabled();
     teamService.subscribeToEnrollmentPreview(() => {
+      if (!legacyFeaturesEnabled) return;
       // Reuse the existing route event so an already-running Control Center
       // refetches the authoritative preview instead of retaining its initial
       // pending snapshot with null identity and expiry.
@@ -750,22 +755,26 @@ if (!gotSingleInstanceLock) {
       broadcastDefaultPetManagerCheckInSnapshot(snapshot);
       broadcastManagerCheckInsRefresh();
     });
-    powerMonitorScope.addListener(powerMonitor, "resume", () => {
-      void teamService?.syncNow().catch(() => undefined);
-      void managerCheckInService?.syncNow().catch(() => undefined);
-    });
-    const startupTeamLink = findTeamEnrollmentLink(process.argv);
-    const hadPendingTeamEnrollmentLink = Boolean(pendingTeamEnrollmentLink);
+    if (legacyFeaturesEnabled) {
+      powerMonitorScope.addListener(powerMonitor, "resume", () => {
+        void teamService?.syncNow().catch(() => undefined);
+        void managerCheckInService?.syncNow().catch(() => undefined);
+      });
+    }
+    const startupTeamLink = legacyFeaturesEnabled ? findTeamEnrollmentLink(process.argv) : null;
+    const hadPendingTeamEnrollmentLink = legacyFeaturesEnabled && Boolean(pendingTeamEnrollmentLink);
     if (startupTeamLink) {
       teamService.handleDeepLink(
         `openpets://teams/enroll?intent=${encodeURIComponent(startupTeamLink.intentId)}`,
       );
       openControlCenterWindow("teams");
     }
-    if (pendingTeamEnrollmentLink) {
+    if (legacyFeaturesEnabled && pendingTeamEnrollmentLink) {
       teamService.handleDeepLink(pendingTeamEnrollmentLink);
       pendingTeamEnrollmentLink = null;
       openControlCenterWindow("teams");
+    } else {
+      pendingTeamEnrollmentLink = null;
     }
     petInstallLinkHandler = createDesktopPetInstallLinkHandler();
     const startupPetInstallLink = pendingPetInstallLink ?? findPetInstallLink(process.argv);
@@ -813,8 +822,10 @@ if (!gotSingleInstanceLock) {
     const pluginStartup = (async () => {
       const service = pluginService;
       await service.start();
-      await teamService?.start();
-      await managerCheckInService?.start();
+      if (legacyFeaturesEnabled) {
+        await teamService?.start();
+        await managerCheckInService?.start();
+      }
       const assistant = startPetAssistantHost(service, pluginCapabilities.secretsStore, {
         // App state is host-owned and synchronous; snapshot the active primary
         // companion's personality so its live name and style drive every turn.
