@@ -25,7 +25,9 @@ assert.equal(deriveTalkButtonPresentation({ status: "active", activity: "speakin
 assert.equal(deriveTalkButtonPresentation({ status: "active", activity: "speaking" }).disabled, true);
 assert.equal(deriveTalkButtonPresentation({ status: "paused", canSubmitRecording: true }).action, "toggle");
 assert.equal(deriveTalkButtonPresentation({ status: "active", muted: true, canSubmitRecording: true }).action, "toggle");
-assert.equal(deriveTalkButtonPresentation({ status: "paused" }).label, "Procesando…");
+assert.equal(deriveTalkButtonPresentation({ status: "paused" }).action, "toggle");
+assert.equal(deriveTalkButtonPresentation({ status: "paused" }).disabled, false);
+assert.equal(deriveTalkButtonPresentation({ status: "paused" }).label, "Hablar");
 assert.equal(deriveTalkButtonPresentation({ status: "active", muted: true }).label, "Procesando…");
 
 assert.equal(deriveFullPanelVoiceAction({ status: "idle" }), "start");

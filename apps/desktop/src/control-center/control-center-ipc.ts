@@ -96,6 +96,7 @@ import { getUpdateCoordinator } from "../updates/update-coordinator.js";
 import { createInitialUnifiedUpdateSnapshot } from "../updates/update-coordinator-core.js";
 import { isWhatsNewPreviewEnabled, whatsNewEntries } from "../updates/whats-new.js";
 import { getSharedVoiceDeviceService } from "../voice/voice-device-service.js";
+import { endVoiceAssistant } from "../voice/voice-assistant-host.js";
 import {
   getLocalWhisperService,
   setLocalWhisperConfiguredCallback,
@@ -813,6 +814,9 @@ export function installInternalUiHandlers(): void {
 
   subscribeLocalWhisperProgress(broadcastLocalWhisperProgress);
   setLocalWhisperConfiguredCallback(() => {
+    void endVoiceAssistant().catch((error: unknown) => {
+      debug("voice", "endVoiceAssistant after local whisper setup skipped", { error: String(error) });
+    });
     refreshDefaultPetContent();
     broadcastProvidersRefresh();
     broadcastSettingsRefresh();

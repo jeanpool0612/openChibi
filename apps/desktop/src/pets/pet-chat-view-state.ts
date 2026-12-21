@@ -20,8 +20,8 @@ export type TalkButtonPresentation = {
 /** Derive the semantic action represented by the on-pet Talk button. */
 export function deriveTalkButtonPresentation(snapshot: TalkSnapshot | null | undefined): TalkButtonPresentation {
   const status = snapshot?.status;
-  const isEnded = !snapshot || status === "idle" || status === "ended" || !status;
-  if (isEnded) {
+  const isIdleOrPaused = !snapshot || status === "idle" || status === "ended" || (status === "paused" && snapshot.canSubmitRecording !== true) || !status;
+  if (isIdleOrPaused) {
     return {
       action: "toggle",
       disabled: false,
