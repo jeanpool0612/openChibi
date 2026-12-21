@@ -7,7 +7,7 @@ import {
 import type { PetCloudIcon } from "../pets/pet-icon-cloud.js";
 import { getCompanionSnapshot } from "../state/companions-state.js";
 import { getAppStateSnapshot } from "../state/state-store.js";
-import { deliverDefaultPetChatVoiceDraft } from "../pets/default-pet-chat.js";
+import { deliverDefaultPetChatVoiceDraft, expandDefaultPetChat } from "../pets/default-pet-chat.js";
 import { companionConversationId } from "../assistant/v5-conversation-store.js";
 import { info, warn } from "../shared/logger.js";
 import type { PetAssistantService } from "../assistant/pet-assistant-service.js";
@@ -121,6 +121,7 @@ export class VoiceAssistantHost {
             deliverDefaultPetChatVoiceDraft(transcript);
             return "drafted";
           }
+          expandDefaultPetChat();
           return "send";
         },
         shouldSpeakResponse: () => getAppStateSnapshot().preferences.voiceSpokenRepliesEnabled,

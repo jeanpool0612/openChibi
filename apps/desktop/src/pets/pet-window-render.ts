@@ -455,10 +455,22 @@ export function bubbleHasMediaPreview(display: PetTransientDisplay | null, pause
 }
 
 export function createBubbleMarkup(display: PetTransientDisplay | null, paused: boolean, badgeReaction: PetStatusBadgeReaction | null, dismissToken: string | undefined, pluginBubbles: PetPluginBubbles | null, speechBubblesEnabled: boolean): string {
+  // Explicit host/assistant minimalist icon clouds (listening, thinking, attention,
+  // warning, error, sleep) stay visible even over ambient plugin bubbles or when
+  // verbose speech bubbles are turned off.
+  const explicitCloud = !paused
+    ? (display?.cloudIcon ?? (badgeReaction === "thinking" ? "thinking" : undefined))
+    : undefined;
+  if (explicitCloud) {
+    const token = dismissToken ?? display?.dismissToken;
+    return createPetIconCloudMarkup(explicitCloud, {
+      dismissToken: token,
+      openChatOnClick: display?.openChatOnClick,
+    });
+  }
   // Wellness plugins keep their interactive cards, buttons, inputs, and HUDs.
   if (pluginBubbles?.transient) return createPluginBubbleMarkup(pluginBubbles.transient, false);
-  const isSleepCloud = display?.cloudIcon === "sleep";
-  if (!speechBubblesEnabled && !isSleepCloud) return "";
+  if (!speechBubblesEnabled) return "";
   // Preserve media preview bubbles (pet.showMedia).
   const media = display?.mediaPath && bubbleHasMediaPreview(display, paused, pluginBubbles, speechBubblesEnabled) ? `<img class="bubble-media-preview" src="${escapeHtml(pathToFileURL(display.mediaPath).toString())}" alt="" draggable="false">` : "";
   if (media) {

@@ -634,7 +634,8 @@ export function installDefaultPetChat(options: {
       updateDraftState({ type: "draft-changed", draft: panel.input.value });
       ipcRenderer.send("openpets:default-pet-chat-collapse");
     } else {
-      setCompactOpen(!draftState.compactOpen);
+      updateDraftState({ type: "draft-changed", draft: compact.compactInput.value || panel.input.value });
+      ipcRenderer.send("openpets:default-pet-chat-expand");
     }
   });
 

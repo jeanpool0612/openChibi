@@ -6,7 +6,7 @@ import { VoiceListeningService } from "./voice-listening-service.js";
 import type { VoiceDeviceService } from "./voice-device-service.js";
 import { info, warn } from "../shared/logger.js";
 
-const HOST_RECORDING_DURATION_MS = 10_000;
+const HOST_RECORDING_DURATION_MS = 20_000;
 
 export type VoiceAssistantHostInstance = {
   readonly session: VoiceAssistantSessionLike;

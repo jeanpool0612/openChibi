@@ -47,20 +47,20 @@ test("checkDiskSpaceForWhisper and estimateWhisperInstallMb calculate space safe
   assert.ok(lowSpace.deficitMb > 0);
 });
 
-test("voice preferences default to Spanish, editable draft, and spoken replies disabled", () => {
+test("voice preferences default to Spanish, auto-send, and spoken replies disabled", () => {
   const state = createDefaultState();
   assert.equal(state.preferences.voiceInputLanguage, "es");
-  assert.equal(state.preferences.voiceAutoSend, false);
+  assert.equal(state.preferences.voiceAutoSend, true);
   assert.equal(state.preferences.voiceSpokenRepliesEnabled, false);
 
   const valid = validatePreferencePatch({
     voiceInputLanguage: "auto",
-    voiceAutoSend: true,
+    voiceAutoSend: false,
     voiceSpokenRepliesEnabled: true,
   });
   assert.deepEqual(valid, {
     voiceInputLanguage: "auto",
-    voiceAutoSend: true,
+    voiceAutoSend: false,
     voiceSpokenRepliesEnabled: true,
   });
 

@@ -224,8 +224,8 @@ export function VoiceInputSettingsSection({
   ];
 
   const sendModeOptions: ChoiceOption<"draft" | "auto">[] = [
+    { value: "auto", label: "Enviar directamente al asistente (recomendado)" },
     { value: "draft", label: "Mostrar en el chat para editar" },
-    { value: "auto", label: "Enviar directamente al asistente" },
   ];
 
   const locked = !settings || Boolean(busy);

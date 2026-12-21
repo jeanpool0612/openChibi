@@ -135,8 +135,8 @@ export function normalizeVoiceInputLanguage(value: unknown): VoiceInputLanguageV
   return voiceInputLanguageOptions.find((option) => option === value) ?? defaultVoiceInputLanguage;
 }
 
-/** Whether voice transcripts send immediately or open in the chat composer for editing first. */
-export const defaultVoiceAutoSend = false;
+/** Whether voice transcripts send immediately (default) or open in the chat composer for editing first. */
+export const defaultVoiceAutoSend = true;
 
 /** Whether Chibi reads assistant replies aloud via Windows System voice (off by default). */
 export const defaultVoiceSpokenRepliesEnabled = false;

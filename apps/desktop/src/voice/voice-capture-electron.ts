@@ -65,12 +65,67 @@ function recordScript(durationMs: number): string {
     });
     state.recorder.ondataavailable = (event) => { if (event.data.size > 0) state.chunks.push(event.data); };
     state.recorder.start();
-    const timer = setTimeout(() => {
+    const stopRecording = () => {
       if (state.recorder && state.recorder.state !== "inactive") state.recorder.stop();
       else state.resolveStopped?.();
-    }, ${durationMs});
+    };
+    const timer = setTimeout(stopRecording, ${durationMs});
+    // Automatic end-of-speech silence detection (VAD): stops cleanly ~1.4s after
+    // the user finishes speaking so they don't have to click pause/stop manually.
+    let audioCtx = null;
+    let vadTimer = null;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        audioCtx = new AudioCtx();
+        const source = audioCtx.createMediaStreamSource(state.stream);
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 1024;
+        source.connect(analyser);
+        const samples = new Float32Array(analyser.fftSize);
+        const startedAt = Date.now();
+        let noiseFloor = 0.008;
+        let noiseSamples = 0;
+        let speechMs = 0;
+        let silenceMs = 0;
+        let hasSpoken = false;
+        vadTimer = setInterval(() => {
+          if (state.cancelled || !state.recorder || state.recorder.state === "inactive") return;
+          analyser.getFloatTimeDomainData(samples);
+          let sum = 0;
+          for (let i = 0; i < samples.length; i += 1) sum += samples[i] * samples[i];
+          const rms = Math.sqrt(sum / samples.length);
+          const elapsed = Date.now() - startedAt;
+          if (elapsed <= 320) {
+            noiseSamples += 1;
+            noiseFloor = noiseFloor + (rms - noiseFloor) / noiseSamples;
+            noiseFloor = Math.min(0.035, Math.max(0.005, noiseFloor));
+            return;
+          }
+          const threshold = Math.max(0.015, noiseFloor * 2.4);
+          if (rms >= threshold) {
+            speechMs += 60;
+            silenceMs = 0;
+            if (speechMs >= 180) hasSpoken = true;
+          } else {
+            silenceMs += 60;
+            if (hasSpoken && silenceMs >= 1400) {
+              stopRecording();
+            } else if (!hasSpoken && elapsed >= 7000) {
+              stopRecording();
+            }
+          }
+        }, 60);
+      }
+    } catch {
+      // Fallback safely to max duration timer / manual stop if Web Audio is unavailable.
+    }
     await stopped;
     clearTimeout(timer);
+    if (vadTimer) clearInterval(vadTimer);
+    if (audioCtx) {
+      try { await audioCtx.close(); } catch (_err) { void _err; }
+    }
     for (const track of state.stream.getTracks()) track.stop();
     if (state.cancelled || globalThis.__openPetsVoiceCaptureCancelled === true) return "";
     const recordedMimeType = state.recorder.mimeType || "audio/webm";

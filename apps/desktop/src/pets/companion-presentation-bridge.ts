@@ -369,9 +369,6 @@ export function createCompanionPresentationBridge(deps: CompanionPresentationBri
       return { shown: false, reason: "paused" };
     }
     if (cloudIcon !== "sleep") wakeFromExternalEvent(`cloud:${cloudIcon}`);
-    if (getAppStateSnapshot().preferences.speechBubblesEnabled === false) {
-      return { shown: false, reason: "disabled" };
-    }
     if (options?.persistent && cloudIcon === "thinking") {
       transientPresentation.setStatusBadge("thinking");
       deps.showForExternalEvent();
