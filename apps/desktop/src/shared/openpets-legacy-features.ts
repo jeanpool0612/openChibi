@@ -9,8 +9,8 @@
 
 export const CHIBI_GITHUB_REPO_URL = "https://github.com/jeanpool0612/openChibi";
 export const CHIBI_GITHUB_ISSUES_URL = "https://github.com/jeanpool0612/openChibi/issues";
-export const CHIBI_GITHUB_NEW_BUG_URL = "https://github.com/jeanpool0612/openChibi/issues/new?labels=bug";
-export const CHIBI_GITHUB_NEW_IDEA_URL = "https://github.com/jeanpool0612/openChibi/issues/new?labels=enhancement";
+export const CHIBI_GITHUB_NEW_BUG_URL = "https://github.com/login?return_to=/jeanpool0612/openChibi/issues/new";
+export const CHIBI_GITHUB_NEW_IDEA_URL = "https://github.com/login?return_to=/jeanpool0612/openChibi/issues/new";
 
 export type ChibiIssuesLinkKind = "issues" | "bug" | "feature" | "repo";
 

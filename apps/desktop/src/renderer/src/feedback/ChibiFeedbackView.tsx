@@ -48,14 +48,17 @@ export function ChibiFeedbackView() {
             label="Reportar un error"
             description="Abre un informe de fallo en GitHub para describir qué ocurrió, en qué pantalla y cómo reproducirlo."
             control={(
-              <Button
-                variant="secondary"
-                size="compact"
-                icon={<IconExternalLink size={15} />}
-                onClick={() => void api.openChibiIssues("bug")}
-              >
-                Reportar error
-              </Button>
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
+                <Button
+                  variant="secondary"
+                  size="compact"
+                  icon={<IconExternalLink size={15} />}
+                  onClick={() => void api.openChibiIssues("bug")}
+                >
+                  Reportar error
+                </Button>
+                <span className="cc-meta" style={{ fontSize: 11.5 }}>Necesitas una cuenta de GitHub (es gratis)</span>
+              </div>
             )}
           />
           <SettingRow
@@ -63,14 +66,17 @@ export function ChibiFeedbackView() {
             label="Sugerir una idea o mejora"
             description="Propón nuevas funciones, animaciones de Chibi o mejoras para el Guardián del PC y el Asistente."
             control={(
-              <Button
-                variant="secondary"
-                size="compact"
-                icon={<IconExternalLink size={15} />}
-                onClick={() => void api.openChibiIssues("feature")}
-              >
-                Sugerir idea
-              </Button>
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
+                <Button
+                  variant="secondary"
+                  size="compact"
+                  icon={<IconExternalLink size={15} />}
+                  onClick={() => void api.openChibiIssues("feature")}
+                >
+                  Sugerir idea
+                </Button>
+                <span className="cc-meta" style={{ fontSize: 11.5 }}>Necesitas una cuenta de GitHub (es gratis)</span>
+              </div>
             )}
           />
           <SettingRow

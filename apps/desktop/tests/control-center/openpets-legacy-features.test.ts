@@ -23,6 +23,8 @@ test("OpenPets legacy features flag defaults to false and enables only with expl
 test("resolveChibiIssuesUrl strictly targets Chibi Desk GitHub repository", () => {
   assert.equal(resolveChibiIssuesUrl(), CHIBI_GITHUB_ISSUES_URL);
   assert.equal(resolveChibiIssuesUrl("issues"), CHIBI_GITHUB_ISSUES_URL);
+  assert.equal(resolveChibiIssuesUrl("bug"), "https://github.com/login?return_to=/jeanpool0612/openChibi/issues/new");
+  assert.equal(resolveChibiIssuesUrl("feature"), "https://github.com/login?return_to=/jeanpool0612/openChibi/issues/new");
   assert.equal(resolveChibiIssuesUrl("bug"), CHIBI_GITHUB_NEW_BUG_URL);
   assert.equal(resolveChibiIssuesUrl("feature"), CHIBI_GITHUB_NEW_IDEA_URL);
   assert.equal(resolveChibiIssuesUrl("repo"), CHIBI_GITHUB_REPO_URL);
