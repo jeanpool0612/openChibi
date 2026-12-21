@@ -292,8 +292,8 @@ export function createPetBodyMarkup(
   let talkDisabled = "";
   if (isVoiceActive) {
     if (canSubmitRecording) {
-      talkAriaLabel = "Detener grabación y enviar";
-      talkTitle = "Detener grabación y enviar";
+      talkAriaLabel = "Cancelar grabación";
+      talkTitle = "Pulsa para cancelar la grabación";
       talkClass = "openpets-companion-launcher openpets-talk-button is-active";
     } else {
       talkAriaLabel = "Transcribiendo…";

@@ -225,11 +225,6 @@ export function VoiceInputSettingsSection({
     { value: "auto", label: "Automático (detectar)" },
   ];
 
-  const sendModeOptions: ChoiceOption<"draft" | "auto">[] = [
-    { value: "auto", label: "Enviar directamente al asistente (recomendado)" },
-    { value: "draft", label: "Mostrar en el chat para editar" },
-  ];
-
   const silenceTimeoutOptions: ChoiceOption<SettingsState["preferences"]["voiceSilenceTimeoutMs"]>[] = [
     { value: 1000, label: "1 segundo (rápido)" },
     { value: 1500, label: "1,5 segundos (recomendado)" },
@@ -458,15 +453,14 @@ export function VoiceInputSettingsSection({
           />
           <SettingRow
             icon={<IconSend />}
-            label="Al terminar de hablar"
-            description="Elige si quieres revisar y editar el texto en el chat antes de enviarlo o mandarlo directamente al asistente."
+            label="Enviar automáticamente al terminar de hablar"
+            description="Al dejar de hablar tras la pausa de silencio, transcribe y envía tu mensaje solo (pulsar el micrófono otra vez cancela). Si lo desactivas, el texto aparece en el chat para editarlo antes."
             control={(
-              <Select
-                label="Al terminar de hablar"
-                value={prefs.voiceAutoSend ? "auto" : "draft"}
+              <Switch
+                label="Enviar automáticamente al terminar de hablar"
+                checked={prefs.voiceAutoSend}
                 disabled={locked}
-                options={sendModeOptions}
-                onChange={(mode) => onPatchPreferences({ voiceAutoSend: mode === "auto" }, "cc.settings.toast.saved")}
+                onChange={(voiceAutoSend) => onPatchPreferences({ voiceAutoSend }, "cc.settings.toast.saved")}
               />
             )}
           />

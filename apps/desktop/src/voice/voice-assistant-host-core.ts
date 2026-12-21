@@ -19,14 +19,19 @@ export type VoiceAssistantHostEvent = VoiceAssistantSessionEvent & { readonly se
 /** Owns activation scope; ended sessions are discarded before the next activation. */
 export class VoiceAssistantHostController {
   readonly #create: () => VoiceAssistantHostInstance;
+  readonly #shouldCancelOnSecondToggle?: () => boolean;
   #active: VoiceAssistantHostInstance | null = null;
   #transition: Promise<void> = Promise.resolve();
   #stopped = false;
   readonly #listeners = new Set<(event: VoiceAssistantHostEvent) => void>();
   #unsubscribeSession: (() => void) | null = null;
 
-  constructor(create: () => VoiceAssistantHostInstance) {
+  constructor(
+    create: () => VoiceAssistantHostInstance,
+    options?: { readonly shouldCancelOnSecondToggle?: () => boolean },
+  ) {
     this.#create = create;
+    this.#shouldCancelOnSecondToggle = options?.shouldCancelOnSecondToggle;
   }
 
   get session(): VoiceAssistantSessionLike | null { return this.#active?.session ?? null; }
@@ -82,12 +87,21 @@ export class VoiceAssistantHostController {
           this.#unsubscribeSession = null;
           if (this.#active === active) this.#active = null;
         } else {
+          if (snapshot.canSubmitRecording && this.#shouldCancelOnSecondToggle?.()) {
+            // When automatic silence detection handles submission, a second
+            // click on the microphone cancels the active recording cleanly.
+            await active.session.end();
+            await active.shutdown();
+            this.#unsubscribeSession?.();
+            this.#unsubscribeSession = null;
+            if (this.#active === active) this.#active = null;
+            return null;
+          }
           if (snapshot.canSubmitRecording && active.session.submitInput) {
             await active.session.submitInput();
           }
-          // Talk is a recording toggle, not a destructive session toggle.  A
-          // second click submits generic recording; later clicks are harmless
-          // while STT, the assistant, synthesis, or playback owns the turn.
+          // In manual mode, a second click submits generic recording; later
+          // clicks are harmless while STT, the assistant, synthesis, or playback owns the turn.
           return active.session;
         }
       }

@@ -16,7 +16,7 @@ const root = mkdtempSync(join(process.cwd(), ".guardian-test-"));
 
 try {
   // 1. Default settings match user preferences
-  assert.equal(DEFAULT_GUARDIAN_SETTINGS.trialMode, true);
+  assert.equal(DEFAULT_GUARDIAN_SETTINGS.trialMode, false);
   assert.equal(DEFAULT_GUARDIAN_SETTINGS.folders.downloads, true);
   assert.equal(DEFAULT_GUARDIAN_SETTINGS.folders.desktop, true);
   assert.equal(DEFAULT_GUARDIAN_SETTINGS.folders.documents, false);
@@ -141,9 +141,9 @@ try {
     scanProcesses: async () => [],
   });
 
-  // First scan in trial mode
+  // First scan has actions enabled immediately (no trial mode gate)
   const report = await service.runScan("manual");
-  assert.equal(report.trialMode, true);
+  assert.equal(report.trialMode, false);
   assert.equal(report.duplicates.length, 1);
   assert.equal(report.duplicates[0]?.suggestedKeepPath, dupDesktop);
   assert.equal(report.unusedFiles.some((f) => f.path === oldUnused), true);
@@ -152,17 +152,13 @@ try {
   assert.equal(report.unusedFiles.some((f) => f.path.includes("examen-final.pdf")), false, "class folder 'Uni' must be excluded");
   assert.equal(report.unusedFiles.some((f) => f.path.includes("doc-oculto.txt")), false, "Documents is disabled by default");
 
-  // Trial mode blocks mutating actions
-  await assert.rejects(() => service.quarantineFiles([oldUnused], "test"), /modo prueba/i);
-
   // Permanent delete can never be set to silent "auto"
   assert.throws(
     () => service.updateSettings({ actionPolicies: { permanentDelete: "auto" as never } }),
     /Automático silencioso/,
   );
 
-  // Exit trial mode and test quarantine + SHA-256 verification + report pruning + 1-click restore
-  service.updateSettings({ trialMode: false });
+  // Test quarantine + SHA-256 verification + report pruning + 1-click restore
   const moved = await service.quarantineFiles([dupDownloads], "Duplicado confirmado");
   assert.equal(moved.movedCount, 1);
   assert.equal(existsSync(dupDownloads), false);

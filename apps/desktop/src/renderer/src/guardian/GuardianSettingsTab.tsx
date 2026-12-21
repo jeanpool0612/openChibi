@@ -93,22 +93,9 @@ export function GuardianSettingsTab({
   return (
     <div className="cc-stack">
       <SettingsGroup
-        title="Seguridad y modo prueba"
-        description="El primer escaneo arranca en modo prueba (solo lectura). Desactívalo cuando compruebes que las carpetas y exclusiones están bien."
+        title="Revisión automática"
+        description="Configura con qué frecuencia revisa Chibi las carpetas seleccionadas. Por defecto todas las acciones piden confirmación antes de mover o modificar nada."
       >
-        <SettingRow
-          icon={<IconShieldCheck />}
-          label="Modo prueba (solo informar)"
-          description="Muestra el informe completo pero bloquea cualquier acción de cuarentena, inicio o borrado."
-          control={(
-            <Switch
-              checked={settings.trialMode}
-              label="Modo prueba"
-              disabled={busy}
-              onChange={(checked) => void onPatch({ trialMode: checked })}
-            />
-          )}
-        />
         <SettingRow
           icon={<IconClock />}
           label="Revisión periódica"

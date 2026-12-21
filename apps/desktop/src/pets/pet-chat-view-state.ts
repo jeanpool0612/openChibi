@@ -39,9 +39,9 @@ export function deriveTalkButtonPresentation(snapshot: TalkSnapshot | null | und
       disabled: false,
       active: true,
       processing: false,
-      label: "Detener y enviar",
-      ariaLabel: "Detener grabación y enviar",
-      title: "Detener grabación y enviar",
+      label: "Cancelar",
+      ariaLabel: "Cancelar grabación",
+      title: "Pulsa para cancelar la grabación",
     };
   }
 

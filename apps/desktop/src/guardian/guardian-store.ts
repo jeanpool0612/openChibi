@@ -103,7 +103,7 @@ export function normalizeGuardianSettings(raw: unknown): GuardianSettings {
   };
 
   return {
-    trialMode: typeof input.trialMode === "boolean" ? input.trialMode : DEFAULT_GUARDIAN_SETTINGS.trialMode,
+    trialMode: false,
     folders: {
       downloads: typeof rawFolders.downloads === "boolean" ? rawFolders.downloads : true,
       desktop: typeof rawFolders.desktop === "boolean" ? rawFolders.desktop : true,

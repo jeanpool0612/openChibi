@@ -10,6 +10,7 @@ import {
 import { createDefaultState } from "../../src/state/state-normalization.js";
 import { validatePreferencePatch } from "../../src/state/preference-patch.js";
 import { VoiceAssistantSession } from "../../src/voice/voice-assistant-session.js";
+import { VoiceAssistantHostController } from "../../src/voice/voice-assistant-host-core.js";
 import { VoiceMicrophoneArbiter } from "../../src/voice/voice-microphone-arbiter.js";
 import { HostProviderService, createProviderOperationSnapshot } from "../../src/providers/provider-service.js";
 import type { PluginSecretsStore } from "../../src/state/plugin-secrets.js";
@@ -222,6 +223,58 @@ test("VoiceAssistantSession continuous mode listens again after reply and ends c
   assert.equal(listenCount, 3);
   assert.deepEqual(errors, []);
   assert.equal(session.snapshot().status, "ended");
+});
+
+test("VoiceAssistantHostController cancels recording on second click when auto-silence is enabled", async () => {
+  let endedCount = 0;
+  let submittedCount = 0;
+  let shutdownCount = 0;
+
+  const controller = new VoiceAssistantHostController(() => ({
+    sessionId: 1,
+    session: {
+      snapshot: () => ({
+        status: "active",
+        activity: "listening",
+        muted: false,
+        conversationId: "c1",
+        generation: 1,
+        turnId: "t1",
+        userTranscript: null,
+        assistantTranscript: null,
+        interruptionCount: 0,
+        error: null,
+        canSubmitRecording: true,
+      }),
+      subscribe: () => () => undefined,
+      start: async () => undefined,
+      retry: async () => undefined,
+      mute: async () => undefined,
+      unmute: async () => undefined,
+      interrupt: async () => undefined,
+      submitInput: async () => {
+        submittedCount += 1;
+        return true;
+      },
+      end: async () => {
+        endedCount += 1;
+      },
+      shutdown: async () => undefined,
+    },
+    shutdown: async () => {
+      shutdownCount += 1;
+    },
+  }), {
+    shouldCancelOnSecondToggle: () => true,
+  });
+
+  await controller.toggle();
+  const second = await controller.toggle();
+
+  assert.equal(second, null);
+  assert.equal(endedCount, 1);
+  assert.equal(shutdownCount, 1);
+  assert.equal(submittedCount, 0);
 });
 
 test("HostProviderService.transcribe forwards language=es and omits auto", async () => {

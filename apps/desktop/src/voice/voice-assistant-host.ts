@@ -225,6 +225,8 @@ export function startVoiceAssistantHost(
     if (!conversationId) throw new Error("Pet Assistant conversation is not ready.");
     activeSessionId = ++voiceSessionOrdinal;
     return new VoiceAssistantHost({ provider, assistant, conversationId, feedbackReducer: feedbackReducer!, sessionId: activeSessionId });
+  }, {
+    shouldCancelOnSecondToggle: () => getAppStateSnapshot().preferences.voiceSilenceTimeoutMs > 0,
   });
   unsubscribeConversationSwitch = beforePetAssistantConversationSwitch(async () => {
     await activeHost?.end();

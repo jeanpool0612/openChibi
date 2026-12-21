@@ -30,7 +30,7 @@ export const LOCALE_LABELS: Record<Locale, string> = {
   "zh-Hans": "简体中文",
   "zh-Hant": "繁體中文",
   "pt-BR": "Português (Brasil)",
-  "es-419": "Español (Latinoamérica)",
+  "es-419": "Español",
   fr: "Français",
   ru: "Русский",
 };

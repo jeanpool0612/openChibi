@@ -107,8 +107,13 @@ export function getLogFilePath(): string | null {
 
 export async function openLogsFolder(): Promise<void> {
   try {
-    mkdirSync(getLogsDir(), { recursive: true });
-    await shell.openPath(getLogsDir());
+    const logsDir = getLogsDir();
+    mkdirSync(logsDir, { recursive: true });
+    const openErr = await shell.openPath(logsDir);
+    if (openErr) {
+      warn("app", "shell.openPath returned error for logs folder, falling back to showItemInFolder", { openErr, logsDir });
+      shell.showItemInFolder(state.logFilePath ?? logsDir);
+    }
   } catch (openError: unknown) {
     error("app", "open logs folder failed", openError);
   }

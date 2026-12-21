@@ -236,7 +236,7 @@ export const DEFAULT_GUARDIAN_EXCLUDE_KEYWORDS: readonly string[] = Object.freez
 ]);
 
 export const DEFAULT_GUARDIAN_SETTINGS: GuardianSettings = Object.freeze({
-  trialMode: true,
+  trialMode: false,
   folders: Object.freeze({
     downloads: true,
     desktop: true,

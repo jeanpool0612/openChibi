@@ -322,7 +322,7 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
 
   const settings = snapshot?.settings;
   const report = snapshot?.lastReport ?? null;
-  const isTrialMode = settings?.trialMode ?? true;
+  const isTrialMode = false;
   const isScanning = snapshot?.scanning ?? false;
   const quarantineDestShort = snapshot?.activeQuarantineKind === "smb" ? "cuarentena SMB (servidor)" : "cuarentena local";
 
@@ -352,25 +352,6 @@ export function GuardianPage({ api }: { readonly api: ControlCenterApi }) {
           )
         )}
       />
-
-      {isTrialMode && settings && (
-        <div className="guardian-trial-banner" role="status">
-          <div>
-            <strong>Modo prueba activo (solo informar)</strong>
-            <p>
-              El Guardián muestra el informe completo pero no habilita acciones hasta que compruebes que no marca nada importante.
-            </p>
-          </div>
-          <button
-            type="button"
-            className="cc-btn cc-btn-primary"
-            disabled={busy}
-            onClick={() => void handlePatchSettings({ trialMode: false })}
-          >
-            <IconShieldCheck size={16} /> Todo correcto, activar acciones
-          </button>
-        </div>
-      )}
 
       {error && <PageNotice tone="error">{error}</PageNotice>}
       {notice && !error && (

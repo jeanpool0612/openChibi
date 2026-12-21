@@ -222,8 +222,15 @@ async function startPrimaryFetchFromControlCenter(): Promise<{
   };
 }
 
+const WINDOWS_LOGIN_ITEM_ARGS = ["--hidden"];
+
 function getLaunchAtLoginState(): { supported: boolean; enabled: boolean } {
   if (!isLaunchAtLoginSupported() || !app.isPackaged) return { supported: false, enabled: false };
+  if (process.platform === "win32") {
+    const withArgs = app.getLoginItemSettings({ args: WINDOWS_LOGIN_ITEM_ARGS });
+    const withoutArgs = app.getLoginItemSettings();
+    return { supported: true, enabled: Boolean(withArgs.openAtLogin || withoutArgs.openAtLogin) };
+  }
   return { supported: true, enabled: app.getLoginItemSettings().openAtLogin };
 }
 
@@ -533,11 +540,22 @@ export function installInternalUiHandlers(): void {
     getLaunchAtLoginState,
     setLaunchAtLoginEnabled: (enabled) => {
       if (!isLaunchAtLoginSupported() || !app.isPackaged) return getLaunchAtLoginState();
-      app.setLoginItemSettings({
-        openAtLogin: enabled,
-        openAsHidden: true,
-        ...(process.platform === "win32" ? { args: ["--hidden"] } : {}),
-      });
+      if (process.platform === "win32") {
+        if (!enabled) {
+          // Clear any legacy no-args startup entry in addition to the --hidden entry.
+          app.setLoginItemSettings({ openAtLogin: false });
+        }
+        app.setLoginItemSettings({
+          openAtLogin: enabled,
+          openAsHidden: true,
+          args: WINDOWS_LOGIN_ITEM_ARGS,
+        });
+      } else {
+        app.setLoginItemSettings({
+          openAtLogin: enabled,
+          openAsHidden: true,
+        });
+      }
       return getLaunchAtLoginState();
     },
     isDefaultPetAwayForLan,
