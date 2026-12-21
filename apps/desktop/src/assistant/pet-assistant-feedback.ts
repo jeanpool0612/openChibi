@@ -150,6 +150,7 @@ export class PetAssistantFeedbackReducer {
   readonly #voiceErrors = new Set<string>();
   readonly #settledTypedTurns = new Set<string>();
   #activeTypedTurn: string | null = null;
+  #voiceActivityCloudActive = false;
   static readonly #maxTrackedVoiceTurns = 64;
 
   constructor(target: PetAssistantFeedbackTarget, isChatExpanded?: () => boolean) {
@@ -213,14 +214,19 @@ export class PetAssistantFeedbackReducer {
           return;
         }
       }
-      if (event.snapshot.activity) this.#applyFeedback(feedbackForVoiceActivity(event.snapshot.activity));
-      else this.#target.setActivity(null);
+      if (event.snapshot.activity) {
+        this.#voiceActivityCloudActive = event.snapshot.activity === "listening" || event.snapshot.activity === "thinking" || event.snapshot.activity === "acting";
+        this.#applyFeedback(feedbackForVoiceActivity(event.snapshot.activity));
+      } else {
+        this.#target.setActivity(null);
+      }
       return;
     }
     if (event.type === "transcript" && event.speaker === "assistant" && event.kind === "final" && !this.#activeTypedTurn && this.#voiceTurns.has(event.turnId) && !this.#settledVoiceTurns.has(event.turnId)) {
       const feedback = this.#pendingVoiceTerminal.get(event.turnId) ?? { state: "success" as const, message: event.text };
       this.#pendingVoiceTerminal.delete(event.turnId);
       this.#remember(this.#voiceFeedbackShown, event.turnId);
+      this.#voiceActivityCloudActive = false;
       this.#applyFeedback(feedback, true);
       return;
     }
@@ -234,7 +240,12 @@ export class PetAssistantFeedbackReducer {
       const failed = event.outcome === "failed" || hadVoiceError;
       if (event.outcome === "cancelled") {
         this.#target.setActivity(null);
+        if (this.#voiceActivityCloudActive) {
+          this.#voiceActivityCloudActive = false;
+          this.#target.clearCloud?.();
+        }
       } else if (!this.#voiceFeedbackShown.has(event.turnId)) {
+        this.#voiceActivityCloudActive = false;
         this.#applyFeedback(failed ? { state: "failure", message: "I couldn't complete that." } : (pending ?? null));
       }
       return;
@@ -252,17 +263,26 @@ export class PetAssistantFeedbackReducer {
         this.#voiceErrors.delete(event.turnId);
         this.#remember(this.#settledVoiceTurns, event.turnId);
       }
-      if (!this.#activeTypedTurn) this.#target.setActivity(null);
+      if (!this.#activeTypedTurn) {
+        this.#target.setActivity(null);
+        if (this.#voiceActivityCloudActive) {
+          this.#voiceActivityCloudActive = false;
+          this.#target.clearCloud?.();
+        }
+      }
       return;
     }
     if (event.type === "error") {
       if (this.#activeTypedTurn) return;
+      this.#voiceActivityCloudActive = false;
       if (event.turnId && this.#voiceTurns.has(event.turnId)) {
         this.#voiceErrors.add(event.turnId);
         this.#target.setActivity(null);
         return;
       }
-      this.#target.setActivity(null);
+      // Surface input-stage voice failures (e.g. "No te he oído bien." when
+      // audio was silent or a Whisper hallucination was discarded) as an error cloud.
+      this.#applyFeedback({ state: "failure", message: event.message });
     }
   }
 
@@ -276,6 +296,7 @@ export class PetAssistantFeedbackReducer {
     this.#voiceErrors.clear();
     this.#settledTypedTurns.clear();
     this.#activeTypedTurn = null;
+    this.#voiceActivityCloudActive = false;
   }
 
   #remember(set: Set<string>, value: string): void {

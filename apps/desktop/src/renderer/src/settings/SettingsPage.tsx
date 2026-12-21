@@ -117,7 +117,6 @@ export function SettingsPage({
             <VoiceInputSettingsSection
               api={store.api}
               settings={store.settings}
-              voiceDevices={store.voiceDevices}
               busy={store.busy}
               onPatchPreferences={store.patchPreferences}
               onSaveVoiceShortcut={store.saveVoiceAssistantShortcut}

@@ -98,3 +98,47 @@ test("late acquisition remains pinned and cannot release a newer presenter", asy
   await Promise.resolve();
   assert.deepEqual(released, ["old", "new"]);
 });
+
+test("voice input error (no speech / discarded hallucination) shows error cloud and cancel clears listening cloud", () => {
+  const events: string[] = [];
+  const reducer = new PetAssistantFeedbackReducer({
+    setActivity: state => events.push(`state:${state}`),
+    showMessage: message => events.push(`message:${message}`),
+    showCloud: icon => events.push(`cloud:${icon}`),
+    clearCloud: () => events.push("cloud:clear"),
+    performAction: action => events.push(`action:${action}`),
+    isChatExpanded: () => false,
+  });
+
+  // Start listening -> shows listening cloud, then input error -> shows error cloud (X)
+  reducer.applyVoiceEvent({
+    type: "snapshot",
+    sequence: 1,
+    snapshot: {
+      status: "active", activity: "listening", muted: false, conversationId: "cat", generation: 1,
+      turnId: "v1", userTranscript: null, assistantTranscript: null, interruptionCount: 0, error: null,
+    },
+  });
+  reducer.applyVoiceEvent({
+    type: "error",
+    sequence: 2,
+    scope: "input",
+    message: "No te he oído bien.",
+  });
+  assert.ok(events.includes("cloud:listening"));
+  assert.ok(events.includes("cloud:error"));
+
+  // Start listening again, then end/cancel -> clears listening cloud cleanly
+  events.length = 0;
+  reducer.applyVoiceEvent({
+    type: "snapshot",
+    sequence: 3,
+    snapshot: {
+      status: "active", activity: "listening", muted: false, conversationId: "cat", generation: 2,
+      turnId: "v2", userTranscript: null, assistantTranscript: null, interruptionCount: 0, error: null,
+    },
+  });
+  reducer.applyVoiceEvent({ type: "ended", sequence: 4, reason: "ended" });
+  assert.ok(events.includes("cloud:listening"));
+  assert.ok(events.includes("cloud:clear"));
+});

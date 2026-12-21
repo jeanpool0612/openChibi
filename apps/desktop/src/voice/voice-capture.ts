@@ -8,9 +8,27 @@ export const VOICE_MAX_RECORDING_DURATION_MS = 30_000;
 export const VOICE_MIN_AUDIO_BYTES = 128;
 export const VOICE_MAX_AUDIO_BYTES = 8 * 1024 * 1024;
 
+export type VoiceCaptureMetrics = {
+  readonly durationMs: number;
+  readonly sampleRate: number;
+  readonly channels: number;
+  readonly rms: number;
+  readonly peak: number;
+  readonly maxFrameRms: number;
+  readonly rmsDb: number;
+  readonly peakDb: number;
+  readonly maxFrameRmsDb: number;
+  readonly speechMs: number;
+  readonly hasSpoken: boolean;
+  readonly stopReason: string;
+  readonly deviceLabel: string;
+  readonly encoder: string;
+};
+
 export type VoiceCaptureResult = {
   readonly bytes: Uint8Array;
   readonly mimeType: string;
+  readonly metrics?: VoiceCaptureMetrics;
 };
 
 export interface VoiceCaptureRecording {
@@ -272,7 +290,25 @@ export class VoiceCaptureService {
         active.result.reject(missing);
         throw missing;
       }
-      this.#logTerminal(active, "finished", { mimeType: capture.mimeType, byteCount: capture.bytes.byteLength });
+      this.#logTerminal(active, "finished", {
+        mimeType: capture.mimeType,
+        byteCount: capture.bytes.byteLength,
+        ...(capture.metrics ? {
+          durationMs: capture.metrics.durationMs,
+          sampleRate: capture.metrics.sampleRate,
+          channels: capture.metrics.channels,
+          rms: capture.metrics.rms,
+          peak: capture.metrics.peak,
+          maxFrameRms: capture.metrics.maxFrameRms,
+          rmsDb: capture.metrics.rmsDb,
+          peakDb: capture.metrics.peakDb,
+          speechMs: capture.metrics.speechMs,
+          hasSpoken: capture.metrics.hasSpoken,
+          stopReason: capture.metrics.stopReason,
+          deviceLabel: capture.metrics.deviceLabel,
+          encoder: capture.metrics.encoder,
+        } : {}),
+      });
       active.result.resolve(capture);
       return capture;
     })();

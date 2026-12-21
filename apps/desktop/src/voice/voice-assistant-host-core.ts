@@ -2,8 +2,9 @@ import type { PetAssistantService } from "../assistant/pet-assistant-service.js"
 import type { HostProviderOperations } from "../providers/provider-service.js";
 import type { VoiceAssistantInput, VoiceAssistantInputOptions, VoiceAssistantInputResult, VoiceAssistantSpeech, VoiceAssistantSessionEvent, VoiceAssistantSessionLike, VoiceAssistantSynthesizer, VoiceAssistantTurnAdapter, VoiceAssistantTurnResult } from "./voice-assistant-session-contract.js";
 import type { VoiceCaptureService } from "./voice-capture.js";
-import { VoiceListeningService } from "./voice-listening-service.js";
+import { VOICE_EMPTY_TRANSCRIPT_ERROR, VoiceListeningService } from "./voice-listening-service.js";
 import type { VoiceDeviceService } from "./voice-device-service.js";
+import { filterWhisperTranscript, isNearSilentAudio } from "./voice-transcript-filter.js";
 import { info, warn } from "../shared/logger.js";
 
 const HOST_RECORDING_DURATION_MS = 20_000;
@@ -190,13 +191,49 @@ export class HostVoiceInput implements VoiceAssistantInput {
       }
       const deviceOperation = this.#devices
         ? await this.#devices.snapshotOperation(options.signal)
-        : { inputDeviceId: null };
+        : { inputDeviceId: null, preferredInputDeviceId: null, inputResolution: "system-default" as const };
+      info("voice", "stt input device resolved", {
+        inputDeviceId: deviceOperation.inputDeviceId ? "preferred" : "system-default",
+        inputResolution: deviceOperation.inputResolution,
+      });
       const snapshot = await this.#provider.snapshot("stt");
       if (options.signal.aborted) return this.#cancelledStt(startedAt, this.#cancelReasons.get(options.requestId) ?? "session");
       const language = this.#getLanguage?.();
       const service = new VoiceListeningService(
         this.#capture,
-        async (capture, signal) => options.signal.aborted ? "" : await this.#provider.transcribe(snapshot, capture.bytes, capture.mimeType, signal, language),
+        async (capture, signal) => {
+          if (options.signal.aborted) return "";
+          const silenceCheck = isNearSilentAudio(capture.metrics);
+          if (silenceCheck.silent) {
+            warn("voice", "stt skipped due to silent audio", {
+              reason: silenceCheck.reason,
+              durationMs: capture.metrics?.durationMs,
+              rms: capture.metrics?.rms,
+              peak: capture.metrics?.peak,
+              maxFrameRms: capture.metrics?.maxFrameRms,
+              rmsDb: capture.metrics?.rmsDb,
+              peakDb: capture.metrics?.peakDb,
+              deviceLabel: capture.metrics?.deviceLabel,
+              stopReason: capture.metrics?.stopReason,
+            });
+            return "";
+          }
+          const raw = await this.#provider.transcribe(snapshot, capture.bytes, capture.mimeType, signal, language);
+          const filtered = filterWhisperTranscript(raw);
+          if (filtered.discarded) {
+            warn("voice", "stt hallucination discarded", {
+              reason: filtered.reason,
+              rawChars: raw.length,
+              durationMs: capture.metrics?.durationMs,
+              rms: capture.metrics?.rms,
+              peak: capture.metrics?.peak,
+              maxFrameRms: capture.metrics?.maxFrameRms,
+              deviceLabel: capture.metrics?.deviceLabel,
+            });
+            return "";
+          }
+          return filtered.text;
+        },
         {
           onPhaseChange: (phase) => options.onSubmitAvailabilityChange?.(phase !== "transcribing"),
         },
@@ -213,6 +250,10 @@ export class HostVoiceInput implements VoiceAssistantInput {
     } catch (error) {
       if (options.signal.aborted) return this.#cancelledStt(startedAt, this.#active?.cancelReason ?? this.#cancelReasons.get(options.requestId) ?? "session");
       if (isCancellation(error)) return this.#cancelledStt(startedAt, cancellationReason(error));
+      if (error instanceof Error && error.message === VOICE_EMPTY_TRANSCRIPT_ERROR) {
+        info("voice", "stt returned no usable speech", { elapsedMs: Date.now() - startedAt });
+        return { status: "completed", final: "" };
+      }
       warn("voice", "stt failed", { elapsedMs: Date.now() - startedAt, errorCode: errorCode(error) });
       throw error;
     } finally {

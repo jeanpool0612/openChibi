@@ -1,7 +1,6 @@
 import type { IpcRenderer } from "electron";
 import { escapeHtml, renderMarkdown } from "../../pets/pet-chat-markdown.js";
 import {
-  deriveFullPanelVoiceAction,
   deriveTalkButtonPresentation,
   shouldAcceptConversationSnapshot,
   shouldAcceptTalkSnapshot,
@@ -428,14 +427,14 @@ export function installDefaultPetChat(options: {
     voiceOrder = order;
     voiceSnapshot = snapshot;
     latestVoiceSnapshot = snapshot;
-    if (
-      snapshot.status === "paused"
-      && prevStatus !== "paused"
-      && isMissingSttVoiceError(snapshot.error?.message)
-      && !draftState.expanded
-    ) {
-      setCompactOpen(true);
-      showErrorToast("No tienes la voz local configurada todavía.", { showVoiceSetupButton: true });
+    if (snapshot.status === "paused" && prevStatus !== "paused") {
+      const errorMsg = snapshot.error?.message?.trim() ?? "";
+      if (isMissingSttVoiceError(errorMsg) && !draftState.expanded) {
+        setCompactOpen(true);
+        showErrorToast("No tienes la voz local configurada todavía.", { showVoiceSetupButton: true });
+      } else if (errorMsg && (draftState.expanded || draftState.compactOpen)) {
+        showErrorToast(errorMsg);
+      }
     }
     renderAll();
     return true;
@@ -581,27 +580,21 @@ export function installDefaultPetChat(options: {
     showErrorToast(rawMsg);
   };
 
-  const triggerComposerVoiceToggle = (): void => {
+  // Single unified entry point shared by every microphone control (on-pet Talk
+  // button, chat composer mic, compact composer mic, and chat header Hablar button).
+  const triggerUnifiedVoiceToggle = (): void => {
+    if (voiceSnapshot.muted && voiceSnapshot.status !== "idle" && voiceSnapshot.status !== "ended") {
+      void ipcRenderer.invoke("openpets:default-pet-chat-voice-unmute").catch(showVoiceStartFailure);
+      return;
+    }
     const presentation = deriveTalkButtonPresentation(voiceSnapshot);
     if (presentation.disabled) return;
     void ipcRenderer.invoke("openpets:default-pet-chat-voice-toggle").catch(showVoiceStartFailure);
   };
 
-  panel.composerMicBtn.addEventListener("click", triggerComposerVoiceToggle);
-  compact.compactMicBtn.addEventListener("click", triggerComposerVoiceToggle);
-
-  panel.voiceBtn.addEventListener("click", () => {
-    const action = deriveFullPanelVoiceAction(voiceSnapshot);
-    if (action === "start") {
-      void ipcRenderer.invoke("openpets:default-pet-chat-voice-start").catch(showVoiceStartFailure);
-    } else if (action === "retry") {
-      void ipcRenderer.invoke("openpets:default-pet-chat-voice-retry").catch(() => undefined);
-    } else if (action === "unmute") {
-      void ipcRenderer.invoke("openpets:default-pet-chat-voice-unmute").catch(() => undefined);
-    } else {
-      void ipcRenderer.invoke("openpets:default-pet-chat-voice-mute").catch(() => undefined);
-    }
-  });
+  panel.composerMicBtn.addEventListener("click", triggerUnifiedVoiceToggle);
+  compact.compactMicBtn.addEventListener("click", triggerUnifiedVoiceToggle);
+  panel.voiceBtn.addEventListener("click", triggerUnifiedVoiceToggle);
 
   panel.closeBtn.addEventListener("click", () => {
     updateDraftState({ type: "draft-changed", draft: panel.input.value });
@@ -618,10 +611,7 @@ export function installDefaultPetChat(options: {
     if (!talkButton) return;
     event.preventDefault();
     event.stopPropagation();
-    const presentation = deriveTalkButtonPresentation(latestVoiceSnapshot);
-    if (!presentation.disabled) {
-      void ipcRenderer.invoke("openpets:default-pet-chat-voice-toggle").catch(showVoiceStartFailure);
-    }
+    triggerUnifiedVoiceToggle();
   }, true);
 
   document.addEventListener("click", (event) => {

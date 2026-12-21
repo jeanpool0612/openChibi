@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   IconCheck,
   IconClock,
@@ -30,7 +30,6 @@ import { Button } from "../../components/ui/Button.js";
 import { Select, SettingRow, SettingsGroup, Switch, type ChoiceOption } from "../../shell/page-kit.js";
 import { ShortcutRecorder } from "../ShortcutRecorder.js";
 import type { PreferencePatch, SettingsState } from "../settings-types.js";
-import type { VoiceDevicesSnapshot } from "./types.js";
 import "./voice-input-settings.css";
 
 function formatMb(bytes?: number): string {
@@ -41,14 +40,12 @@ function formatMb(bytes?: number): string {
 export function VoiceInputSettingsSection({
   api,
   settings,
-  voiceDevices,
   busy,
   onPatchPreferences,
   onSaveVoiceShortcut,
 }: {
   readonly api: ControlCenterApi;
   readonly settings: SettingsState | null;
-  readonly voiceDevices: VoiceDevicesSnapshot | null;
   readonly busy?: string;
   readonly onPatchPreferences: (patch: PreferencePatch, successKey: string) => void;
   readonly onSaveVoiceShortcut: (accelerator: string) => void;
@@ -59,91 +56,6 @@ export function VoiceInputSettingsSection({
   const [selectedBackend, setSelectedBackend] = useState<LocalWhisperBackend>("cpu");
   const [progress, setProgress] = useState<LocalWhisperProgress>({ phase: "idle", percent: null, message: "" });
   const [serverBusy, setServerBusy] = useState(false);
-
-  // Live local microphone level meter (RAM-only, never writes audio to disk)
-  const [testingMic, setTestingMic] = useState(false);
-  const [micLevel, setMicLevel] = useState(0);
-  const [micTestError, setMicTestError] = useState("");
-  const micResourcesRef = useRef<{
-    stream: MediaStream | null;
-    ctx: AudioContext | null;
-    rafId: number | null;
-  }>({ stream: null, ctx: null, rafId: null });
-
-  const stopMicTest = useCallback(() => {
-    const res = micResourcesRef.current;
-    if (res.rafId !== null) {
-      cancelAnimationFrame(res.rafId);
-      res.rafId = null;
-    }
-    if (res.stream) {
-      for (const track of res.stream.getTracks()) track.stop();
-      res.stream = null;
-    }
-    if (res.ctx) {
-      void res.ctx.close().catch(() => undefined);
-      res.ctx = null;
-    }
-    setTestingMic(false);
-    setMicLevel(0);
-  }, []);
-
-  const startMicTest = useCallback(async () => {
-    setMicTestError("");
-    stopMicTest();
-    try {
-      const preferredId = voiceDevices?.preferredInputDeviceId ?? null;
-      const preferredLabel = preferredId
-        ? voiceDevices?.input.devices.find((d) => d.deviceId === preferredId)?.label?.trim() ?? ""
-        : "";
-      let stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (preferredLabel) {
-        const localDevices = await navigator.mediaDevices.enumerateDevices();
-        const match = localDevices.find(
-          (d) => d.kind === "audioinput" && d.label.trim().toLowerCase() === preferredLabel.toLowerCase(),
-        );
-        if (match?.deviceId) {
-          for (const track of stream.getTracks()) track.stop();
-          stream = await navigator.mediaDevices.getUserMedia({
-            audio: { deviceId: { exact: match.deviceId } },
-          });
-        }
-      }
-      const AudioCtx = window.AudioContext;
-      const ctx = new AudioCtx();
-      const source = ctx.createMediaStreamSource(stream);
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 256;
-      source.connect(analyser);
-
-      const data = new Uint8Array(analyser.frequencyBinCount);
-      micResourcesRef.current = { stream, ctx, rafId: null };
-      setTestingMic(true);
-
-      const tick = () => {
-        analyser.getByteTimeDomainData(data);
-        let sumSq = 0;
-        for (let i = 0; i < data.length; i += 1) {
-          const normalized = (data[i]! - 128) / 128;
-          sumSq += normalized * normalized;
-        }
-        const rms = Math.sqrt(sumSq / data.length);
-        const pct = Math.min(100, Math.round(rms * 260));
-        setMicLevel(pct);
-        micResourcesRef.current.rafId = requestAnimationFrame(tick);
-      };
-      micResourcesRef.current.rafId = requestAnimationFrame(tick);
-    } catch (err) {
-      stopMicTest();
-      setMicTestError(
-        err instanceof Error && err.message
-          ? `No se pudo abrir el micrófono: ${err.message}`
-          : "No se pudo acceder al micrófono. Comprueba los permisos de Windows.",
-      );
-    }
-  }, [stopMicTest, voiceDevices?.preferredInputDeviceId]);
-
-  useEffect(() => () => stopMicTest(), [stopMicTest]);
 
   const refreshProbe = useCallback(async () => {
     setProbing(true);
@@ -238,36 +150,6 @@ export function VoiceInputSettingsSection({
 
   return (
     <>
-      <SettingsGroup
-        title="Prueba de micrófono"
-        description="Comprueba que tu micrófono capta voz antes de hablar con Chibi. El audio se analiza solo en memoria y nunca se guarda en disco."
-      >
-        <SettingRow
-          icon={<IconMicrophone />}
-          label="Nivel de entrada en tiempo real"
-          description={testingMic ? "Habla normalmente para comprobar la barra de nivel." : "Pulsa «Probar micrófono» para ver el nivel en directo."}
-          note={micTestError ? { tone: "error", text: micTestError } : null}
-          control={(
-            <div className="cc-voice-meter-box">
-              <div className="cc-voice-meter-row">
-                <Button
-                  variant={testingMic ? "secondary" : "primary"}
-                  size="compact"
-                  icon={testingMic ? <IconPlayerStop size={14} /> : <IconPlayerPlay size={14} />}
-                  onClick={() => (testingMic ? stopMicTest() : void startMicTest())}
-                >
-                  {testingMic ? "Detener prueba" : "Probar micrófono"}
-                </Button>
-                <div className="cc-voice-meter-track" aria-label="Nivel de micrófono">
-                  <div className="cc-voice-meter-fill" style={{ width: `${micLevel}%` }} />
-                </div>
-                <span className="cc-voice-meter-pct">{micLevel}%</span>
-              </div>
-            </div>
-          )}
-        />
-      </SettingsGroup>
-
       <SettingsGroup
         title="Reconocimiento de voz local (Whisper)"
         description="Convierte tu voz a texto 100 % en tu equipo usando whisper.cpp (sin nube, sin Python y sin enviar grabaciones fuera de tu PC)."

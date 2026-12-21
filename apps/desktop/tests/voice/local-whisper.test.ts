@@ -10,8 +10,17 @@ import {
 import { createDefaultState } from "../../src/state/state-normalization.js";
 import { validatePreferencePatch } from "../../src/state/preference-patch.js";
 import { VoiceAssistantSession } from "../../src/voice/voice-assistant-session.js";
-import { VoiceAssistantHostController } from "../../src/voice/voice-assistant-host-core.js";
+import { HostVoiceInput, VoiceAssistantHostController } from "../../src/voice/voice-assistant-host-core.js";
 import { VoiceMicrophoneArbiter } from "../../src/voice/voice-microphone-arbiter.js";
+import { VoicePrivacyIndicator } from "../../src/voice/voice-privacy-indicator.js";
+import { VoiceCaptureService } from "../../src/voice/voice-capture.js";
+import { VoiceDeviceService } from "../../src/voice/voice-device-service.js";
+import { analyzePcm16Wav, encodePcm16MonoWav } from "../../src/voice/wav-encoder.js";
+import {
+  filterWhisperTranscript,
+  isNearSilentAudio,
+  VOICE_NO_SPEECH_MESSAGE,
+} from "../../src/voice/voice-transcript-filter.js";
 import { HostProviderService, createProviderOperationSnapshot } from "../../src/providers/provider-service.js";
 import type { PluginSecretsStore } from "../../src/state/plugin-secrets.js";
 
@@ -306,4 +315,177 @@ test("HostProviderService.transcribe forwards language=es and omits auto", async
   assert.equal(esText, "hola chibi");
   assert.equal(autoText, "hola chibi");
   assert.deepEqual(capturedLanguages, ["es", null]);
+});
+
+test("analyzePcm16Wav and isNearSilentAudio distinguish silence from short speech with trailing pause", () => {
+  // 2 seconds of dead silence at 16 kHz mono
+  const silentPcm = new Float32Array(32_000);
+  const silentWav = encodePcm16MonoWav(silentPcm, 16_000);
+  const silentAnalysis = analyzePcm16Wav(silentWav);
+  assert.ok(silentAnalysis);
+  assert.equal(silentAnalysis.sampleRate, 16_000);
+  assert.equal(silentAnalysis.channels, 1);
+  assert.equal(silentAnalysis.durationMs, 2_000);
+  assert.equal(silentAnalysis.peak, 0);
+  assert.equal(isNearSilentAudio(silentAnalysis).silent, true);
+
+  // 0.4 s spoken word ("Hola") followed by 1.6 s trailing silence (2.0 s total)
+  const speechPcm = new Float32Array(32_000);
+  for (let i = 0; i < 6_400; i += 1) {
+    speechPcm[i] = 0.08 * Math.sin((2 * Math.PI * 220 * i) / 16_000);
+  }
+  const speechWav = encodePcm16MonoWav(speechPcm, 16_000);
+  const speechAnalysis = analyzePcm16Wav(speechWav);
+  assert.ok(speechAnalysis);
+  assert.equal(speechAnalysis.durationMs, 2_000);
+  assert.ok(speechAnalysis.peak >= 0.07);
+  assert.ok(speechAnalysis.maxFrameRms >= 0.04);
+  assert.equal(isNearSilentAudio(speechAnalysis).silent, false);
+});
+
+test("filterWhisperTranscript discards bracketed non-speech and classic hallucinations while keeping real speech", () => {
+  const hallucinations = [
+    "[Silencio de la cámara]",
+    "[Silencio]",
+    "[Música]",
+    "[Música de fondo]",
+    "[BLANK_AUDIO]",
+    "(Silencio de la cámara)",
+    "Gracias por ver el vídeo",
+    "¡Gracias por ver este video!",
+    "Suscríbete al canal.",
+    "Subtítulos realizados por la comunidad de Amara.org",
+    "Thank you for watching.",
+    "...",
+    "   ",
+  ];
+  for (const sample of hallucinations) {
+    const res = filterWhisperTranscript(sample);
+    assert.equal(res.discarded, true, `Expected hallucination to be discarded: ${sample}`);
+    assert.equal(res.text, "");
+  }
+
+  const realSpeech = [
+    "Hola Chibi",
+    "Pon un temporizador de 5 minutos",
+    "Gracias",
+    "¿Qué tal va la CPU?",
+    "Abre el guardián del PC",
+  ];
+  for (const sample of realSpeech) {
+    const res = filterWhisperTranscript(sample);
+    assert.equal(res.discarded, false, `Expected real speech to be preserved: ${sample}`);
+    assert.equal(res.text, sample);
+  }
+});
+
+test("HostVoiceInput skips Whisper on silent audio and discards Whisper hallucinations cleanly", async () => {
+  const silentWav = encodePcm16MonoWav(new Float32Array(16_000), 16_000);
+  const speechPcm = new Float32Array(16_000);
+  for (let i = 0; i < 8_000; i += 1) speechPcm[i] = 0.1 * Math.sin((2 * Math.PI * 300 * i) / 16_000);
+  const speechWav = encodePcm16MonoWav(speechPcm, 16_000);
+
+  let transcribeCalls = 0;
+  let capturedDeviceId: string | null = null;
+  let nextWav = silentWav;
+  let nextAnalysis = analyzePcm16Wav(silentWav)!;
+
+  const arbiter = new VoiceMicrophoneArbiter();
+  const capture = new VoiceCaptureService(
+    (_durationMs, onLive, inputDeviceId) => ({
+      acquire: async () => {
+        capturedDeviceId = inputDeviceId;
+        onLive();
+        const result = Promise.resolve({
+          bytes: nextWav,
+          mimeType: "audio/wav",
+          metrics: {
+            durationMs: nextAnalysis.durationMs,
+            sampleRate: nextAnalysis.sampleRate,
+            channels: nextAnalysis.channels,
+            rms: nextAnalysis.rms,
+            peak: nextAnalysis.peak,
+            maxFrameRms: nextAnalysis.maxFrameRms,
+            rmsDb: nextAnalysis.rmsDb,
+            peakDb: nextAnalysis.peakDb,
+            maxFrameRmsDb: nextAnalysis.maxFrameRmsDb,
+            speechMs: 0,
+            hasSpoken: false,
+            stopReason: "no-speech-timeout",
+            deviceLabel: "Test Mic",
+            encoder: "pcm-direct",
+          },
+        });
+        return { result, stop: async () => result, cancel: async () => undefined, close: async () => undefined };
+      },
+      cancel: async () => undefined,
+      dispose: async () => undefined,
+    }),
+    new VoicePrivacyIndicator(() => ({ show: () => undefined, hide: () => undefined, destroy: () => undefined })),
+    { microphoneArbiter: arbiter },
+  );
+
+  const devices = new VoiceDeviceService({
+    enumerate: async () => [{ deviceId: "mic-usb-1", kind: "audioinput", label: "USB Mic" }],
+    getPreferences: () => ({ preferredInputDeviceId: "mic-usb-1", preferredOutputDeviceId: null }),
+  });
+
+  const provider = {
+    snapshot: async () => createProviderOperationSnapshot(
+      { id: "local-whisper-cpp", label: "Whisper local", adapter: "openai-compatible-transcription", baseUrl: "http://127.0.0.1:8178/v1", model: "small-q5_1" },
+      "stt",
+    ),
+    transcribe: async () => {
+      transcribeCalls += 1;
+      return "[Silencio de la cámara]";
+    },
+  } as unknown as HostProviderService;
+
+  const input = new HostVoiceInput(provider, capture, devices, { getLanguage: () => "es" });
+  const reservation = arbiter.reserve("assistant-session");
+
+  // 1) Near-silent audio must NOT even invoke whisper.cpp
+  const silentRes = await input.listen({ requestId: "req-1", signal: new AbortController().signal, reservation });
+  assert.deepEqual(silentRes, { status: "completed", final: "" });
+  assert.equal(transcribeCalls, 0);
+  assert.equal(capturedDeviceId, "mic-usb-1");
+
+  // 2) Loud audio that still produces a Whisper hallucination must be discarded cleanly
+  nextWav = speechWav;
+  nextAnalysis = analyzePcm16Wav(speechWav)!;
+  const hallucinationRes = await input.listen({ requestId: "req-2", signal: new AbortController().signal, reservation });
+  assert.deepEqual(hallucinationRes, { status: "completed", final: "" });
+  assert.equal(transcribeCalls, 1);
+  arbiter.releaseReservation(reservation);
+
+  // 3) Session pauses with Spanish "No te he oído bien." and never sends to assistant
+  let assistantCalled = false;
+  const errors: string[] = [];
+  const session = new VoiceAssistantSession({
+    microphoneArbiter: new VoiceMicrophoneArbiter(),
+    input: {
+      listen: async () => ({ status: "completed", final: "[Silencio de la cámara]" }),
+      cancel: async () => undefined,
+    },
+    assistant: {
+      subscribe: () => () => undefined,
+      startTurn: async () => {
+        assistantCalled = true;
+        return { status: "completed", response: "No debería llamarse" };
+      },
+    },
+    synthesizer: { synthesize: async () => ({ kind: "system", text: "" }) },
+    player: { play: async () => undefined, stop: async () => undefined },
+  });
+  const paused = new Promise<void>((resolve) => {
+    session.subscribe((event) => {
+      if (event.type === "error") errors.push(event.message);
+      if (event.type === "snapshot" && event.snapshot.status === "paused") resolve();
+    });
+  });
+  await session.start();
+  await paused;
+  assert.equal(assistantCalled, false);
+  assert.deepEqual(errors, [VOICE_NO_SPEECH_MESSAGE]);
+  await session.shutdown();
 });

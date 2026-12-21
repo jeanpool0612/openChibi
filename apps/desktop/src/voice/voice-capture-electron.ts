@@ -2,7 +2,7 @@ import { join } from "node:path";
 
 import { app } from "electron";
 
-import { debug } from "../shared/logger.js";
+import { debug, warn } from "../shared/logger.js";
 import { createHardenedBrowserWindow } from "../shared/window-factory.js";
 import { getAppStateSnapshot } from "../state/state-store.js";
 import { createVoiceCaptureCancellation } from "./voice-capture-cancellation.js";
@@ -13,20 +13,29 @@ import {
   VOICE_MIN_AUDIO_BYTES,
   type VoiceCaptureAttempt,
   type VoiceCaptureFactory,
+  type VoiceCaptureMetrics,
   type VoiceCaptureRecording,
   type VoiceCaptureResult,
 } from "./voice-capture.js";
-import { inlineBrowserBlobToWav16kJs } from "./wav-encoder.js";
+import {
+  analyzePcm16Wav,
+  inlineBrowserBlobToWav16kJs,
+  inlineBrowserPcmToWav16kJs,
+} from "./wav-encoder.js";
 
 function acquireScript(inputDeviceId: string | null): string {
-  const audio = inputDeviceId === null ? "true" : `{ deviceId: { exact: ${JSON.stringify(inputDeviceId)} } }`;
+  const audio = inputDeviceId === null
+    ? `{ echoCancellation: true, noiseSuppression: true, autoGainControl: true }`
+    : `{ deviceId: { exact: ${JSON.stringify(inputDeviceId)} }, echoCancellation: true, noiseSuppression: true, autoGainControl: true }`;
   return `(async () => {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: ${audio} });
   if (globalThis.__openPetsVoiceCaptureCancelled === true) {
     for (const track of stream.getTracks()) track.stop();
     return false;
   }
-  const state = { stream, recorder: null, chunks: [], stopped: false, resolveStopped: null };
+  const track = stream.getAudioTracks()[0] || null;
+  const deviceLabel = track && typeof track.label === "string" ? track.label : "";
+  const state = { stream, deviceLabel, recorder: null, chunks: [], stopped: false, resolveStopped: null, stopReason: "" };
   globalThis.__openPetsVoiceCapture = state;
   return true;
 })()`;
@@ -47,6 +56,7 @@ const cancelScript = `(() => {
 const stopScript = `(() => {
   const state = globalThis.__openPetsVoiceCapture;
   if (!state) return false;
+  if (!state.stopReason) state.stopReason = "manual-stop";
   if (state.recorder && state.recorder.state !== "inactive") state.recorder.stop();
   else state.resolveStopped?.();
   return true;
@@ -54,6 +64,7 @@ const stopScript = `(() => {
 
 function recordScript(durationMs: number, silenceTimeoutMs: number): string {
   return `(async () => {
+    ${inlineBrowserPcmToWav16kJs}
     ${inlineBrowserBlobToWav16kJs}
     const state = globalThis.__openPetsVoiceCapture;
     if (!state || globalThis.__openPetsVoiceCaptureCancelled === true) return "";
@@ -65,59 +76,98 @@ function recordScript(durationMs: number, silenceTimeoutMs: number): string {
       state.recorder.onstop = resolve;
     });
     state.recorder.ondataavailable = (event) => { if (event.data.size > 0) state.chunks.push(event.data); };
-    state.recorder.start();
-    const stopRecording = () => {
+    state.recorder.start(250);
+    const stopRecording = (reason) => {
+      if (!state.stopReason && reason) state.stopReason = reason;
       if (state.recorder && state.recorder.state !== "inactive") state.recorder.stop();
       else state.resolveStopped?.();
     };
-    const timer = setTimeout(stopRecording, ${durationMs});
-    // Automatic end-of-speech silence detection (VAD): stops cleanly after
-    // silenceTimeoutMs of silence once speech is detected (0 = manual stop only).
+    const timer = setTimeout(() => stopRecording("max-duration"), ${durationMs});
+    // Capture direct mono PCM in memory (guaranteed 16 kHz mono WAV without
+    // WebM decode loss) and run real-delta end-of-speech silence detection (VAD).
     const configuredSilenceMs = ${Math.max(0, Math.round(silenceTimeoutMs))};
+    const startedAt = Date.now();
     let audioCtx = null;
+    let sourceNode = null;
+    let processorNode = null;
+    let zeroGainNode = null;
     let vadTimer = null;
+    const pcmChunks = [];
+    let pcmSampleRate = 0;
+    let totalPcmSamples = 0;
+    let speechMs = 0;
+    let silenceMs = 0;
+    let hasSpoken = false;
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (configuredSilenceMs > 0 && AudioCtx) {
+      if (AudioCtx) {
         audioCtx = new AudioCtx();
-        const source = audioCtx.createMediaStreamSource(state.stream);
+        if (audioCtx.state === "suspended") {
+          try { await audioCtx.resume(); } catch (_err) { void _err; }
+        }
+        pcmSampleRate = audioCtx.sampleRate || 48000;
+        const maxPcmSamples = Math.ceil(((${durationMs} + 2000) / 1000) * pcmSampleRate);
+        sourceNode = audioCtx.createMediaStreamSource(state.stream);
         const analyser = audioCtx.createAnalyser();
         analyser.fftSize = 1024;
-        source.connect(analyser);
-        const samples = new Float32Array(analyser.fftSize);
-        const startedAt = Date.now();
-        let noiseFloor = 0.008;
-        let noiseSamples = 0;
-        let speechMs = 0;
-        let silenceMs = 0;
-        let hasSpoken = false;
-        vadTimer = setInterval(() => {
-          if (state.cancelled || !state.recorder || state.recorder.state === "inactive") return;
-          analyser.getFloatTimeDomainData(samples);
-          let sum = 0;
-          for (let i = 0; i < samples.length; i += 1) sum += samples[i] * samples[i];
-          const rms = Math.sqrt(sum / samples.length);
-          const elapsed = Date.now() - startedAt;
-          if (elapsed <= 320) {
-            noiseSamples += 1;
-            noiseFloor = noiseFloor + (rms - noiseFloor) / noiseSamples;
-            noiseFloor = Math.min(0.035, Math.max(0.005, noiseFloor));
-            return;
-          }
-          const threshold = Math.max(0.015, noiseFloor * 2.4);
-          if (rms >= threshold) {
-            speechMs += 60;
-            silenceMs = 0;
-            if (speechMs >= 180) hasSpoken = true;
-          } else {
-            silenceMs += 60;
-            if (hasSpoken && silenceMs >= configuredSilenceMs) {
-              stopRecording();
-            } else if (!hasSpoken && elapsed >= 7000) {
-              stopRecording();
+        sourceNode.connect(analyser);
+
+        if (typeof audioCtx.createScriptProcessor === "function") {
+          processorNode = audioCtx.createScriptProcessor(4096, 1, 1);
+          zeroGainNode = audioCtx.createGain();
+          zeroGainNode.gain.value = 0;
+          processorNode.onaudioprocess = (event) => {
+            if (state.cancelled || totalPcmSamples >= maxPcmSamples) return;
+            const input = event.inputBuffer.getChannelData(0);
+            if (!input || input.length === 0) return;
+            const copy = new Float32Array(input.length);
+            copy.set(input);
+            pcmChunks.push(copy);
+            totalPcmSamples += copy.length;
+          };
+          sourceNode.connect(processorNode);
+          processorNode.connect(zeroGainNode);
+          zeroGainNode.connect(audioCtx.destination);
+        }
+
+        if (configuredSilenceMs > 0) {
+          const samples = new Float32Array(analyser.fftSize);
+          let noiseFloor = 0.008;
+          let noiseSamples = 0;
+          let lastTickAt = Date.now();
+          vadTimer = setInterval(() => {
+            if (state.cancelled || !state.recorder || state.recorder.state === "inactive") return;
+            const now = Date.now();
+            const dt = Math.max(20, Math.min(500, now - lastTickAt));
+            lastTickAt = now;
+            analyser.getFloatTimeDomainData(samples);
+            let sum = 0;
+            for (let i = 0; i < samples.length; i += 1) sum += samples[i] * samples[i];
+            const rms = Math.sqrt(sum / samples.length);
+            const elapsed = now - startedAt;
+            // Calibrate ambient noise only on quiet frames so a mouse click or
+            // immediate first word never pushes the speech threshold too high.
+            if (elapsed <= 250 && rms < 0.02) {
+              noiseSamples += 1;
+              noiseFloor = noiseFloor + (rms - noiseFloor) / noiseSamples;
+              noiseFloor = Math.min(0.02, Math.max(0.004, noiseFloor));
+              return;
             }
-          }
-        }, 60);
+            const threshold = Math.max(0.012, noiseFloor * 2.2);
+            if (rms >= threshold) {
+              speechMs += dt;
+              silenceMs = 0;
+              if (speechMs >= 160) hasSpoken = true;
+            } else {
+              silenceMs += dt;
+              if (hasSpoken && elapsed >= 600 && silenceMs >= configuredSilenceMs) {
+                stopRecording("silence");
+              } else if (!hasSpoken && elapsed >= 8000) {
+                stopRecording("no-speech-timeout");
+              }
+            }
+          }, 60);
+        }
       }
     } catch (_err) {
       void _err;
@@ -125,6 +175,14 @@ function recordScript(durationMs: number, silenceTimeoutMs: number): string {
     await stopped;
     clearTimeout(timer);
     if (vadTimer) clearInterval(vadTimer);
+    try {
+      if (processorNode) {
+        processorNode.onaudioprocess = null;
+        processorNode.disconnect();
+      }
+      if (zeroGainNode) zeroGainNode.disconnect();
+      if (sourceNode) sourceNode.disconnect();
+    } catch (_err) { void _err; }
     if (audioCtx) {
       try { await audioCtx.close(); } catch (_err) { void _err; }
     }
@@ -132,14 +190,32 @@ function recordScript(durationMs: number, silenceTimeoutMs: number): string {
     if (state.cancelled || globalThis.__openPetsVoiceCaptureCancelled === true) return "";
     const recordedMimeType = state.recorder.mimeType || "audio/webm";
     const recordedBlob = new Blob(state.chunks, { type: recordedMimeType });
-    const wavBytes = await convertBlobToWav16k(recordedBlob);
+    let wavBytes = null;
+    let encoder = "raw-fallback";
+    if (pcmChunks.length > 0 && totalPcmSamples > 0) {
+      wavBytes = encodeFloat32ChunksToWav16k(pcmChunks, pcmSampleRate);
+      if (wavBytes && wavBytes.length > 44) encoder = "pcm-direct";
+    }
+    if (!wavBytes || wavBytes.length <= 44) {
+      wavBytes = await convertBlobToWav16k(recordedBlob);
+      if (wavBytes && wavBytes.length > 44) encoder = "webm-decoded";
+    }
     const bytes = wavBytes && wavBytes.length > 44
       ? wavBytes
       : new Uint8Array(await recordedBlob.arrayBuffer());
     const mimeType = wavBytes && wavBytes.length > 44 ? "audio/wav" : recordedMimeType;
     let binary = "";
     for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-    return JSON.stringify({ base64: btoa(binary), mimeType });
+    return JSON.stringify({
+      base64: btoa(binary),
+      mimeType,
+      encoder,
+      speechMs: Math.round(speechMs),
+      hasSpoken,
+      stopReason: state.stopReason || "stopped",
+      deviceLabel: state.deviceLabel || "",
+      elapsedMs: Date.now() - startedAt,
+    });
   })()`;
 }
 
@@ -151,7 +227,10 @@ export function createElectronVoiceCaptureFactory(): VoiceCaptureFactory {
       show: false,
       width: 1,
       height: 1,
-      webPreferences: { partition: VOICE_MEDIA_PARTITION },
+      webPreferences: {
+        partition: VOICE_MEDIA_PARTITION,
+        backgroundThrottling: false,
+      },
     }, {
       label: "voice-capture",
       logScope: "voice",
@@ -188,9 +267,18 @@ export function createElectronVoiceCaptureFactory(): VoiceCaptureFactory {
         }
         debug("plugin", "voice microphone acquired", { durationMs, silenceTimeoutMs });
         const recordingResult = execute<string>(recordScript(durationMs, silenceTimeoutMs)).then((encoded) => {
-          let payload: { base64?: unknown; mimeType?: unknown } = {};
+          let payload: {
+            base64?: unknown;
+            mimeType?: unknown;
+            encoder?: unknown;
+            speechMs?: unknown;
+            hasSpoken?: unknown;
+            stopReason?: unknown;
+            deviceLabel?: unknown;
+            elapsedMs?: unknown;
+          } = {};
           try {
-            payload = JSON.parse(encoded) as { base64?: unknown; mimeType?: unknown };
+            payload = JSON.parse(encoded) as typeof payload;
           } catch {
             payload = {};
           }
@@ -199,7 +287,32 @@ export function createElectronVoiceCaptureFactory(): VoiceCaptureFactory {
           const bytes = Buffer.from(base64, "base64");
           if (bytes.byteLength < VOICE_MIN_AUDIO_BYTES) throw new Error("Voice capture produced no audio.");
           if (bytes.byteLength > VOICE_MAX_AUDIO_BYTES) throw new Error("Voice capture is too large.");
-          return { bytes, mimeType } satisfies VoiceCaptureResult;
+          const wavAnalysis = mimeType === "audio/wav" ? analyzePcm16Wav(bytes) : null;
+          if (!wavAnalysis) {
+            warn("voice", "captured audio is not valid 16 kHz mono WAV", {
+              mimeType,
+              byteCount: bytes.byteLength,
+              encoder: typeof payload.encoder === "string" ? payload.encoder : "unknown",
+              deviceLabel: typeof payload.deviceLabel === "string" ? payload.deviceLabel : "",
+            });
+          }
+          const metrics: VoiceCaptureMetrics = {
+            durationMs: wavAnalysis?.durationMs ?? (typeof payload.elapsedMs === "number" ? Math.round(payload.elapsedMs) : 0),
+            sampleRate: wavAnalysis?.sampleRate ?? 0,
+            channels: wavAnalysis?.channels ?? 0,
+            rms: wavAnalysis?.rms ?? 0,
+            peak: wavAnalysis?.peak ?? 0,
+            maxFrameRms: wavAnalysis?.maxFrameRms ?? 0,
+            rmsDb: wavAnalysis?.rmsDb ?? -100,
+            peakDb: wavAnalysis?.peakDb ?? -100,
+            maxFrameRmsDb: wavAnalysis?.maxFrameRmsDb ?? -100,
+            speechMs: typeof payload.speechMs === "number" ? Math.round(payload.speechMs) : 0,
+            hasSpoken: payload.hasSpoken === true,
+            stopReason: typeof payload.stopReason === "string" ? payload.stopReason : "unknown",
+            deviceLabel: typeof payload.deviceLabel === "string" ? payload.deviceLabel : "",
+            encoder: typeof payload.encoder === "string" ? payload.encoder : "unknown",
+          };
+          return { bytes, mimeType, metrics } satisfies VoiceCaptureResult;
         });
         recording = {
           result: recordingResult,

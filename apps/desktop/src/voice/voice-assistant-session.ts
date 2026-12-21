@@ -17,6 +17,7 @@ import type {
   VoiceAssistantTurnResult,
 } from "./voice-assistant-session-contract.js";
 import { info, warn } from "../shared/logger.js";
+import { filterWhisperTranscript, VOICE_NO_SPEECH_MESSAGE } from "./voice-transcript-filter.js";
 
 export type VoiceAssistantSessionOptions = {
   readonly conversationId?: string;
@@ -235,7 +236,7 @@ export class VoiceAssistantSession implements VoiceAssistantSessionLike {
       reservation: this.#microphoneReservation!,
       onPartial: (value) => {
         if (!this.#isCurrentInput(stage) || stage.submitRequested) return;
-        const text = normalizeTranscript(value);
+        const text = normalizeUserSpeechTranscript(value);
         if (!text || text === stage.lastPartial) return;
         stage.lastPartial = text;
         this.#setSnapshot({ activity: "listening", turnId, userTranscript: text, error: null });
@@ -251,13 +252,13 @@ export class VoiceAssistantSession implements VoiceAssistantSessionLike {
         this.#pauseInput(result.reason ?? "Voice input was cancelled.", false);
         return;
       }
-      const text = normalizeTranscript(result.final);
+      const text = normalizeUserSpeechTranscript(result.final);
       if (!text) {
         if (this.#completedTurns > 0 && this.#options.shouldContinueConversation?.() === true) {
           void this.#end("ended");
           return;
         }
-        this.#pauseInput("No se detectó texto en el audio.");
+        this.#pauseInput(VOICE_NO_SPEECH_MESSAGE);
         return;
       }
       if (this.#options.onTranscriptReady?.(text, turnId) === "drafted") {
@@ -314,7 +315,7 @@ export class VoiceAssistantSession implements VoiceAssistantSessionLike {
         this.#endAfterTurn();
         return;
       }
-      const response = normalizeTranscript(result.response ?? "");
+      const response = (result.response ?? "").trim();
       if (!response) {
         warn("voice", "brain turn failed", { turnId, elapsedMs: Date.now() - stage.startedAt, errorCode: "assistant.reply.empty" });
         this.#emitError("assistant", "Pet Assistant returned no response.", turnId);
@@ -526,14 +527,8 @@ function normalizeTurnIdPrefix(value: string): string {
   return normalized;
 }
 
-function normalizeTranscript(value: string): string {
-  const trimmed = value.trim();
-  if (!trimmed) return "";
-  // Ignore common whisper.cpp non-speech silence tokens so quiet follow-ups stop cleanly.
-  if (/^(\[(blank_audio|silence|silencio|music|música|inaudible|no_speech)\]|\((silence|silencio|music|música|inaudible)\)|\.{2,})$/i.test(trimmed)) {
-    return "";
-  }
-  return trimmed;
+function normalizeUserSpeechTranscript(value: string): string {
+  return filterWhisperTranscript(value).text;
 }
 function errorMessage(error: unknown): string { return error instanceof Error && error.message ? error.message : String(error); }
 function errorCode(error: unknown): string | undefined {
