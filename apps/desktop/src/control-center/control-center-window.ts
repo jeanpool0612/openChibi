@@ -105,8 +105,21 @@ function syncDockVisibilityForInternalUi(): void {
  * other apps. OpenPets runs without a Dock icon, and on macOS focusing a
  * window does not activate such an app; activate it explicitly.
  */
+function resolveControlCenterDisplay(): Electron.Display {
+  const primary = screen.getPrimaryDisplay();
+  if (process.env.CHIBI_TEST_DISPLAY === "secondary") {
+    const secondary = screen.getAllDisplays().find((display) => display.id !== primary.id);
+    if (secondary) return secondary;
+  }
+  return primary;
+}
+
 function bringControlCenterToFront(window: BrowserWindow): void {
   if (window.isMinimized()) window.restore();
+  if (process.env.CHIBI_TEST_NO_FOCUS === "1") {
+    window.showInactive();
+    return;
+  }
   window.show();
   if (process.platform === "darwin") {
     app.focus({ steal: true });
@@ -220,11 +233,18 @@ export function openControlCenterWindowTarget(target: ControlCenterRouteTarget):
 
   // Wide enough for the sidebar plus the pet page's two side-by-side panels;
   // clamp to the work area so it never spawns larger than small laptop screens.
-  const { workAreaSize } = screen.getPrimaryDisplay();
+  const targetDisplay = resolveControlCenterDisplay();
+  const { workArea } = targetDisplay;
+  const width = Math.min(1020, Math.floor(workArea.width * 0.85));
+  const height = Math.min(720, Math.floor(workArea.height * 0.85));
+  const x = Math.round(workArea.x + Math.max(0, (workArea.width - width) / 2));
+  const y = Math.round(workArea.y + Math.max(0, (workArea.height - height) / 2));
   const window = createHardenedBrowserWindow({
     title: "Chibi Desk — Centro de Control",
-    width: Math.min(1020, Math.floor(workAreaSize.width * 0.85)),
-    height: Math.min(720, Math.floor(workAreaSize.height * 0.85)),
+    x,
+    y,
+    width,
+    height,
     minWidth: 780,
     minHeight: 560,
     show: false,

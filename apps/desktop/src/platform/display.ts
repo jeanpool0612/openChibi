@@ -126,8 +126,20 @@ function getAllDisplaysCached(): DisplayInfo[] {
   return _cachedDisplays;
 }
 
+function getPreferredLaunchDisplay(): DisplayInfo {
+  const screenImpl = getScreen();
+  const primary = screenImpl.getPrimaryDisplay();
+  if (process.env.CHIBI_TEST_DISPLAY === "secondary") {
+    const secondary = screenImpl.getAllDisplays().find(
+      (display) => display.bounds.x !== primary.bounds.x || display.bounds.y !== primary.bounds.y,
+    );
+    if (secondary) return secondary;
+  }
+  return primary;
+}
+
 export function getDefaultPetInitialPosition(size: WindowSize = defaultPetWindowSize): Point {
-  const { workArea } = getScreen().getPrimaryDisplay();
+  const { workArea } = getPreferredLaunchDisplay();
 
   return {
     x: Math.round(workArea.x + workArea.width - size.width - defaultPetWindowMargin),
