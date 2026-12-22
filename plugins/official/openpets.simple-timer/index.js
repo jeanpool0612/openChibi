@@ -1,26 +1,34 @@
-// Simple Timer (openpets.simple-timer) — a standalone SDK v3 one-shot timer.
+// Temporizador único (openpets.simple-timer v3.0.0) — Cuenta atrás simple + Pomodoro (trabajo/descanso).
 //
-// The host owns every visible surface. This plugin persists absolute wall-clock
-// timestamps, reconciles them on startup, and uses a serialized operation queue
-// so stale schedule callbacks cannot resurrect or re-fire a timer.
+// Persiste marcas de tiempo absolutas, las reconcilia al arrancar y serializa
+// todas las operaciones para evitar disparos duplicados.
 
 /// <reference types="@open-pets/plugin-sdk" />
 
 export const STORAGE_KEY = "timer";
+export const HISTORY_STORAGE_KEY = "pomodoro_history";
 export const EXPIRY_SCHEDULE_ID = "simple-timer-expiry";
 export const HUD_REFRESH_SCHEDULE_ID = "simple-timer-hud-refresh";
 export const SNOOZE_MS = 5 * 60_000;
 export const ADD_MINUTES = 5;
 export const MAX_DURATION_MS = 24 * 60 * 60_000;
 export const MAX_LABEL_LENGTH = 80;
-export const PRESET_MINUTES = Object.freeze([5, 15, 25, 30, 60]);
+export const PRESET_MINUTES = Object.freeze([1, 5, 15, 25, 30, 60]);
+export const LONG_BREAK_MINUTES = 15;
 
-const STORAGE_VERSION = 1;
+const STORAGE_VERSION = 2;
 const DEFAULT_PRESET_MINUTES = 25;
-const MIN_DURATION_MS = 60_000;
-const HUD_REFRESH_MS = 60_000;
+const DEFAULT_POMODORO_WORK_MINUTES = 25;
+const DEFAULT_POMODORO_BREAK_MINUTES = 5;
+const HUD_REFRESH_MS = 15_000;
+const DAY_MS = 24 * 60 * 60_000;
+const MAX_HISTORY_DAYS = 14;
+
 const COMMAND_IDS = [
   "start-timer",
+  "start-pomodoro",
+  "start-pomodoro-custom",
+  "timer-1",
   "timer-5",
   "timer-15",
   "timer-25",
@@ -28,6 +36,7 @@ const COMMAND_IDS = [
   "timer-60",
   "pause-resume-timer",
   "add-five-minutes",
+  "skip-to-break",
   "cancel-timer",
   "snooze-timer",
   "show-timer",
@@ -35,6 +44,7 @@ const COMMAND_IDS = [
 
 const contextStates = new WeakMap();
 const activeContexts = new Set();
+const presentationHolds = new WeakMap();
 
 function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -53,13 +63,11 @@ function numericInteger(value) {
   return Number.isInteger(number) && Number.isFinite(number) ? number : null;
 }
 
-/** Normalize optional user text at the command boundary. */
 export function cleanLabel(value) {
   const text = typeof value === "string" ? value.trim().replace(/[\r\n]+/g, " ").replace(/\s+/g, " ") : "";
   return (text || "").slice(0, MAX_LABEL_LENGTH).trim() || null;
 }
 
-/** Resolve a command form's preset/custom fields to a bounded duration. */
 export function durationForValues(values = {}) {
   const customMinutes = numericInteger(values.customMinutes);
   if (customMinutes !== null && customMinutes > 0) {
@@ -72,7 +80,6 @@ export function durationForValues(values = {}) {
   return preset * 60_000;
 }
 
-/** Format the remaining duration as a stable, compact countdown string. */
 export function formatRemaining(remainingMs) {
   const totalSeconds = Math.max(0, Math.ceil(Number(remainingMs) / 1_000));
   const hours = Math.floor(totalSeconds / 3_600);
@@ -83,15 +90,39 @@ export function formatRemaining(remainingMs) {
   return hours > 0 ? `${hours}:${paddedMinutes}:${paddedSeconds}` : `${minutes}:${paddedSeconds}`;
 }
 
-/** Parse untrusted persisted data into one of the three timer states. */
+export function pomodoroBreakMinutesForCycle(completedWorkCount, configuredBreakMinutes = DEFAULT_POMODORO_BREAK_MINUTES) {
+  const shortBreak = isPositiveInteger(configuredBreakMinutes) ? configuredBreakMinutes : DEFAULT_POMODORO_BREAK_MINUTES;
+  if (completedWorkCount > 0 && completedWorkCount % 4 === 0) {
+    return Math.max(shortBreak, LONG_BREAK_MINUTES);
+  }
+  return shortBreak;
+}
+
 export function parseStoredTimer(value) {
-  if (!isRecord(value) || value.version !== STORAGE_VERSION || typeof value.timerId !== "string" || value.timerId.length === 0) return null;
+  if (!isRecord(value) || (value.version !== 1 && value.version !== STORAGE_VERSION)) return null;
+  if (typeof value.timerId !== "string" || value.timerId.length === 0) return null;
   if (!isPositiveInteger(value.startedAt) || !isPositiveInteger(value.durationMs) || value.durationMs > MAX_DURATION_MS) return null;
-  if (value.label !== null && typeof value.label !== "string") return null;
+  if (value.label !== null && value.label !== undefined && typeof value.label !== "string") return null;
+
+  const kind = value.kind === "pomodoro" ? "pomodoro" : "countdown";
+  const pomodoroStage = kind === "pomodoro"
+    ? (value.pomodoroStage === "break" ? "break" : "work")
+    : null;
+  const workMinutes = isPositiveInteger(value.workMinutes) ? value.workMinutes : DEFAULT_POMODORO_WORK_MINUTES;
+  const breakMinutes = isPositiveInteger(value.breakMinutes) ? value.breakMinutes : DEFAULT_POMODORO_BREAK_MINUTES;
+  const completedWorkCount = isFiniteInteger(value.completedWorkCount) && value.completedWorkCount >= 0
+    ? value.completedWorkCount
+    : 0;
+
   const common = {
     version: STORAGE_VERSION,
     timerId: value.timerId,
-    label: cleanLabel(value.label),
+    kind,
+    pomodoroStage,
+    workMinutes,
+    breakMinutes,
+    completedWorkCount,
+    label: cleanLabel(value.label ?? null),
     startedAt: value.startedAt,
     durationMs: value.durationMs,
   };
@@ -111,6 +142,50 @@ export function parseStoredTimer(value) {
     return { ...common, phase: "expired", expiredAt: value.expiredAt, alertShownAt: value.alertShownAt };
   }
   return null;
+}
+
+function localDateKey(ms = Date.now()) {
+  const date = new Date(ms);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function cleanHistory(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const entries = Object.entries(raw)
+    .filter(([key, val]) => /^\d{4}-\d{2}-\d{2}$/.test(key) && val && typeof val === "object")
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(-MAX_HISTORY_DAYS);
+  return Object.fromEntries(entries.map(([key, val]) => [
+    key,
+    {
+      minutes: Number.isFinite(val.minutes) && val.minutes > 0 ? Math.round(val.minutes) : 0,
+      sessions: Number.isFinite(val.sessions) && val.sessions > 0 ? Math.floor(val.sessions) : 0,
+    },
+  ]));
+}
+
+async function readHistory(ctx) {
+  try {
+    return cleanHistory(await ctx.storage.get(HISTORY_STORAGE_KEY));
+  } catch {
+    return {};
+  }
+}
+
+async function recordFocusMinutes(ctx, minutes, now = Date.now()) {
+  const mins = Math.max(1, Math.round(minutes));
+  const history = await readHistory(ctx);
+  const key = localDateKey(now);
+  const prev = history[key] ?? { minutes: 0, sessions: 0 };
+  const next = cleanHistory({
+    ...history,
+    [key]: { minutes: prev.minutes + mins, sessions: prev.sessions + 1 },
+  });
+  await ctx.storage.set(HISTORY_STORAGE_KEY, next);
+  return next;
 }
 
 function newContextState() {
@@ -170,9 +245,6 @@ function lifecycle(ctx, operation, expectedToken) {
   });
 }
 
-// Display refreshes are serialized, but must not advance the generation: the
-// expiry schedule shares the timer generation and remains valid while the HUD
-// is refreshed once per minute.
 function queuedRefresh(ctx, operation, expectedToken) {
   const state = contextStates.get(ctx);
   if (!state || state.stopped || (expectedToken !== undefined && state.generation !== expectedToken)) return Promise.resolve();
@@ -183,35 +255,128 @@ function queuedRefresh(ctx, operation, expectedToken) {
   });
 }
 
+function releasePresentationHold(ctx) {
+  const current = presentationHolds.get(ctx);
+  presentationHolds.delete(ctx);
+  if (current?.handle) {
+    void current.handle.release().catch(() => {});
+  }
+}
+
+function syncPresentationHold(ctx, timer) {
+  if (!timer || timer.phase !== "running" || timer.kind !== "pomodoro") {
+    releasePresentationHold(ctx);
+    return;
+  }
+  const desired = timer.pomodoroStage === "break" ? "resting" : "focusing";
+  if (typeof ctx.pet?.holdState !== "function") return;
+  const current = presentationHolds.get(ctx);
+  if (current?.handle) {
+    current.state = desired;
+    void current.handle.update(desired).catch(() => releasePresentationHold(ctx));
+    return;
+  }
+  if (current) {
+    current.state = desired;
+    return;
+  }
+  const request = { state: desired, handle: null };
+  presentationHolds.set(ctx, request);
+  void ctx.pet.holdState(desired).then(async (handle) => {
+    if (presentationHolds.get(ctx) !== request) {
+      await handle.release().catch(() => {});
+      return;
+    }
+    request.handle = handle;
+    if (request.state !== desired) {
+      await handle.update(request.state).catch(() => releasePresentationHold(ctx));
+    }
+  }).catch(() => {
+    if (presentationHolds.get(ctx) === request) presentationHolds.delete(ctx);
+  });
+}
+
+function performAdvisoryAction(ctx, action) {
+  if (typeof ctx.pet?.perform !== "function") return;
+  void ctx.pet.perform(action, { expiresAt: Date.now() + 10_000 }).catch(() => {});
+}
+
+async function readConfig(ctx) {
+  try {
+    return (await ctx.config.get()) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function resolvedDefaultMode(cfg = {}) {
+  return cfg?.defaultMode === "pomodoro" ? "pomodoro" : "countdown";
+}
+
+function resolvedPomodoroDefaults(cfg = {}) {
+  const work = numericInteger(cfg?.pomodoroWorkMinutes);
+  const brk = numericInteger(cfg?.pomodoroBreakMinutes);
+  return {
+    workMinutes: work && work >= 1 && work <= 180 ? work : DEFAULT_POMODORO_WORK_MINUTES,
+    breakMinutes: brk && brk >= 1 && brk <= 60 ? brk : DEFAULT_POMODORO_BREAK_MINUTES,
+  };
+}
+
 async function readTimer(ctx) {
   return parseStoredTimer(await ctx.storage.get(STORAGE_KEY));
 }
 
-async function updateStatus(ctx, timer, token) {
-  if (!isCurrent(ctx, token)) return;
-  await syncCommands(ctx, timer, token);
-  if (!isCurrent(ctx, token)) return;
-  if (!timer) {
-    await ctx.status.set({ text: ctx.t("status.ready"), tone: "info" });
-    return;
+function timerDisplayLabel(ctx, timer) {
+  if (timer.label) return timer.label;
+  if (timer.kind === "pomodoro") {
+    return timer.pomodoroStage === "break" ? ctx.t("mode.break") : ctx.t("mode.work");
   }
-  const label = timer.label ?? ctx.t("timer.defaultLabel");
-  if (timer.phase === "expired") {
-    await ctx.status.set({ text: ctx.t("status.expired", { label }), tone: "warning" });
-    return;
-  }
-  const remaining = timer.phase === "paused" ? timer.remainingMs : Math.max(0, timer.endsAt - Date.now());
-  const key = timer.phase === "paused" ? "status.paused" : "status.running";
-  await ctx.status.set({ text: ctx.t(key, { label, remaining: formatRemaining(remaining) }), tone: timer.phase === "paused" ? "warning" : "info" });
+  return ctx.t("timer.defaultLabel");
 }
 
-async function saveTimer(ctx, timer, token) {
-  if (!isCurrent(ctx, token)) return false;
-  if (timer) await ctx.storage.set(STORAGE_KEY, timer);
-  else await ctx.storage.delete(STORAGE_KEY);
-  if (!isCurrent(ctx, token)) return false;
-  await updateStatus(ctx, timer, token);
-  return true;
+function remainingMs(timer, now = Date.now()) {
+  if (!timer) return 0;
+  if (timer.phase === "paused") return timer.remainingMs;
+  if (timer.phase === "expired") return 0;
+  return Math.max(0, timer.endsAt - now);
+}
+
+function progressValue(timer, now = Date.now()) {
+  if (!timer || timer.phase === "expired") return 0;
+  const remaining = remainingMs(timer, now);
+  return Math.max(0, Math.min(100, Math.round((1 - remaining / timer.durationMs) * 100)));
+}
+
+function hudSpec(ctx, timer) {
+  const label = timerDisplayLabel(ctx, timer);
+  const remaining = formatRemaining(remainingMs(timer));
+  const paused = timer.phase === "paused";
+  const isPomodoroWork = timer.kind === "pomodoro" && timer.pomodoroStage === "work";
+  const isPomodoroBreak = timer.kind === "pomodoro" && timer.pomodoroStage === "break";
+
+  const actions = [
+    { id: "toggle", label: ctx.t(paused ? "action.resume" : "action.pause"), style: "primary", dismissesBubble: false },
+    ...(isPomodoroWork
+      ? [{ id: "skip-to-break", label: ctx.t("action.skipToBreak"), dismissesBubble: false }]
+      : [{ id: "add-5", label: ctx.t("action.addFive"), dismissesBubble: false }]),
+    { id: "cancel", label: ctx.t("action.cancel"), style: "danger" },
+  ];
+
+  return {
+    hud: {
+      items: [{
+        icon: "timer",
+        value: progressValue(timer),
+        label: ctx.t(paused ? "hud.paused" : "hud.running", { label, remaining }),
+        tone: paused ? "amber" : isPomodoroBreak ? "green" : "blue",
+      }],
+    },
+    tone: paused ? "warning" : "info",
+    sticky: true,
+    pin: true,
+    priority: "normal",
+    actions,
+  };
 }
 
 async function cancelSchedules(ctx, token) {
@@ -243,50 +408,6 @@ async function dismissAlert(ctx, token) {
   } catch {}
 }
 
-function remainingMs(timer, now = Date.now()) {
-  if (!timer) return 0;
-  if (timer.phase === "paused") return timer.remainingMs;
-  if (timer.phase === "expired") return 0;
-  return Math.max(0, timer.endsAt - now);
-}
-
-function progressValue(timer, now = Date.now()) {
-  if (!timer || timer.phase === "expired") return 0;
-  const remaining = remainingMs(timer, now);
-  return Math.max(0, Math.min(100, Math.round((1 - remaining / timer.durationMs) * 100)));
-}
-
-function hudSpec(ctx, timer) {
-  const label = timer.label ?? ctx.t("timer.defaultLabel");
-  const remaining = formatRemaining(remainingMs(timer));
-  const paused = timer.phase === "paused";
-  return {
-    hud: {
-      items: [{
-        icon: "timer",
-        value: progressValue(timer),
-        label: ctx.t(paused ? "hud.paused" : "hud.running", { label, remaining }),
-        tone: paused ? "amber" : "blue",
-      }],
-    },
-    tone: paused ? "warning" : "info",
-    sticky: true,
-    pin: true,
-    priority: "normal",
-    actions: paused
-      ? [
-          { id: "toggle", label: ctx.t("action.resume"), style: "primary", dismissesBubble: false },
-          { id: "add-5", label: ctx.t("action.addFive"), dismissesBubble: false },
-          { id: "cancel", label: ctx.t("action.cancel"), style: "danger" },
-        ]
-      : [
-          { id: "toggle", label: ctx.t("action.pause"), style: "primary", dismissesBubble: false },
-          { id: "add-5", label: ctx.t("action.addFive"), dismissesBubble: false },
-          { id: "cancel", label: ctx.t("action.cancel"), style: "danger" },
-        ],
-  };
-}
-
 async function updateHud(ctx, timer, token, { create = true, recreate = false } = {}) {
   if (!isCurrent(ctx, token)) return;
   if (!timer || timer.phase === "expired") {
@@ -298,9 +419,7 @@ async function updateHud(ctx, timer, token, { create = true, recreate = false } 
   const spec = hudSpec(ctx, timer);
   if (hud && recreate) {
     state.hud = null;
-    try {
-      await hud.dismiss();
-    } catch {}
+    try { await hud.dismiss(); } catch {}
     if (!isCurrent(ctx, token)) return;
   } else if (hud) {
     try {
@@ -318,430 +437,241 @@ async function updateHud(ctx, timer, token, { create = true, recreate = false } 
     return;
   }
   if (!isCurrent(ctx, token)) {
-    try {
-      await nextHud.dismiss();
-    } catch {}
+    try { await nextHud.dismiss(); } catch {}
     return;
   }
+  state.hud = nextHud;
   nextHud.onAction((actionId) => {
-    if (stateFor(ctx).hud?.id !== nextHud.id) return undefined;
-    return handleHudAction(ctx, actionId);
+    if (actionId === "toggle") return togglePause(ctx);
+    if (actionId === "add-5") return addFiveMinutes(ctx);
+    if (actionId === "skip-to-break") return skipToBreak(ctx);
+    if (actionId === "cancel") return cancelTimer(ctx);
   });
   nextHud.onDismiss(() => {
-    if (stateFor(ctx).hud?.id === nextHud.id) stateFor(ctx).hud = null;
+    if (state.hud?.id === nextHud.id) state.hud = null;
   });
-  state.hud = nextHud;
 }
 
-async function scheduleExpiry(ctx, timer, token) {
-  if (!isCurrent(ctx, token)) return;
-  await ctx.schedule.cancel(EXPIRY_SCHEDULE_ID);
+async function scheduleRunningTimer(ctx, timer, token) {
   if (!isCurrent(ctx, token) || timer.phase !== "running") return;
-  await ctx.schedule.at(EXPIRY_SCHEDULE_ID, new Date(timer.endsAt).toISOString(), () => expireTimer(ctx, timer.timerId, token));
-  if (!isCurrent(ctx, token)) await ctx.schedule.cancel(EXPIRY_SCHEDULE_ID);
+  await cancelSchedules(ctx, token);
+  if (!isCurrent(ctx, token)) return;
+  await ctx.schedule.at(EXPIRY_SCHEDULE_ID, timer.endsAt, () =>
+    lifecycle(ctx, (nextToken) => handleExpiry(ctx, timer.timerId, nextToken), token),
+  );
+  if (!isCurrent(ctx, token)) return;
+  await scheduleNextHudRefresh(ctx, timer, token);
 }
 
-async function scheduleHudRefresh(ctx, timer, token) {
-  if (!isCurrent(ctx, token)) return;
-  await ctx.schedule.cancel(HUD_REFRESH_SCHEDULE_ID);
+async function scheduleNextHudRefresh(ctx, timer, token) {
   if (!isCurrent(ctx, token) || timer.phase !== "running") return;
-  await ctx.schedule.once(HUD_REFRESH_SCHEDULE_ID, HUD_REFRESH_MS, () => refreshHud(ctx, timer.timerId, token));
-  if (!isCurrent(ctx, token)) await ctx.schedule.cancel(HUD_REFRESH_SCHEDULE_ID);
+  const remaining = timer.endsAt - Date.now();
+  if (remaining <= 1_000) return;
+  const delay = Math.min(HUD_REFRESH_MS, Math.max(1_000, remaining - 500));
+  await ctx.schedule.once(HUD_REFRESH_SCHEDULE_ID, delay, () =>
+    queuedRefresh(ctx, (activeToken) => refreshRunningDisplay(ctx, timer.timerId, activeToken), token),
+  );
 }
 
-async function config(ctx) {
-  const value = await ctx.config.get();
-  return isRecord(value) ? value : {};
-}
-
-function alertText(ctx, timer) {
-  return ctx.t("alert.text", { label: timer.label ?? ctx.t("timer.defaultLabel") });
-}
-
-async function showExpiryAlert(ctx, timer, token) {
-  if (!isCurrent(ctx, token) || timer.phase !== "expired" || timer.alertShownAt !== null) return;
-  const state = stateFor(ctx);
-  if (state.alert?.timerId === timer.timerId) return;
-  const settings = await config(ctx);
+async function refreshRunningDisplay(ctx, expectedTimerId, token) {
   if (!isCurrent(ctx, token)) return;
-  const label = timer.label ?? ctx.t("timer.defaultLabel");
-  const soundEnabled = settings.soundEnabled !== false;
-  const osNotification = settings.osNotification !== false;
-  const text = alertText(ctx, timer);
-  let alert = null;
-  let deliverySucceeded = false;
+  const timer = await readTimer(ctx);
+  if (!isCurrent(ctx, token) || !timer || timer.timerId !== expectedTimerId || timer.phase !== "running") return;
+  if (timer.endsAt <= Date.now()) {
+    await handleExpiry(ctx, expectedTimerId, token);
+    return;
+  }
+  await updateStatus(ctx, timer, token);
+  await updateHud(ctx, timer, token, { create: false });
+  await scheduleNextHudRefresh(ctx, timer, token);
+}
+
+function formatShortWeekday(ctx, date) {
   try {
-    alert = await ctx.ui.alert({
-      text,
-      indicator: { icon: "timer", label: ctx.t("alert.title"), tone: "warning", color: "#d97706", background: "#fef3c7", borderColor: "#fbbf24" },
-      tone: "warning",
-      sound: soundEnabled ? settings.customSound || "alert" : undefined,
-      notify: osNotification ? { title: ctx.t("notify.title"), body: ctx.t("notify.body", { label }), sound: soundEnabled } : undefined,
-      dismissOn: ["action"],
+    return new Intl.DateTimeFormat(ctx.locale || "es", { weekday: "short" }).format(date).slice(0, 12);
+  } catch {
+    return ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"][date.getDay()];
+  }
+}
+
+async function syncOverview(ctx, timer, token) {
+  if (!isCurrent(ctx, token) || !ctx.ui?.overview?.set) return;
+  const cfg = await readConfig(ctx);
+  const defaultMode = resolvedDefaultMode(cfg);
+  const pomoDefaults = resolvedPomodoroDefaults(cfg);
+  const history = await readHistory(ctx);
+  const now = Date.now();
+  const todayKey = localDateKey(now);
+  const todayStats = history[todayKey] ?? { minutes: 0, sessions: 0 };
+
+  const blocks = [];
+  if (timer && (timer.phase === "running" || timer.phase === "paused")) {
+    const paused = timer.phase === "paused";
+    const label = timerDisplayLabel(ctx, timer);
+    const remaining = formatRemaining(remainingMs(timer, now));
+    blocks.push({
+      type: "notice",
+      tone: paused ? "warning" : "info",
+      title: ctx.t(paused ? "overview.pausedTitle" : "overview.activeTitle", { label }),
+      text: ctx.t("overview.remainingText", { remaining }),
       actions: [
-        { id: "snooze", label: ctx.t("action.snooze"), style: "primary" },
-        { id: "dismiss", label: ctx.t("action.dismiss") },
+        { id: "toggle", label: ctx.t(paused ? "action.resume" : "action.pause"), style: "primary" },
+        ...(timer.kind === "pomodoro" && timer.pomodoroStage === "work"
+          ? [{ id: "skip-to-break", label: ctx.t("action.skipToBreak") }]
+          : [{ id: "add-5", label: ctx.t("action.addFive") }]),
+        { id: "cancel", label: ctx.t("action.cancel"), style: "danger" },
       ],
     });
-    deliverySucceeded = true;
-  } catch {
-    try {
-      await ctx.pet.speak(text);
-      deliverySucceeded = true;
-    } catch {
-      if (osNotification && ctx.notify?.notify) {
-        try {
-          await ctx.notify.notify({ title: ctx.t("notify.title"), body: ctx.t("notify.body", { label }), sound: soundEnabled });
-          deliverySucceeded = true;
-        } catch {}
-      }
-    }
-  }
-  if (!isCurrent(ctx, token)) {
-    if (alert) {
-      try {
-        await alert.dismiss();
-      } catch {}
-    }
-    return;
-  }
-  if (!deliverySucceeded) return;
-  if (typeof ctx.pet?.perform === "function") {
-    void ctx.pet.perform("celebrate", { expiresAt: Date.now() + 10_000 }).catch(() => {});
-  }
-  if (alert) {
-    state.alert = { timerId: timer.timerId, handle: alert };
-    alert.onAction((actionId) => {
-      if (stateFor(ctx).alert?.handle.id !== alert.id) return undefined;
-      if (actionId === "snooze") return snoozeExpired(ctx, timer.timerId);
-      if (actionId === "dismiss") return dismissExpired(ctx, timer.timerId);
-    });
-    alert.onDismiss(() => {
-      if (stateFor(ctx).alert?.handle.id === alert.id) stateFor(ctx).alert = null;
+  } else {
+    const startPomoItem = {
+      id: "start-pomodoro",
+      label: ctx.t("overview.action.startPomodoro", { work: pomoDefaults.workMinutes, break: pomoDefaults.breakMinutes }),
+      style: defaultMode === "pomodoro" ? "primary" : "secondary",
+    };
+    const start25Item = {
+      id: "countdown-25",
+      label: ctx.t("overview.action.startCountdown25"),
+      style: defaultMode === "countdown" ? "primary" : "secondary",
+    };
+    blocks.push({
+      type: "actions",
+      items: defaultMode === "pomodoro"
+        ? [
+            startPomoItem,
+            { id: "countdown-1", label: ctx.t("overview.action.startCountdown1") },
+            { id: "countdown-5", label: ctx.t("overview.action.startCountdown5") },
+            start25Item,
+          ]
+        : [
+            start25Item,
+            startPomoItem,
+            { id: "countdown-5", label: ctx.t("overview.action.startCountdown5") },
+            { id: "countdown-1", label: ctx.t("overview.action.startCountdown1") },
+          ],
     });
   }
-  const latest = await readTimer(ctx);
-  if (!isCurrent(ctx, token) || !latest || latest.phase !== "expired" || latest.timerId !== timer.timerId) return;
-  await saveTimer(ctx, { ...latest, alertShownAt: Date.now() }, token);
-}
 
-async function expireTimerImpl(ctx, timerId, token, { scheduled = false } = {}) {
-  const timer = await readTimer(ctx);
-  if (!isCurrent(ctx, token) || !timer || timer.timerId !== timerId || timer.phase !== "running") return false;
-  if (!scheduled && timer.endsAt > Date.now()) {
-    await scheduleExpiry(ctx, timer, token);
-    await scheduleHudRefresh(ctx, timer, token);
-    return false;
-  }
-  await cancelSchedules(ctx, token);
-  if (!isCurrent(ctx, token)) return false;
-  const expired = {
-    version: STORAGE_VERSION,
-    timerId: timer.timerId,
-    label: timer.label,
-    startedAt: timer.startedAt,
-    durationMs: timer.durationMs,
-    phase: "expired",
-    expiredAt: timer.endsAt,
-    alertShownAt: null,
-  };
-  await saveTimer(ctx, expired, token);
-  if (!isCurrent(ctx, token)) return false;
-  await dismissHud(ctx, token);
-  await showExpiryAlert(ctx, expired, token);
-  return true;
-}
-
-export function expireTimer(ctx, timerId, expectedToken) {
-  return lifecycle(ctx, (token) => expireTimerImpl(ctx, timerId, token, { scheduled: true }), expectedToken);
-}
-
-async function refreshHudImpl(ctx, timerId, token) {
-  const timer = await readTimer(ctx);
-  if (!isCurrent(ctx, token)) return;
-  if (!timer || timer.timerId !== timerId) {
-    await cancelSchedules(ctx, token);
-    await updateStatus(ctx, null, token);
-    await updateHud(ctx, null, token);
-    return;
-  }
-  if (timer.phase === "running" && timer.endsAt <= Date.now()) {
-    await expireTimerImpl(ctx, timerId, token, { scheduled: true });
-    return;
-  }
-  await updateStatus(ctx, timer, token);
-  await updateHud(ctx, timer, token);
-  if (timer.phase === "running") await scheduleHudRefresh(ctx, timer, token);
-}
-
-export function refreshHud(ctx, timerId, expectedToken) {
-  return queuedRefresh(ctx, (token) => refreshHudImpl(ctx, timerId, token), expectedToken);
-}
-
-function makeRunningTimer(ctx, durationMs, label) {
-  const state = stateFor(ctx);
-  state.sequence += 1;
-  const now = Date.now();
-  return {
-    version: STORAGE_VERSION,
-    timerId: `timer-${now.toString(36)}-${state.sequence.toString(36)}`,
-    label: cleanLabel(label),
-    startedAt: now,
-    durationMs,
-    phase: "running",
-    endsAt: now + durationMs,
-  };
-}
-
-async function startTimerImpl(ctx, durationMs, label, token) {
-  const timer = makeRunningTimer(ctx, durationMs, label);
-  await cancelSchedules(ctx, token);
-  if (!isCurrent(ctx, token)) return undefined;
-  await dismissHud(ctx, token);
-  if (!isCurrent(ctx, token)) return undefined;
-  await dismissAlert(ctx, token);
-  if (!isCurrent(ctx, token)) return undefined;
-  await saveTimer(ctx, timer, token);
-  if (!isCurrent(ctx, token)) return undefined;
-  await scheduleExpiry(ctx, timer, token);
-  await scheduleHudRefresh(ctx, timer, token);
-  await updateHud(ctx, timer, token);
-  return timer;
-}
-
-export function startTimer(ctx, durationMs, label) {
-  if (!isPositiveInteger(durationMs) || durationMs < MIN_DURATION_MS || durationMs > MAX_DURATION_MS) {
-    return Promise.reject(new Error("Timer duration must be 1 minute to 24 hours."));
-  }
-  return lifecycle(ctx, (token) => startTimerImpl(ctx, durationMs, label, token));
-}
-
-async function togglePauseImpl(ctx, token) {
-  const timer = await readTimer(ctx);
-  if (!isCurrent(ctx, token)) return;
-  if (!timer || timer.phase === "expired") {
-    await ctx.pet.speak(ctx.t("speech.none"));
-    return;
-  }
-  if (timer.phase === "running" && timer.endsAt <= Date.now()) {
-    await expireTimerImpl(ctx, timer.timerId, token, { scheduled: true });
-    return;
-  }
-  await cancelSchedules(ctx, token);
-  if (!isCurrent(ctx, token)) return;
-  if (timer.phase === "running") {
-    const paused = { ...timer, phase: "paused", remainingMs: Math.max(1, timer.endsAt - Date.now()) };
-    delete paused.endsAt;
-    await saveTimer(ctx, paused, token);
-    await updateHud(ctx, paused, token);
-    return;
-  }
-  const resumed = { ...timer, phase: "running", endsAt: Date.now() + timer.remainingMs };
-  delete resumed.remainingMs;
-  await saveTimer(ctx, resumed, token);
-  await scheduleExpiry(ctx, resumed, token);
-  await scheduleHudRefresh(ctx, resumed, token);
-  await updateHud(ctx, resumed, token);
-}
-
-export function pauseOrResume(ctx, expectedToken) {
-  return lifecycle(ctx, (token) => togglePauseImpl(ctx, token), expectedToken);
-}
-
-async function addFiveImpl(ctx, token) {
-  const timer = await readTimer(ctx);
-  if (!isCurrent(ctx, token)) return;
-  if (!timer || timer.phase === "expired") {
-    await ctx.pet.speak(ctx.t("speech.none"));
-    return;
-  }
-  if (timer.phase === "running" && timer.endsAt <= Date.now()) {
-    await expireTimerImpl(ctx, timer.timerId, token, { scheduled: true });
-    return;
-  }
-  if (timer.durationMs >= MAX_DURATION_MS) {
-    await ctx.pet.speak(ctx.t("speech.maxDuration"));
-    return;
-  }
-  const extension = Math.min(ADD_MINUTES * 60_000, MAX_DURATION_MS - timer.durationMs);
-  const updated = timer.phase === "running"
-    ? { ...timer, durationMs: timer.durationMs + extension, endsAt: timer.endsAt + extension }
-    : { ...timer, durationMs: timer.durationMs + extension, remainingMs: timer.remainingMs + extension };
-  await cancelSchedules(ctx, token);
-  await saveTimer(ctx, updated, token);
-  if (updated.phase === "running") {
-    await scheduleExpiry(ctx, updated, token);
-    await scheduleHudRefresh(ctx, updated, token);
-  }
-  await updateHud(ctx, updated, token);
-}
-
-export function addFiveMinutes(ctx, expectedToken) {
-  return lifecycle(ctx, (token) => addFiveImpl(ctx, token), expectedToken);
-}
-
-async function clearTimerImpl(ctx, token) {
-  const timer = await readTimer(ctx);
-  if (!isCurrent(ctx, token)) return;
-  await cancelSchedules(ctx, token);
-  if (!isCurrent(ctx, token)) return;
-  await saveTimer(ctx, null, token);
-  if (!isCurrent(ctx, token)) return;
-  await dismissHud(ctx, token);
-  await dismissAlert(ctx, token);
-  return timer;
-}
-
-export function cancelTimer(ctx, expectedToken) {
-  return lifecycle(ctx, (token) => clearTimerImpl(ctx, token), expectedToken);
-}
-
-async function snoozeExpiredImpl(ctx, timerId, token) {
-  const timer = await readTimer(ctx);
-  if (!isCurrent(ctx, token) || !timer || timer.timerId !== timerId || timer.phase !== "expired") return false;
-  const resumed = makeRunningTimer(ctx, SNOOZE_MS, timer.label);
-  resumed.timerId = timer.timerId;
-  await cancelSchedules(ctx, token);
-  await dismissAlert(ctx, token);
-  await saveTimer(ctx, resumed, token);
-  await scheduleExpiry(ctx, resumed, token);
-  await scheduleHudRefresh(ctx, resumed, token);
-  await updateHud(ctx, resumed, token);
-  return true;
-}
-
-export function snoozeExpired(ctx, timerId, expectedToken) {
-  return lifecycle(ctx, (token) => snoozeExpiredImpl(ctx, timerId, token), expectedToken);
-}
-
-async function dismissExpiredImpl(ctx, timerId, token) {
-  const timer = await readTimer(ctx);
-  if (!isCurrent(ctx, token) || !timer || timer.timerId !== timerId || timer.phase !== "expired") return false;
-  await clearTimerImpl(ctx, token);
-  return true;
-}
-
-export function dismissExpired(ctx, timerId, expectedToken) {
-  return lifecycle(ctx, (token) => dismissExpiredImpl(ctx, timerId, token), expectedToken);
-}
-
-async function reconcileImpl(ctx, token) {
-  await cancelSchedules(ctx, token);
-  if (!isCurrent(ctx, token)) return;
-  const timer = await readTimer(ctx);
-  if (!isCurrent(ctx, token)) return;
-  if (!timer) {
-    await dismissHud(ctx, token);
-    await updateStatus(ctx, null, token);
-    return;
-  }
-  if (timer.phase === "running" && timer.endsAt <= Date.now()) {
-    await expireTimerImpl(ctx, timer.timerId, token, { scheduled: true });
-    return;
-  }
-  await updateStatus(ctx, timer, token);
-  await updateHud(ctx, timer, token);
-  if (timer.phase === "running") {
-    await scheduleExpiry(ctx, timer, token);
-    await scheduleHudRefresh(ctx, timer, token);
-  } else if (timer.phase === "expired" && timer.alertShownAt === null) {
-    await showExpiryAlert(ctx, timer, token);
-  }
-}
-
-export function reconcile(ctx) {
-  return lifecycle(ctx, (token) => reconcileImpl(ctx, token));
-}
-
-async function showTimerImpl(ctx, token) {
-  const timer = await readTimer(ctx);
-  if (!isCurrent(ctx, token)) return;
-  if (!timer) {
-    await ctx.pet.speak(ctx.t("speech.none"));
-    return;
-  }
-  if (timer.phase === "expired" && timer.alertShownAt === null) {
-    await showExpiryAlert(ctx, timer, token);
-    return;
-  }
-  if (timer.phase === "expired") {
-    await ctx.pet.speak(ctx.t("speech.expired", { label: timer.label ?? ctx.t("timer.defaultLabel") }));
-    return;
-  }
-  await updateStatus(ctx, timer, token);
-  await updateHud(ctx, timer, token, { recreate: true });
-}
-
-export function showTimer(ctx) {
-  return queuedRefresh(ctx, (token) => showTimerImpl(ctx, token));
-}
-
-async function handleHudAction(ctx, actionId) {
-  if (actionId === "toggle") return pauseOrResume(ctx);
-  if (actionId === "add-5") return addFiveMinutes(ctx);
-  if (actionId === "cancel") return cancelTimer(ctx);
-}
-
-function commandForm() {
-  return {
-    submitLabel: "$t:command.start.submit",
-    fields: [
+  blocks.push({
+    type: "metrics",
+    items: [
       {
-        id: "preset",
-        type: "select",
-        label: "$t:form.preset.label",
-        default: String(DEFAULT_PRESET_MINUTES),
-        options: PRESET_MINUTES.map((minutes) => ({ value: String(minutes), label: `$t:form.preset.${minutes}` })),
+        label: ctx.t("overview.metric.defaultMode"),
+        value: ctx.t(defaultMode === "pomodoro" ? "config.defaultMode.pomodoro" : "config.defaultMode.countdown"),
+        tone: "info",
       },
       {
-        id: "customMinutes",
-        type: "number",
-        label: "$t:form.customMinutes.label",
-        default: 0,
-        min: 0,
-        max: MAX_DURATION_MS / 60_000,
+        label: ctx.t("overview.metric.todayMinutes"),
+        value: ctx.t("overview.minutesValue", { minutes: todayStats.minutes }),
       },
       {
-        id: "label",
-        type: "text",
-        label: "$t:form.label.label",
-        maxLength: MAX_LABEL_LENGTH,
+        label: ctx.t("overview.metric.todaySessions"),
+        value: String(todayStats.sessions),
       },
+      ...(timer?.kind === "pomodoro"
+        ? [{ label: ctx.t("overview.metric.cycle"), value: `#${(timer.completedWorkCount ?? 0) + 1}` }]
+        : []),
     ],
-  };
-}
+  });
 
-async function startFromValues(ctx, values = {}) {
-  const durationMs = durationForValues(values);
-  if (durationMs === null) {
-    await ctx.pet.speak(ctx.t("speech.invalidDuration"));
-    return;
+  const weekBars = [];
+  for (let offset = 6; offset >= 0; offset -= 1) {
+    const dayDate = new Date(now - offset * DAY_MS);
+    const key = localDateKey(dayDate.getTime());
+    weekBars.push({
+      label: offset === 0 ? ctx.t("overview.todayLabel") : formatShortWeekday(ctx, dayDate),
+      value: history[key]?.minutes ?? 0,
+      highlight: offset === 0,
+    });
   }
-  await startTimer(ctx, durationMs, values.label);
+  blocks.push({
+    type: "bars",
+    title: ctx.t("overview.weeklyTitle"),
+    unit: ctx.t("overview.unitMinutes"),
+    items: weekBars,
+  });
+
+  try {
+    await ctx.ui.overview.set({ updatedAt: now, blocks });
+  } catch {}
 }
 
-// The pet menu only offers what applies to the current timer: live controls
-// (pause/resume, +5, cancel, or snooze/dismiss once expired) sit at the menu
-// root, while starting a timer stays in the plugin submenu.
-function timerCommands(ctx, timer) {
-  const icon = "timer";
-  const start = {
+function buildCommands(ctx, timer) {
+  const icon = ctx.assets.icon("timer");
+  const startCountdownForm = {
     id: "start-timer",
-    title: timer && timer.phase !== "expired" ? "$t:command.startNew.title" : "$t:command.start.title",
+    title: timer ? "$t:command.startNew.title" : "$t:command.start.title",
     description: "$t:command.start.description",
     icon,
-    form: commandForm(),
-    handler: (values) => startFromValues(ctx, values),
+    form: {
+      submitLabel: "$t:command.start.submit",
+      fields: [
+        {
+          id: "preset",
+          type: "select",
+          label: "$t:form.preset.label",
+          default: String(DEFAULT_PRESET_MINUTES),
+          options: PRESET_MINUTES.map((minutes) => ({
+            value: String(minutes),
+            label: `$t:form.preset.${minutes}`,
+          })),
+        },
+        {
+          id: "customMinutes",
+          type: "number",
+          label: "$t:form.customMinutes.label",
+          min: 0,
+          max: MAX_DURATION_MS / 60_000,
+          default: 0,
+        },
+        {
+          id: "label",
+          type: "text",
+          label: "$t:form.label.label",
+          maxLength: MAX_LABEL_LENGTH,
+        },
+      ],
+    },
+    handler: (values) => startTimerFromForm(ctx, values),
   };
-  const presets = PRESET_MINUTES.map((minutes) => ({
-    id: `timer-${minutes}`,
-    title: `$t:command.preset${minutes}.title`,
-    description: `$t:command.preset${minutes}.description`,
-    icon,
-    handler: () => startTimer(ctx, minutes * 60_000),
-  }));
 
-  if (!timer) return [start, ...presets];
+  const startPomodoroCommand = {
+    id: "start-pomodoro",
+    title: "$t:command.startPomodoro.title",
+    description: "$t:command.startPomodoro.description",
+    icon,
+    handler: () => startPomodoro(ctx),
+  };
+
+  const startPomodoroCustomCommand = {
+    id: "start-pomodoro-custom",
+    title: "$t:command.startPomodoroCustom.title",
+    description: "$t:command.startPomodoroCustom.description",
+    icon,
+    form: {
+      submitLabel: "$t:command.startPomodoroCustom.submit",
+      fields: [
+        { id: "workMinutes", type: "number", label: "$t:form.workMinutes.label", min: 1, max: 180, default: DEFAULT_POMODORO_WORK_MINUTES },
+        { id: "breakMinutes", type: "number", label: "$t:form.breakMinutes.label", min: 1, max: 60, default: DEFAULT_POMODORO_BREAK_MINUTES },
+        { id: "label", type: "text", label: "$t:form.label.label", maxLength: MAX_LABEL_LENGTH },
+      ],
+    },
+    handler: (values) => startPomodoroFromForm(ctx, values),
+  };
+
+  if (!timer) {
+    return [
+      startPomodoroCommand,
+      startCountdownForm,
+      startPomodoroCustomCommand,
+      ...PRESET_MINUTES.map((minutes) => ({
+        id: `timer-${minutes}`,
+        title: `$t:command.preset${minutes}.title`,
+        description: `$t:command.preset${minutes}.description`,
+        icon,
+        handler: () => startCountdown(ctx, minutes * 60_000, null),
+      })),
+    ];
+  }
 
   if (timer.phase === "expired") {
     return [
@@ -752,7 +682,7 @@ function timerCommands(ctx, timer) {
         icon,
         placement: "top",
         priority: 2,
-        handler: () => snoozeCurrent(ctx),
+        handler: () => snoozeTimer(ctx),
       },
       {
         id: "cancel-timer",
@@ -763,8 +693,8 @@ function timerCommands(ctx, timer) {
         priority: 1,
         handler: () => cancelTimer(ctx),
       },
-      start,
-      ...presets,
+      startPomodoroCommand,
+      startCountdownForm,
     ];
   }
 
@@ -777,17 +707,27 @@ function timerCommands(ctx, timer) {
       icon,
       placement: "top",
       priority: 3,
-      handler: () => pauseOrResume(ctx),
+      handler: () => togglePause(ctx),
     },
-    {
-      id: "add-five-minutes",
-      title: "$t:command.addFive.title",
-      description: "$t:command.addFive.description",
-      icon,
-      placement: "top",
-      priority: 2,
-      handler: () => addFiveMinutes(ctx),
-    },
+    ...(timer.kind === "pomodoro" && timer.pomodoroStage === "work"
+      ? [{
+          id: "skip-to-break",
+          title: "$t:command.skipToBreak.title",
+          description: "$t:command.skipToBreak.description",
+          icon,
+          placement: "top",
+          priority: 2,
+          handler: () => skipToBreak(ctx),
+        }]
+      : [{
+          id: "add-five-minutes",
+          title: "$t:command.addFive.title",
+          description: "$t:command.addFive.description",
+          icon,
+          placement: "top",
+          priority: 2,
+          handler: () => addFiveMinutes(ctx),
+        }]),
     {
       id: "cancel-timer",
       title: "$t:command.cancel.title",
@@ -797,7 +737,6 @@ function timerCommands(ctx, timer) {
       priority: 1,
       handler: () => cancelTimer(ctx),
     },
-    start,
     {
       id: "show-timer",
       title: "$t:command.show.title",
@@ -805,18 +744,23 @@ function timerCommands(ctx, timer) {
       icon,
       handler: () => showTimer(ctx),
     },
+    startPomodoroCommand,
+    startCountdownForm,
   ];
 }
 
 async function syncCommands(ctx, timer, token) {
-  const commands = timerCommands(ctx, timer);
+  if (!isCurrent(ctx, token)) return;
+  const commands = buildCommands(ctx, timer);
   const commandKey = commands.map((command) => `${command.id}=${command.title}`).join("|");
   const state = stateFor(ctx);
   if (state.commandKey === commandKey) return;
 
   const wanted = new Set(commands.map((command) => command.id));
   for (const commandId of COMMAND_IDS) {
-    if (!wanted.has(commandId)) await ctx.commands.unregister(commandId);
+    if (!wanted.has(commandId)) {
+      try { await ctx.commands.unregister(commandId); } catch {}
+    }
   }
   for (const { handler, ...command } of commands) {
     if (!isCurrent(ctx, token)) return;
@@ -825,280 +769,618 @@ async function syncCommands(ctx, timer, token) {
   state.commandKey = commandKey;
 }
 
-async function snoozeCurrent(ctx) {
-  const timer = await readTimer(ctx);
-  if (timer?.phase !== "expired") return;
-  await snoozeExpired(ctx, timer.timerId);
-}
-
-async function stopContext(ctx) {
-  const state = contextStates.get(ctx);
-  if (!state) return;
-  state.generation += 1;
-  state.stopped = true;
-  const pending = state.queue.catch(() => undefined);
-  await pending;
-  const hud = state.hud;
-  const alert = state.alert;
-  state.hud = null;
-  state.alert = null;
-  for (const scheduleId of [EXPIRY_SCHEDULE_ID, HUD_REFRESH_SCHEDULE_ID]) {
-    try {
-      await ctx.schedule.cancel(scheduleId);
-    } catch {}
-  }
-  for (const commandId of COMMAND_IDS) {
-    try {
-      await ctx.commands.unregister(commandId);
-    } catch {}
-  }
-  try {
-    await ctx.status.clear();
-  } catch {}
-  for (const handle of [hud, alert?.handle]) {
-    if (!handle) continue;
-    try {
-      await handle.dismiss();
-    } catch {}
-  }
-  activeContexts.delete(ctx);
-}
-
-const MAX_DURATION_MINUTES = MAX_DURATION_MS / 60_000;
-
-function assistantTimerStatus(timer, now = Date.now()) {
+async function updateStatus(ctx, timer, token) {
+  if (!isCurrent(ctx, token)) return;
+  await syncCommands(ctx, timer, token);
+  if (!isCurrent(ctx, token)) return;
+  const cfg = await readConfig(ctx);
   if (!timer) {
-    return {
-      phase: "idle",
-      label: null,
-      durationMinutes: 0,
-      remainingSeconds: 0,
-      remainingFormatted: "0:00",
-      endsAtIso: null,
+    const modeLabel = ctx.t(resolvedDefaultMode(cfg) === "pomodoro" ? "config.defaultMode.pomodoro" : "config.defaultMode.countdown");
+    await ctx.status.set({ text: ctx.t("status.ready", { mode: modeLabel }), tone: "info" });
+    await syncOverview(ctx, null, token);
+    return;
+  }
+  const label = timerDisplayLabel(ctx, timer);
+  if (timer.phase === "expired") {
+    await ctx.status.set({ text: ctx.t("status.expired", { label }), tone: "warning" });
+    await syncOverview(ctx, timer, token);
+    return;
+  }
+  const remaining = formatRemaining(remainingMs(timer));
+  const key = timer.phase === "paused" ? "status.paused" : "status.running";
+  await ctx.status.set({ text: ctx.t(key, { label, remaining }), tone: timer.phase === "paused" ? "warning" : "info" });
+  await syncOverview(ctx, timer, token);
+}
+
+async function saveTimer(ctx, timer, token) {
+  if (!isCurrent(ctx, token)) return false;
+  if (timer) await ctx.storage.set(STORAGE_KEY, timer);
+  else await ctx.storage.delete(STORAGE_KEY);
+  if (!isCurrent(ctx, token)) return false;
+  syncPresentationHold(ctx, timer);
+  await updateStatus(ctx, timer, token);
+  return true;
+}
+
+async function playExpirySound(ctx, cfg) {
+  if (cfg.soundEnabled === false) return;
+  const sound = cfg.customSound || "bell";
+  try {
+    await ctx.audio.play(sound);
+  } catch {}
+}
+
+async function sendOsNotification(ctx, cfg, body) {
+  if (cfg.osNotification === false) return;
+  try {
+    await ctx.notify.notify({
+      title: ctx.t("notify.title"),
+      body,
+      sound: false,
+    });
+  } catch {}
+}
+
+async function handleExpiry(ctx, expectedTimerId, token) {
+  if (!isCurrent(ctx, token)) return;
+  const timer = await readTimer(ctx);
+  if (!isCurrent(ctx, token) || !timer || timer.timerId !== expectedTimerId) return;
+  if (timer.phase === "expired" && timer.alertShownAt !== null) return;
+
+  await cancelSchedules(ctx, token);
+  await dismissHud(ctx, token);
+  releasePresentationHold(ctx);
+
+  const now = Date.now();
+  const cfg = await readConfig(ctx);
+  const state = stateFor(ctx);
+  const label = timerDisplayLabel(ctx, timer);
+
+  if (timer.kind === "pomodoro" && timer.pomodoroStage === "work") {
+    const completedWorkCount = (timer.completedWorkCount ?? 0) + 1;
+    const elapsedMinutes = Math.max(1, Math.round(timer.durationMs / 60_000));
+    await recordFocusMinutes(ctx, elapsedMinutes, now);
+
+    const nextBreakMinutes = pomodoroBreakMinutesForCycle(completedWorkCount, timer.breakMinutes);
+    const expired = {
+      ...timer,
+      completedWorkCount,
+      phase: "expired",
+      expiredAt: now,
+      alertShownAt: null,
     };
-  }
-  const remMs = remainingMs(timer, now);
-  return {
-    phase: timer.phase,
-    label: timer.label,
-    durationMinutes: Math.round(timer.durationMs / 60_000),
-    remainingSeconds: Math.max(0, Math.ceil(remMs / 1_000)),
-    remainingFormatted: formatRemaining(remMs),
-    endsAtIso: timer.phase === "running" ? new Date(timer.endsAt).toISOString() : null,
-  };
-}
+    await saveTimer(ctx, expired, token);
+    await playExpirySound(ctx, cfg);
+    await sendOsNotification(ctx, cfg, ctx.t("notify.pomodoroWorkBody", { breakMinutes: nextBreakMinutes }));
+    performAdvisoryAction(ctx, "celebrate");
 
-function assistantTimerSuccess(timer, now = Date.now()) {
-  return { ok: true, ...assistantTimerStatus(timer, now) };
-}
-
-function assistantTimerError(error, timer, now = Date.now()) {
-  return { ok: false, error, ...assistantTimerStatus(timer, now) };
-}
-
-async function assistantStartTimer(ctx, input) {
-  const minutes = input?.minutes;
-  if (!isPositiveInteger(minutes) || minutes > MAX_DURATION_MINUTES) {
-    const current = await readTimer(ctx);
-    return assistantTimerError("invalid_duration", current);
-  }
-  const label = cleanLabel(input?.label);
-  const timer = await lifecycle(ctx, (token) => startTimerImpl(ctx, minutes * 60_000, label, token));
-  return timer ? assistantTimerSuccess(timer) : assistantTimerError("timer_unavailable", null);
-}
-
-async function assistantTimerStatusRead(ctx) {
-  return enqueue(ctx, async () => {
-    const timer = await readTimer(ctx);
-    if (timer && timer.phase === "running" && timer.endsAt <= Date.now()) {
-      return assistantTimerSuccess({ ...timer, phase: "expired", expiredAt: timer.endsAt, alertShownAt: null });
+    try {
+      const handle = await ctx.ui.alert({
+        title: ctx.t("alert.pomodoroWorkDone.title"),
+        text: ctx.t("alert.pomodoroWorkDone.text", { cycle: completedWorkCount, breakMinutes: nextBreakMinutes }),
+        tone: "success",
+        priority: "high",
+        actions: [
+          { id: "start-break", label: ctx.t("action.startBreak", { minutes: nextBreakMinutes }), style: "primary" },
+          { id: "skip-break", label: ctx.t("action.skipBreak") },
+        ],
+      });
+      state.alert = { timerId: timer.timerId, handle };
+      handle.onAction((actionId) => {
+        if (actionId === "start-break") {
+          return startPomodoroStage(ctx, "break", {
+            workMinutes: timer.workMinutes,
+            breakMinutes: timer.breakMinutes,
+            durationMinutes: nextBreakMinutes,
+            completedWorkCount,
+            label: timer.label,
+          });
+        }
+        if (actionId === "skip-break") {
+          return cancelTimer(ctx);
+        }
+      });
+      handle.onDismiss(() => {
+        if (state.alert?.handle.id === handle.id) state.alert = null;
+      });
+      await saveTimer(ctx, { ...expired, alertShownAt: now }, token);
+    } catch {
+      try {
+        await ctx.pet.speak(ctx.t("alert.pomodoroWorkDone.text", { cycle: completedWorkCount, breakMinutes: nextBreakMinutes }));
+        await saveTimer(ctx, { ...expired, alertShownAt: now }, token);
+      } catch {}
     }
-    return assistantTimerSuccess(timer);
+    return;
+  }
+
+  if (timer.kind === "pomodoro" && timer.pomodoroStage === "break") {
+    const expired = {
+      ...timer,
+      phase: "expired",
+      expiredAt: now,
+      alertShownAt: null,
+    };
+    await saveTimer(ctx, expired, token);
+    await playExpirySound(ctx, cfg);
+    await sendOsNotification(ctx, cfg, ctx.t("notify.pomodoroBreakBody"));
+    performAdvisoryAction(ctx, "acknowledge");
+
+    try {
+      const handle = await ctx.ui.alert({
+        title: ctx.t("alert.pomodoroBreakDone.title"),
+        text: ctx.t("alert.pomodoroBreakDone.text", { workMinutes: timer.workMinutes }),
+        tone: "info",
+        priority: "high",
+        actions: [
+          { id: "start-work", label: ctx.t("action.startNextWork", { minutes: timer.workMinutes }), style: "primary" },
+          { id: "done", label: ctx.t("action.done") },
+        ],
+      });
+      state.alert = { timerId: timer.timerId, handle };
+      handle.onAction((actionId) => {
+        if (actionId === "start-work") {
+          return startPomodoroStage(ctx, "work", {
+            workMinutes: timer.workMinutes,
+            breakMinutes: timer.breakMinutes,
+            durationMinutes: timer.workMinutes,
+            completedWorkCount: timer.completedWorkCount,
+            label: timer.label,
+          });
+        }
+        return cancelTimer(ctx, { speakBreakOver: true });
+      });
+      handle.onDismiss(() => {
+        if (state.alert?.handle.id === handle.id) state.alert = null;
+      });
+      await saveTimer(ctx, { ...expired, alertShownAt: now }, token);
+    } catch {
+      try {
+        await ctx.pet.speak(ctx.t("speech.breakOver"));
+        await saveTimer(ctx, { ...expired, alertShownAt: now }, token);
+      } catch {}
+    }
+    return;
+  }
+
+  // Simple countdown expiry
+  const expired = {
+    ...timer,
+    phase: "expired",
+    expiredAt: now,
+    alertShownAt: null,
+  };
+  await saveTimer(ctx, expired, token);
+  await playExpirySound(ctx, cfg);
+  await sendOsNotification(ctx, cfg, ctx.t("notify.body", { label }));
+  performAdvisoryAction(ctx, "celebrate");
+
+  try {
+    const handle = await ctx.ui.alert({
+      title: ctx.t("alert.title"),
+      text: ctx.t("alert.text", { label }),
+      tone: "warning",
+      priority: "high",
+      actions: [
+        { id: "snooze", label: ctx.t("action.snooze"), style: "primary" },
+        { id: "dismiss", label: ctx.t("action.dismiss") },
+      ],
+    });
+    state.alert = { timerId: timer.timerId, handle };
+    handle.onAction((actionId) => {
+      if (actionId === "snooze") return snoozeTimer(ctx);
+      if (actionId === "dismiss") return cancelTimer(ctx);
+    });
+    handle.onDismiss(() => {
+      if (state.alert?.handle.id === handle.id) state.alert = null;
+    });
+    await saveTimer(ctx, { ...expired, alertShownAt: now }, token);
+  } catch {
+    try {
+      await ctx.pet.speak(ctx.t("alert.text", { label }));
+      await saveTimer(ctx, { ...expired, alertShownAt: now }, token);
+    } catch {}
+  }
+}
+
+export async function startCountdown(ctx, durationMs, label = null) {
+  return lifecycle(ctx, async (token) => {
+    if (!isPositiveInteger(durationMs) || durationMs > MAX_DURATION_MS) {
+      try { await ctx.pet.speak(ctx.t("speech.invalidDuration")); } catch {}
+      return null;
+    }
+    await dismissAlert(ctx, token);
+    const now = Date.now();
+    const state = stateFor(ctx);
+    const timer = {
+      version: STORAGE_VERSION,
+      timerId: `timer-${now}-${++state.sequence}`,
+      kind: "countdown",
+      pomodoroStage: null,
+      workMinutes: DEFAULT_POMODORO_WORK_MINUTES,
+      breakMinutes: DEFAULT_POMODORO_BREAK_MINUTES,
+      completedWorkCount: 0,
+      label: cleanLabel(label),
+      startedAt: now,
+      durationMs,
+      phase: "running",
+      endsAt: now + durationMs,
+    };
+    await saveTimer(ctx, timer, token);
+    await updateHud(ctx, timer, token, { create: true, recreate: true });
+    await scheduleRunningTimer(ctx, timer, token);
+    return timer;
   });
 }
 
-async function assistantPauseOrResume(ctx, mode) {
-  return enqueue(ctx, async () => {
+async function startTimerFromForm(ctx, values = {}) {
+  const durationMs = durationForValues(values);
+  if (!durationMs) {
+    try { await ctx.pet.speak(ctx.t("speech.invalidDuration")); } catch {}
+    return null;
+  }
+  return startCountdown(ctx, durationMs, values.label ?? null);
+}
+
+export async function startPomodoroStage(ctx, stage, opts = {}) {
+  return lifecycle(ctx, async (token) => {
+    const cfg = await readConfig(ctx);
+    const defaults = resolvedPomodoroDefaults(cfg);
+    const workMinutes = isPositiveInteger(opts.workMinutes) ? opts.workMinutes : defaults.workMinutes;
+    const breakMinutes = isPositiveInteger(opts.breakMinutes) ? opts.breakMinutes : defaults.breakMinutes;
+    const durationMinutes = isPositiveInteger(opts.durationMinutes)
+      ? opts.durationMinutes
+      : stage === "break"
+        ? pomodoroBreakMinutesForCycle(opts.completedWorkCount ?? 0, breakMinutes)
+        : workMinutes;
+    const durationMs = durationMinutes * 60_000;
+    if (durationMs > MAX_DURATION_MS) return null;
+
+    await dismissAlert(ctx, token);
+    const now = Date.now();
     const state = stateFor(ctx);
-    if (state.stopped) return assistantTimerError("timer_unavailable", null);
+    const timer = {
+      version: STORAGE_VERSION,
+      timerId: `pomo-${now}-${++state.sequence}`,
+      kind: "pomodoro",
+      pomodoroStage: stage === "break" ? "break" : "work",
+      workMinutes,
+      breakMinutes,
+      completedWorkCount: isFiniteInteger(opts.completedWorkCount) && opts.completedWorkCount >= 0 ? opts.completedWorkCount : 0,
+      label: cleanLabel(opts.label ?? null),
+      startedAt: now,
+      durationMs,
+      phase: "running",
+      endsAt: now + durationMs,
+    };
+    await saveTimer(ctx, timer, token);
+    await updateHud(ctx, timer, token, { create: true, recreate: true });
+    await scheduleRunningTimer(ctx, timer, token);
+    return timer;
+  });
+}
+
+export async function startPomodoro(ctx, opts = {}) {
+  return startPomodoroStage(ctx, "work", opts);
+}
+
+async function startPomodoroFromForm(ctx, values = {}) {
+  const workMinutes = numericInteger(values.workMinutes);
+  const breakMinutes = numericInteger(values.breakMinutes);
+  if (!workMinutes || workMinutes < 1 || workMinutes > 180 || !breakMinutes || breakMinutes < 1 || breakMinutes > 60) {
+    try { await ctx.pet.speak(ctx.t("speech.invalidDuration")); } catch {}
+    return null;
+  }
+  return startPomodoro(ctx, { workMinutes, breakMinutes, label: values.label ?? null });
+}
+
+export async function skipToBreak(ctx) {
+  return lifecycle(ctx, async (token) => {
     const timer = await readTimer(ctx);
-    if (state.stopped) return assistantTimerError("timer_unavailable", timer);
-    if (!timer) return assistantTimerError("no_active_timer", null);
-    if (timer.phase === "expired") return assistantTimerError("timer_expired", timer);
-    if (timer.phase === "running" && timer.endsAt <= Date.now()) {
-      const token = ++state.generation;
-      await expireTimerImpl(ctx, timer.timerId, token, { scheduled: true });
-      return assistantTimerError("timer_expired", await readTimer(ctx));
+    if (!timer || timer.kind !== "pomodoro" || timer.pomodoroStage !== "work") return null;
+    const completedWorkCount = (timer.completedWorkCount ?? 0) + 1;
+    const elapsedMs = Math.max(0, timer.durationMs - remainingMs(timer));
+    if (elapsedMs >= 60_000) {
+      await recordFocusMinutes(ctx, Math.round(elapsedMs / 60_000));
     }
-    if (mode === "pause" && timer.phase === "paused") return assistantTimerError("already_paused", timer);
-    if (mode === "resume" && timer.phase === "running") return assistantTimerError("not_paused", timer);
-    const token = ++state.generation;
-    await cancelSchedules(ctx, token);
-    if (!isCurrent(ctx, token)) return assistantTimerError("timer_unavailable", timer);
-    if (mode === "pause") {
-      const paused = { ...timer, phase: "paused", remainingMs: Math.max(1, timer.endsAt - Date.now()) };
+    const nextBreakMinutes = pomodoroBreakMinutesForCycle(completedWorkCount, timer.breakMinutes);
+    const now = Date.now();
+    const state = stateFor(ctx);
+    const nextTimer = {
+      ...timer,
+      timerId: `pomo-${now}-${++state.sequence}`,
+      pomodoroStage: "break",
+      completedWorkCount,
+      startedAt: now,
+      durationMs: nextBreakMinutes * 60_000,
+      phase: "running",
+      endsAt: now + nextBreakMinutes * 60_000,
+    };
+    await dismissAlert(ctx, token);
+    await saveTimer(ctx, nextTimer, token);
+    await updateHud(ctx, nextTimer, token, { create: true, recreate: true });
+    await scheduleRunningTimer(ctx, nextTimer, token);
+    return nextTimer;
+  });
+}
+
+export async function togglePause(ctx) {
+  return lifecycle(ctx, async (token) => {
+    const timer = await readTimer(ctx);
+    if (!timer || timer.phase === "expired") return null;
+    const now = Date.now();
+    if (timer.phase === "running") {
+      const left = Math.max(1_000, timer.endsAt - now);
+      await cancelSchedules(ctx, token);
+      const paused = {
+        ...timer,
+        phase: "paused",
+        remainingMs: Math.min(timer.durationMs, left),
+      };
       delete paused.endsAt;
       await saveTimer(ctx, paused, token);
-      await updateHud(ctx, paused, token);
-      return assistantTimerSuccess(paused);
+      await updateHud(ctx, paused, token, { create: true });
+      return paused;
     }
-    const resumed = { ...timer, phase: "running", endsAt: Date.now() + timer.remainingMs };
+    const resumed = {
+      ...timer,
+      phase: "running",
+      endsAt: now + timer.remainingMs,
+    };
     delete resumed.remainingMs;
     await saveTimer(ctx, resumed, token);
-    await scheduleExpiry(ctx, resumed, token);
-    await scheduleHudRefresh(ctx, resumed, token);
-    await updateHud(ctx, resumed, token);
-    return assistantTimerSuccess(resumed);
+    await updateHud(ctx, resumed, token, { create: true });
+    await scheduleRunningTimer(ctx, resumed, token);
+    return resumed;
   });
 }
 
-async function assistantAddMinutes(ctx, input) {
-  const minutes = input?.minutes === undefined ? ADD_MINUTES : input.minutes;
-  if (!isPositiveInteger(minutes) || minutes > MAX_DURATION_MINUTES) {
-    return assistantTimerError("invalid_duration", await readTimer(ctx));
-  }
-  return enqueue(ctx, async () => {
-    const state = stateFor(ctx);
-    if (state.stopped) return assistantTimerError("timer_unavailable", null);
+export async function addFiveMinutes(ctx) {
+  return lifecycle(ctx, async (token) => {
     const timer = await readTimer(ctx);
-    if (state.stopped) return assistantTimerError("timer_unavailable", timer);
-    if (!timer) return assistantTimerError("no_active_timer", null);
-    if (timer.phase === "expired") return assistantTimerError("timer_expired", timer);
-    if (timer.phase === "running" && timer.endsAt <= Date.now()) {
-      const token = ++state.generation;
-      await expireTimerImpl(ctx, timer.timerId, token, { scheduled: true });
-      return assistantTimerError("timer_expired", await readTimer(ctx));
+    if (!timer || timer.phase === "expired") return null;
+    const addMs = ADD_MINUTES * 60_000;
+    const nextDuration = Math.min(MAX_DURATION_MS, timer.durationMs + addMs);
+    if (nextDuration === timer.durationMs) {
+      try { await ctx.pet.speak(ctx.t("speech.maxDuration")); } catch {}
+      return timer;
     }
-    if (timer.durationMs >= MAX_DURATION_MS) return assistantTimerError("max_duration_reached", timer);
-    const token = ++state.generation;
-    const extension = Math.min(minutes * 60_000, MAX_DURATION_MS - timer.durationMs);
-    const updated = timer.phase === "running"
-      ? { ...timer, durationMs: timer.durationMs + extension, endsAt: timer.endsAt + extension }
-      : { ...timer, durationMs: timer.durationMs + extension, remainingMs: timer.remainingMs + extension };
-    await cancelSchedules(ctx, token);
+    const delta = nextDuration - timer.durationMs;
+    const updated = timer.phase === "paused"
+      ? { ...timer, durationMs: nextDuration, remainingMs: Math.min(nextDuration, timer.remainingMs + delta) }
+      : { ...timer, durationMs: nextDuration, endsAt: timer.endsAt + delta };
     await saveTimer(ctx, updated, token);
+    await updateHud(ctx, updated, token, { create: true });
     if (updated.phase === "running") {
-      await scheduleExpiry(ctx, updated, token);
-      await scheduleHudRefresh(ctx, updated, token);
+      await scheduleRunningTimer(ctx, updated, token);
     }
-    await updateHud(ctx, updated, token);
-    return assistantTimerSuccess(updated);
+    return updated;
   });
 }
 
-async function assistantCancelTimer(ctx) {
-  return enqueue(ctx, async () => {
-    const state = stateFor(ctx);
-    if (state.stopped) return assistantTimerError("timer_unavailable", null);
+export async function snoozeTimer(ctx) {
+  return lifecycle(ctx, async (token) => {
     const timer = await readTimer(ctx);
-    if (state.stopped) return assistantTimerError("timer_unavailable", timer);
-    if (!timer) return assistantTimerError("no_active_timer", null);
-    const token = ++state.generation;
-    await clearTimerImpl(ctx, token);
-    return assistantTimerSuccess(null);
+    if (!timer) return null;
+    await dismissAlert(ctx, token);
+    const now = Date.now();
+    const snoozed = {
+      ...timer,
+      kind: "countdown",
+      pomodoroStage: null,
+      startedAt: now,
+      durationMs: SNOOZE_MS,
+      phase: "running",
+      endsAt: now + SNOOZE_MS,
+    };
+    delete snoozed.expiredAt;
+    delete snoozed.alertShownAt;
+    await saveTimer(ctx, snoozed, token);
+    await updateHud(ctx, snoozed, token, { create: true, recreate: true });
+    await scheduleRunningTimer(ctx, snoozed, token);
+    return snoozed;
   });
 }
 
-async function assistantSnoozeTimer(ctx) {
-  return enqueue(ctx, async () => {
-    const state = stateFor(ctx);
-    if (state.stopped) return assistantTimerError("timer_unavailable", null);
-    const timer = await readTimer(ctx);
-    if (state.stopped) return assistantTimerError("timer_unavailable", timer);
-    if (!timer) return assistantTimerError("no_active_timer", null);
-    if (timer.phase !== "expired") return assistantTimerError("not_expired", timer);
-    const token = ++state.generation;
-    const ok = await snoozeExpiredImpl(ctx, timer.timerId, token);
-    const next = await readTimer(ctx);
-    return ok && next ? assistantTimerSuccess(next) : assistantTimerError("timer_unavailable", next);
+export async function cancelTimer(ctx, { speakBreakOver = false } = {}) {
+  return lifecycle(ctx, async (token) => {
+    await cancelSchedules(ctx, token);
+    await dismissHud(ctx, token);
+    await dismissAlert(ctx, token);
+    releasePresentationHold(ctx);
+    await saveTimer(ctx, null, token);
+    if (speakBreakOver) {
+      try { await ctx.pet.speak(ctx.t("speech.breakOver")); } catch {}
+    }
+    return null;
   });
+}
+
+export async function showTimer(ctx) {
+  return lifecycle(ctx, async (token) => {
+    const timer = await readTimer(ctx);
+    if (!timer) {
+      try { await ctx.pet.speak(ctx.t("speech.none")); } catch {}
+      return null;
+    }
+    if (timer.phase === "expired") {
+      try { await ctx.pet.speak(ctx.t("speech.expired", { label: timerDisplayLabel(ctx, timer) })); } catch {}
+      return timer;
+    }
+    await updateHud(ctx, timer, token, { create: true, recreate: true });
+    return timer;
+  });
+}
+
+async function reconcileStartup(ctx) {
+  return lifecycle(ctx, async (token) => {
+    const timer = await readTimer(ctx);
+    if (!timer) {
+      await cancelSchedules(ctx, token);
+      await saveTimer(ctx, null, token);
+      return null;
+    }
+    if (timer.phase === "running") {
+      if (timer.endsAt <= Date.now()) {
+        await handleExpiry(ctx, timer.timerId, token);
+        return await readTimer(ctx);
+      }
+      await saveTimer(ctx, timer, token);
+      await updateHud(ctx, timer, token, { create: true });
+      await scheduleRunningTimer(ctx, timer, token);
+      return timer;
+    }
+    if (timer.phase === "paused") {
+      await cancelSchedules(ctx, token);
+      await saveTimer(ctx, timer, token);
+      await updateHud(ctx, timer, token, { create: true });
+      return timer;
+    }
+    if (timer.phase === "expired") {
+      await cancelSchedules(ctx, token);
+      if (timer.alertShownAt === null) {
+        await handleExpiry(ctx, timer.timerId, token);
+      } else {
+        await saveTimer(ctx, timer, token);
+      }
+      return await readTimer(ctx);
+    }
+    return null;
+  });
+}
+
+function assistantTimerSummary(timer, now = Date.now()) {
+  if (!timer) {
+    return { active: false, state: "idle", kind: null, stage: null, remainingSeconds: 0, label: null };
+  }
+  const leftMs = remainingMs(timer, now);
+  return {
+    active: timer.phase === "running" || timer.phase === "paused",
+    state: timer.phase,
+    kind: timer.kind,
+    stage: timer.pomodoroStage,
+    remainingSeconds: Math.ceil(leftMs / 1_000),
+    remainingFormatted: formatRemaining(leftMs),
+    label: timer.label,
+    completedWorkCount: timer.completedWorkCount ?? 0,
+  };
 }
 
 async function registerAssistantCapabilities(ctx) {
   if (!ctx.assistant?.registerCapability) return;
+
+  await ctx.assistant.registerCapability(
+    {
+      id: "timer.start",
+      label: "Iniciar cuenta atrás",
+      description: "Inicia una cuenta atrás simple de los minutos indicados con etiqueta opcional.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          minutes: { type: "integer", minimum: 1, maximum: 1440 },
+          label: { type: "string", maxLength: MAX_LABEL_LENGTH },
+        },
+        required: ["minutes"],
+        additionalProperties: false,
+      },
+    },
+    async (input) => {
+      const minutes = numericInteger(input?.minutes);
+      if (!minutes || minutes < 1 || minutes > 1440) {
+        return { ok: false, error: "Indica entre 1 y 1440 minutos." };
+      }
+      const timer = await startCountdown(ctx, minutes * 60_000, input?.label ?? null);
+      return { ok: Boolean(timer), ...assistantTimerSummary(timer) };
+    },
+  );
+
+  await ctx.assistant.registerCapability(
+    {
+      id: "focus.start",
+      label: "Iniciar Pomodoro",
+      description: "Inicia una sesión Pomodoro (trabajo y descanso). Permite elegir minutos de trabajo y descanso.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          minutes: { type: "integer", minimum: 1, maximum: 180 },
+          breakMinutes: { type: "integer", minimum: 1, maximum: 60 },
+          label: { type: "string", maxLength: MAX_LABEL_LENGTH },
+        },
+        additionalProperties: false,
+      },
+    },
+    async (input) => {
+      const cfg = await readConfig(ctx);
+      const defaults = resolvedPomodoroDefaults(cfg);
+      const workMinutes = input?.minutes !== undefined ? numericInteger(input.minutes) : defaults.workMinutes;
+      const breakMinutes = input?.breakMinutes !== undefined ? numericInteger(input.breakMinutes) : defaults.breakMinutes;
+      if (!workMinutes || workMinutes < 1 || workMinutes > 180 || !breakMinutes || breakMinutes < 1 || breakMinutes > 60) {
+        return { ok: false, error: "Duración Pomodoro no válida." };
+      }
+      const timer = await startPomodoro(ctx, { workMinutes, breakMinutes, label: input?.label ?? null });
+      return { ok: Boolean(timer), ...assistantTimerSummary(timer) };
+    },
+  );
+
   const emptySchema = { type: "object", properties: {}, additionalProperties: false };
-  await ctx.assistant.registerCapability({
-    id: "timer.start",
-    label: "Start timer",
-    description: "Start a countdown timer for a number of minutes with an optional label.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        minutes: {
-          type: "integer",
-          minimum: 1,
-          maximum: MAX_DURATION_MINUTES,
-          description: "Countdown duration in minutes (1-1440).",
-        },
-        label: {
-          type: "string",
-          minLength: 1,
-          maxLength: MAX_LABEL_LENGTH,
-          description: "Optional short label for the timer (e.g. Pasta, Laundry).",
-        },
-      },
-      required: ["minutes"],
-      additionalProperties: false,
+
+  await ctx.assistant.registerCapability(
+    { id: "timer.status", label: "Estado del temporizador", description: "Consulta cuánto tiempo queda en la cuenta atrás o en el Pomodoro activo.", inputSchema: emptySchema },
+    async () => ({ ok: true, ...assistantTimerSummary(await readTimer(ctx)) }),
+  );
+  await ctx.assistant.registerCapability(
+    { id: "focus.status", label: "Estado de Pomodoro", description: "Consulta el estado del bloque Pomodoro actual.", inputSchema: emptySchema },
+    async () => ({ ok: true, ...assistantTimerSummary(await readTimer(ctx)) }),
+  );
+  await ctx.assistant.registerCapability(
+    { id: "timer.pause", label: "Pausar o reanudar temporizador", description: "Pausa o reanuda el temporizador o Pomodoro actual.", inputSchema: emptySchema },
+    async () => ({ ok: true, ...assistantTimerSummary(await togglePause(ctx)) }),
+  );
+  await ctx.assistant.registerCapability(
+    { id: "focus.skipToBreak", label: "Ir al descanso Pomodoro", description: "Termina el bloque de trabajo y comienza el descanso.", inputSchema: emptySchema },
+    async () => ({ ok: true, ...assistantTimerSummary(await skipToBreak(ctx)) }),
+  );
+  await ctx.assistant.registerCapability(
+    { id: "timer.cancel", label: "Cancelar temporizador", description: "Detiene y limpia el temporizador o Pomodoro actual.", inputSchema: emptySchema },
+    async () => {
+      await cancelTimer(ctx);
+      return { ok: true, ...assistantTimerSummary(null) };
     },
-  }, (input) => assistantStartTimer(ctx, input));
-  await ctx.assistant.registerCapability({
-    id: "timer.status",
-    label: "Check timer status",
-    description: "Read the current countdown timer status and time remaining.",
-    inputSchema: emptySchema,
-  }, () => assistantTimerStatusRead(ctx));
-  await ctx.assistant.registerCapability({
-    id: "timer.pause",
-    label: "Pause timer",
-    description: "Pause the running countdown timer.",
-    inputSchema: emptySchema,
-  }, () => assistantPauseOrResume(ctx, "pause"));
-  await ctx.assistant.registerCapability({
-    id: "timer.resume",
-    label: "Resume timer",
-    description: "Resume the paused countdown timer.",
-    inputSchema: emptySchema,
-  }, () => assistantPauseOrResume(ctx, "resume"));
-  await ctx.assistant.registerCapability({
-    id: "timer.addMinutes",
-    label: "Add time to timer",
-    description: "Add extra minutes to the active countdown timer (defaults to 5 minutes).",
-    inputSchema: {
-      type: "object",
-      properties: {
-        minutes: {
-          type: "integer",
-          minimum: 1,
-          maximum: MAX_DURATION_MINUTES,
-          description: "Optional number of minutes to add (1-1440). Defaults to 5.",
-        },
-      },
-      additionalProperties: false,
-    },
-  }, (input) => assistantAddMinutes(ctx, input));
-  await ctx.assistant.registerCapability({
-    id: "timer.cancel",
-    label: "Cancel timer",
-    description: "Cancel or dismiss the current countdown timer.",
-    inputSchema: emptySchema,
-  }, () => assistantCancelTimer(ctx));
-  await ctx.assistant.registerCapability({
-    id: "timer.snooze",
-    label: "Snooze timer",
-    description: "Snooze an expired countdown timer for 5 more minutes.",
-    inputSchema: emptySchema,
-  }, () => assistantSnoozeTimer(ctx));
+  );
 }
 
 export function register(OpenPetsPlugin) {
+  let context = null;
   OpenPetsPlugin.register({
     async start(ctx) {
+      context = ctx;
       activateContext(ctx);
-      await reconcile(ctx);
+      await reconcileStartup(ctx);
       await registerAssistantCapabilities(ctx);
+      if (ctx.ui?.overview?.onAction) {
+        ctx.ui.overview.onAction(async (actionId) => {
+          if (actionId === "start-pomodoro") await startPomodoro(ctx);
+          else if (actionId === "countdown-1") await startCountdown(ctx, 60_000, null);
+          else if (actionId === "countdown-5") await startCountdown(ctx, 5 * 60_000, null);
+          else if (actionId === "countdown-25") await startCountdown(ctx, 25 * 60_000, null);
+          else if (actionId === "toggle") await togglePause(ctx);
+          else if (actionId === "add-5") await addFiveMinutes(ctx);
+          else if (actionId === "skip-to-break") await skipToBreak(ctx);
+          else if (actionId === "cancel") await cancelTimer(ctx);
+        });
+      }
     },
     async stop() {
-      await Promise.all([...activeContexts].map((ctx) => stopContext(ctx)));
+      if (!context) return;
+      const state = stateFor(context);
+      state.stopped = true;
+      state.generation += 1;
+      releasePresentationHold(context);
+      try { await state.hud?.dismiss(); } catch {}
+      try { await state.alert?.handle.dismiss(); } catch {}
+      state.hud = null;
+      state.alert = null;
+      activeContexts.delete(context);
+      context = null;
     },
   });
 }

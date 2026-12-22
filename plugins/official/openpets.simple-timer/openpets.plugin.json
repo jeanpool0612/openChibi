@@ -3,7 +3,7 @@
   "id": "openpets.simple-timer",
   "name": "$t:plugin.name",
   "description": "$t:plugin.description",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "runtime": "javascript",
   "icon": "timer",
   "sdkVersion": "4.0.0",
@@ -27,6 +27,39 @@
     "notify"
   ],
   "configSchema": {
+    "defaultMode": {
+      "type": "select",
+      "default": "countdown",
+      "label": "$t:config.defaultMode.label",
+      "description": "$t:config.defaultMode.description",
+      "options": [
+        { "value": "countdown", "label": "$t:config.defaultMode.countdown" },
+        { "value": "pomodoro", "label": "$t:config.defaultMode.pomodoro" }
+      ]
+    },
+    "pomodoroWorkMinutes": {
+      "type": "select",
+      "default": "25",
+      "label": "$t:config.pomodoroWorkMinutes.label",
+      "description": "$t:config.pomodoroWorkMinutes.description",
+      "options": [
+        { "value": "15", "label": "$t:config.minutes.15" },
+        { "value": "25", "label": "$t:config.minutes.25" },
+        { "value": "45", "label": "$t:config.minutes.45" },
+        { "value": "60", "label": "$t:config.minutes.60" }
+      ]
+    },
+    "pomodoroBreakMinutes": {
+      "type": "select",
+      "default": "5",
+      "label": "$t:config.pomodoroBreakMinutes.label",
+      "description": "$t:config.pomodoroBreakMinutes.description",
+      "options": [
+        { "value": "5", "label": "$t:config.minutes.5" },
+        { "value": "10", "label": "$t:config.minutes.10" },
+        { "value": "15", "label": "$t:config.minutes.15" }
+      ]
+    },
     "soundEnabled": {
       "type": "boolean",
       "default": true,

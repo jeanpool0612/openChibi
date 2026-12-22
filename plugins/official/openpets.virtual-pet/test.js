@@ -86,7 +86,8 @@ const LOCALES = {
 // 2) Startup schedules tick + water reminder + midnight reset, and renders 4-bar HUD with Agua
 {
   const startMs = new Date(2026, 11, 22, 10, 0, 0).getTime();
-  const h = createTestHarness(register, { permissions: PERMISSIONS, locales: LOCALES, locale: "es", nowMs: startMs });
+  const h = createTestHarness(register, { permissions: PERMISSIONS, locales: LOCALES, nowMs: startMs });
+  h.system.set({ locale: "es" });
   activeHarness = h;
   await h.start();
 
@@ -109,10 +110,10 @@ const LOCALES = {
   const h = createTestHarness(register, {
     permissions: PERMISSIONS,
     locales: LOCALES,
-    locale: "es",
     nowMs: startMs,
     config: { waterPace: "normal", dailyWaterGoal: 8 },
   });
+  h.system.set({ locale: "es" });
   activeHarness = h;
   await h.start();
 
@@ -148,7 +149,8 @@ const LOCALES = {
 // 4) Care commands (drink, play, pet, nap) + assistant capabilities (water.logDrink & virtual-pet.status)
 {
   const startMs = new Date(2026, 11, 22, 14, 0, 0).getTime();
-  const h = createTestHarness(register, { permissions: PERMISSIONS, locales: LOCALES, locale: "es", nowMs: startMs });
+  const h = createTestHarness(register, { permissions: PERMISSIONS, locales: LOCALES, nowMs: startMs });
+  h.system.set({ locale: "es" });
   activeHarness = h;
   await h.start();
 

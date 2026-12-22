@@ -25,6 +25,7 @@ const bundledEnabledByDefault = new Set<string>([
   "openpets.reminders",
   "openpets.simple-timer",
   "openpets.anxiety-aid-tools",
+  "openpets.virtual-pet",
 ]);
 
 export interface PluginBundledSeederContext {
