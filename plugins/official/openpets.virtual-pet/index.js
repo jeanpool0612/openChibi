@@ -917,11 +917,6 @@ async function syncOverview(ctx, state, now = Date.now()) {
             ? formatLocalTime(ctx, cleaned.waterNextDueAt)
             : "—",
       },
-      {
-        label: ctx.t("overview.metric.level"),
-        value: ctx.t("overview.levelValue", { level: cleaned.level }),
-        tone: "info",
-      },
     ],
   });
 
@@ -950,16 +945,16 @@ async function syncOverview(ctx, state, now = Date.now()) {
     type: "bars",
     title: ctx.t("overview.weeklyWaterTitle"),
     unit: ctx.t("overview.unitGlasses"),
-    target: goal,
+    goal,
     items: weekBars,
   });
 
   blocks.push({
     type: "list",
     title: ctx.t("overview.todayLogTitle"),
-    empty: ctx.t("overview.todayLogEmpty"),
+    emptyText: ctx.t("overview.todayLogEmpty"),
     items: [...todayTimes].reverse().slice(0, 12).map((ms) => ({
-      label: formatLocalTime(ctx, ms),
+      title: formatLocalTime(ctx, ms),
       detail: ctx.t("overview.drinkEntryDetail"),
     })),
   });
@@ -968,10 +963,10 @@ async function syncOverview(ctx, state, now = Date.now()) {
     type: "metrics",
     title: ctx.t("overview.lifetimeTitle"),
     items: [
+      { label: ctx.t("overview.metric.level"), value: ctx.t("overview.levelValue", { level: cleaned.level }), tone: "info" },
       { label: ctx.t("overview.count.drank"), value: String(cleaned.careCounts.drank) },
       { label: ctx.t("overview.count.played"), value: String(cleaned.careCounts.played) },
       { label: ctx.t("overview.count.petted"), value: String(cleaned.careCounts.petted) },
-      { label: ctx.t("overview.count.napped"), value: String(cleaned.careCounts.napped) },
     ],
   });
 

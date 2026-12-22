@@ -456,7 +456,7 @@ async function scheduleRunningTimer(ctx, timer, token) {
   if (!isCurrent(ctx, token) || timer.phase !== "running") return;
   await cancelSchedules(ctx, token);
   if (!isCurrent(ctx, token)) return;
-  await ctx.schedule.at(EXPIRY_SCHEDULE_ID, timer.endsAt, () =>
+  await ctx.schedule.at(EXPIRY_SCHEDULE_ID, new Date(timer.endsAt).toISOString(), () =>
     lifecycle(ctx, (nextToken) => handleExpiry(ctx, timer.timerId, nextToken), token),
   );
   if (!isCurrent(ctx, token)) return;
@@ -526,12 +526,12 @@ async function syncOverview(ctx, timer, token) {
     const startPomoItem = {
       id: "start-pomodoro",
       label: ctx.t("overview.action.startPomodoro", { work: pomoDefaults.workMinutes, break: pomoDefaults.breakMinutes }),
-      style: defaultMode === "pomodoro" ? "primary" : "secondary",
+      style: defaultMode === "pomodoro" ? "primary" : "default",
     };
     const start25Item = {
       id: "countdown-25",
       label: ctx.t("overview.action.startCountdown25"),
-      style: defaultMode === "countdown" ? "primary" : "secondary",
+      style: defaultMode === "countdown" ? "primary" : "default",
     };
     blocks.push({
       type: "actions",

@@ -3,7 +3,7 @@
   "id": "openpets.simple-timer",
   "name": "$t:plugin.name",
   "description": "$t:plugin.description",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "runtime": "javascript",
   "icon": "timer",
   "sdkVersion": "4.0.0",
