@@ -804,10 +804,14 @@ async function saveTimer(ctx, timer, token) {
 
 async function playExpirySound(ctx, cfg) {
   if (cfg.soundEnabled === false) return;
-  const sound = cfg.customSound || "bell";
+  const sound = cfg.customSound || "alert";
   try {
-    await ctx.audio.play(sound);
-  } catch {}
+    await ctx.audio.play(sound, { volume: 0.85 });
+  } catch {
+    try {
+      await ctx.audio.play("chime", { volume: 0.85 });
+    } catch {}
+  }
 }
 
 async function sendOsNotification(ctx, cfg, body) {
@@ -816,7 +820,7 @@ async function sendOsNotification(ctx, cfg, body) {
     await ctx.notify.notify({
       title: ctx.t("notify.title"),
       body,
-      sound: false,
+      sound: cfg.soundEnabled !== false,
     });
   } catch {}
 }
@@ -859,7 +863,8 @@ async function handleExpiry(ctx, expectedTimerId, token) {
         title: ctx.t("alert.pomodoroWorkDone.title"),
         text: ctx.t("alert.pomodoroWorkDone.text", { cycle: completedWorkCount, breakMinutes: nextBreakMinutes }),
         tone: "success",
-        priority: "high",
+        priority: "urgent",
+        sticky: true,
         actions: [
           { id: "start-break", label: ctx.t("action.startBreak", { minutes: nextBreakMinutes }), style: "primary" },
           { id: "skip-break", label: ctx.t("action.skipBreak") },
@@ -910,7 +915,8 @@ async function handleExpiry(ctx, expectedTimerId, token) {
         title: ctx.t("alert.pomodoroBreakDone.title"),
         text: ctx.t("alert.pomodoroBreakDone.text", { workMinutes: timer.workMinutes }),
         tone: "info",
-        priority: "high",
+        priority: "urgent",
+        sticky: true,
         actions: [
           { id: "start-work", label: ctx.t("action.startNextWork", { minutes: timer.workMinutes }), style: "primary" },
           { id: "done", label: ctx.t("action.done") },
@@ -959,7 +965,8 @@ async function handleExpiry(ctx, expectedTimerId, token) {
       title: ctx.t("alert.title"),
       text: ctx.t("alert.text", { label }),
       tone: "warning",
-      priority: "high",
+      priority: "urgent",
+      sticky: true,
       actions: [
         { id: "snooze", label: ctx.t("action.snooze"), style: "primary" },
         { id: "dismiss", label: ctx.t("action.dismiss") },

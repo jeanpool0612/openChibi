@@ -88,10 +88,12 @@ assert.equal(
   assert.ok(hud, "active 1-min countdown must show pinned HUD");
   assert.deepEqual(hud.spec.actions?.map((a) => a.id), ["toggle", "add-5", "cancel"]);
 
-  // Advance 1 minute -> Spanish alert + OS notification
+  // Advance 1 minute -> Spanish alert + valid host sound ("alert") + OS notification
   await advanceTo(h, EXPIRY_SCHEDULE_ID);
   assert.equal(h.calls.alerts.length, 1);
   assert.ok(h.calls.alerts[0].bubble.spec.title.includes("Temporizador terminado"));
+  assert.equal(h.calls.alerts[0].bubble.spec.sticky, true);
+  assert.ok(h.calls.sounds.some((s) => s.sound === "alert"), "must play valid host sound 'alert'");
   assert.deepEqual(h.calls.alerts[0].bubble.spec.actions?.map((a) => a.id), ["snooze", "dismiss"]);
   h.expectNotified("terminado");
   h.expectStored("timer", (t) => t.phase === "expired" && t.alertShownAt !== null);
