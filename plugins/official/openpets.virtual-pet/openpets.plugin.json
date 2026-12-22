@@ -3,9 +3,9 @@
   "id": "openpets.virtual-pet",
   "name": "$t:plugin.name",
   "description": "$t:plugin.description",
-  "version": "2.0.1",
+  "version": "3.0.0",
   "runtime": "javascript",
-  "icon": "heart",
+  "icon": "droplet",
   "sdkVersion": "4.0.0",
   "entry": "index.js",
   "assets": {
@@ -30,6 +30,31 @@
       "default": true,
       "label": "$t:config.showStats.label",
       "description": "$t:config.showStats.description"
+    },
+    "waterRemindersEnabled": {
+      "type": "boolean",
+      "default": true,
+      "label": "$t:config.waterRemindersEnabled.label",
+      "description": "$t:config.waterRemindersEnabled.description"
+    },
+    "waterPace": {
+      "type": "select",
+      "default": "normal",
+      "label": "$t:config.waterPace.label",
+      "description": "$t:config.waterPace.description",
+      "options": [
+        { "value": "gentle", "label": "$t:config.waterPace.gentle" },
+        { "value": "normal", "label": "$t:config.waterPace.normal" },
+        { "value": "often", "label": "$t:config.waterPace.often" }
+      ]
+    },
+    "dailyWaterGoal": {
+      "type": "number",
+      "default": 8,
+      "min": 1,
+      "max": 24,
+      "label": "$t:config.dailyWaterGoal.label",
+      "description": "$t:config.dailyWaterGoal.description"
     },
     "sound": {
       "type": "sound",
