@@ -137,7 +137,7 @@ jobs:
   build-macos:
     name: Build macOS (DMG arm64 + x64)
     if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/v0.3.0' || (github.event_name == 'workflow_dispatch' && (inputs.platforms == 'all' || inputs.platforms == 'macos'))
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - name: Checkout source
