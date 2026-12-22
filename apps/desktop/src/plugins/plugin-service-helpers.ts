@@ -427,19 +427,82 @@ export async function ensureRealDirectory(path: string): Promise<void> {
   if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error("Plugin directory is invalid.");
 }
 
+const WINDOWS_TRANSIENT_FS_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
+const RENAME_RETRY_DELAYS_MS = [50, 100, 200, 400, 800, 1200] as const;
+
+function isTransientWindowsLockError(error: unknown): boolean {
+  const code = getErrorCode(error);
+  return typeof code === "string" && WINDOWS_TRANSIENT_FS_CODES.has(code);
+}
+
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((resolveDelay) => setTimeout(resolveDelay, ms));
+}
+
+async function renameWithRetry(from: string, to: string): Promise<void> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= RENAME_RETRY_DELAYS_MS.length; attempt += 1) {
+    try {
+      await fs.rename(from, to);
+      return;
+    } catch (error) {
+      lastError = error;
+      if (!isTransientWindowsLockError(error) || attempt === RENAME_RETRY_DELAYS_MS.length) {
+        throw error;
+      }
+      await sleepMs(RENAME_RETRY_DELAYS_MS[attempt]!);
+    }
+  }
+  throw lastError;
+}
+
+async function removeWithRetry(target: string): Promise<void> {
+  for (let attempt = 0; attempt <= 3; attempt += 1) {
+    try {
+      await fs.rm(target, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      if (!isTransientWindowsLockError(error) || attempt === 3) {
+        return;
+      }
+      await sleepMs(100 * (attempt + 1));
+    }
+  }
+}
+
 export async function replaceInstallDirectory(root: string, installPath: string, tempPath: string): Promise<void> {
   const backupPath = join(root, `.bak-bundled-${process.pid}-${Date.now()}`);
   let hadExisting = false;
+  let movedExistingToBackup = false;
   try {
     await ensureRealDirectory(tempPath);
-    try { await ensureRealDirectory(installPath); hadExisting = true; }
-    catch (error) { if (getErrorCode(error) !== "ENOENT") throw error; }
-    if (hadExisting) await fs.rename(installPath, backupPath);
-    await fs.rename(tempPath, installPath);
-    await fs.rm(backupPath, { recursive: true, force: true });
+    try {
+      await ensureRealDirectory(installPath);
+      hadExisting = true;
+    } catch (error) {
+      if (getErrorCode(error) !== "ENOENT") throw error;
+    }
+    if (hadExisting) {
+      await renameWithRetry(installPath, backupPath);
+      movedExistingToBackup = true;
+    }
+    try {
+      await renameWithRetry(tempPath, installPath);
+    } catch (renameError) {
+      if (!isTransientWindowsLockError(renameError)) throw renameError;
+      // Windows Defender / Search Indexer can briefly lock a freshly populated temp
+      // directory against rename while still allowing a clean recursive copy.
+      await fs.cp(tempPath, installPath, { recursive: true, force: true });
+      await removeWithRetry(tempPath);
+    }
+    if (movedExistingToBackup) {
+      await removeWithRetry(backupPath);
+    }
   } catch (error) {
-    await fs.rm(installPath, { recursive: true, force: true }).catch(() => undefined);
-    if (hadExisting) await fs.rename(backupPath, installPath).catch(() => undefined);
+    await removeWithRetry(installPath);
+    if (movedExistingToBackup) {
+      await renameWithRetry(backupPath, installPath).catch(() => undefined);
+    }
     throw error;
   }
 }

@@ -279,10 +279,10 @@ export async function recoverFailedBundledOverlaysAfterStart(ctx: PluginBundledS
         sourceFolder,
         maxManifestBytes: ctx.maxManifestBytes,
       });
-      const isOverlay = comparePluginVersions(record.version, bundledSource.manifest.version) > 0;
-      if (!isOverlay && comparePluginVersions(record.version, bundledSource.manifest.version) !== 0) {
-        continue;
-      }
+      const versionDelta = comparePluginVersions(record.version, bundledSource.manifest.version);
+      const isOverlay = versionDelta > 0;
+      // Recover broken/missing bundled plugins whether the installed record is an
+      // overlay (> 0), equal (0), or stale from a failed upgrade (< 0).
       ctx.log("warn", "Bundled plugin failed to start; restoring and starting immutable bundled copy.", {
         pluginId: id,
         installedVersion: record.version,
