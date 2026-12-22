@@ -93,6 +93,36 @@
 
 > **Aviso de Windows SmartScreen y seguridad de actualizaciones:** al ser una aplicación de código abierto sin certificado de firma comercial Authenticode, Windows puede mostrar *"Windows protegió su PC"*. Haz clic en **Más información → Ejecutar de todas formas** si has descargado el ejecutable desde el repositorio oficial y puedes comprobar su hash **SHA-256** publicado en el Release. Las actualizaciones desde la app instalada se descargan exclusivamente por **HTTPS** desde `github.com/jeanpool0612/openChibi/releases` y verifican automáticamente la integridad **SHA-512** declarada en `latest.yml` antes de instalar.
 
+---
+
+## Cómo instalar en Linux (Ubuntu)
+
+- **Instalador `.deb` (Ubuntu / Debian):**
+  ```bash
+  sudo apt install ./Chibi-Desk-0.3.0-linux-amd64.deb
+  ```
+- **Versión portable `.AppImage`:**
+  ```bash
+  chmod +x Chibi-Desk-0.3.0-linux-x86_64.AppImage
+  ./Chibi-Desk-0.3.0-linux-x86_64.AppImage
+  ```
+- **Nota sobre portapapeles en Wayland:** en X11 el historial del portapapeles detecta `Ctrl+C` automáticamente en segundo plano. Si usas Wayland y tu escritorio restringe la lectura en segundo plano, instala `wl-clipboard` (`sudo apt install wl-clipboard`).
+
+---
+
+## Cómo instalar en macOS (Apple Silicon e Intel)
+
+1. Descarga el `.dmg` correspondiente desde [Releases](https://github.com/jeanpool0612/openChibi/releases):
+   - **`Chibi-Desk-0.3.0-mac-arm64.dmg`** para Mac con Apple Silicon (M1 / M2 / M3 / M4).
+   - **`Chibi-Desk-0.3.0-mac-x64.dmg`** para Mac con procesador Intel.
+2. Abre el `.dmg` y arrastra **Chibi Desk** a la carpeta **Aplicaciones**.
+3. **Primer arranque (app sin firma comercial de Apple):** al no llevar certificado de Apple Developer ni notarización, macOS bloqueará el doble clic la primera vez. Para abrirla:
+   - Haz **clic derecho sobre Chibi Desk → Abrir** y pulsa **Abrir** en el diálogo de confirmación.
+   - Si macOS Sequoia/Sonoma no muestra el botón *Abrir* a la primera, ve a **Ajustes del Sistema → Privacidad y seguridad** y pulsa **Abrir igualmente** junto al aviso de Chibi Desk.
+4. En macOS, el icono de Chibi Desk aparece en la **barra de menú superior**. Si usas el historial del portapapeles o la entrada por voz, concede permiso en **Privacidad y seguridad → Accesibilidad / Micrófono** si el sistema lo solicita.
+
+---
+
 ### Opción 3 — Compilar desde el código fuente
 
 Requisitos: **Windows 11**, **Node.js 20+** y **pnpm 11+**.

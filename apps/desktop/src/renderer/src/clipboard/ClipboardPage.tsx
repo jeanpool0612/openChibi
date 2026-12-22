@@ -74,6 +74,7 @@ export function ClipboardPage({ api }: { readonly api: ClipboardPageApi }) {
   const items = snapshot?.items ?? [];
   const paused = snapshot?.paused === true;
   const maxItems = snapshot?.maxItems ?? 20;
+  const copyShortcut = snapshot?.copyShortcut ?? "Ctrl+C";
 
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -135,7 +136,7 @@ export function ClipboardPage({ api }: { readonly api: ClipboardPageApi }) {
     <div className="clipboard-page">
       <PageHeader
         title="Portapapeles"
-        description={`Cada Ctrl+C se guarda aquí automáticamente (máximo ${maxItems}; el más antiguo se borra solo). También puedes verlo y volver a copiar desde el menú de Chibi.`}
+        description={`Cada ${copyShortcut} se guarda aquí automáticamente (máximo ${maxItems}; el más antiguo se borra solo). También puedes verlo y volver a copiar desde el menú de Chibi.`}
         actions={(
           <div className="clipboard-header-actions">
             <Button
@@ -166,7 +167,7 @@ export function ClipboardPage({ api }: { readonly api: ClipboardPageApi }) {
         <div className="clipboard-status-group">
           <span className={`clipboard-pill ${paused ? "paused" : "active"}`}>
             <span className="clipboard-pill-dot" />
-            {paused ? "Historial pausado" : "Guardando Ctrl+C"}
+            {paused ? "Historial pausado" : `Guardando ${copyShortcut}`}
           </span>
           <span className="clipboard-counter">
             {items.length} / {maxItems} elementos
@@ -193,6 +194,12 @@ export function ClipboardPage({ api }: { readonly api: ClipboardPageApi }) {
       {snapshot?.waylandWarning && (
         <PageNotice tone="warning">
           {snapshot.waylandWarning}
+        </PageNotice>
+      )}
+
+      {snapshot?.platformNote && (
+        <PageNotice tone="warning">
+          {snapshot.platformNote}
         </PageNotice>
       )}
 

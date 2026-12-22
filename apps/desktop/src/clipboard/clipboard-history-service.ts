@@ -124,13 +124,19 @@ export class ClipboardHistoryService {
   }
 
   getSnapshot(): ClipboardHistorySnapshot {
+    const isMac = process.platform === "darwin";
     const waylandWarning = this.waylandFallbackEnabled && this.wlPasteChecked && !this.wlPasteAvailable
       ? "Sesión Wayland detectada: algunos escritorios bloquean leer Ctrl+C en segundo plano. Si no se guardan copias nuevas, instala wl-clipboard (sudo apt install wl-clipboard) o usa X11."
+      : undefined;
+    const platformNote = isMac
+      ? "En macOS, si alguna app restringe leer el portapapeles en segundo plano, revisa Ajustes del Sistema → Privacidad y seguridad → Accesibilidad para Chibi Desk."
       : undefined;
     return {
       items: this.items,
       paused: this.paused,
       maxItems: this.maxItems,
+      copyShortcut: isMac ? "⌘C" : "Ctrl+C",
+      ...(platformNote ? { platformNote } : {}),
       ...(waylandWarning ? { waylandWarning } : {}),
     };
   }

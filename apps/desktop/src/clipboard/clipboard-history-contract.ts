@@ -19,6 +19,8 @@ export type ClipboardHistorySnapshot = {
   readonly items: readonly ClipboardHistoryEntry[];
   readonly paused: boolean;
   readonly maxItems: number;
+  readonly copyShortcut?: "Ctrl+C" | "⌘C";
+  readonly platformNote?: string;
   readonly waylandWarning?: string;
 };
 

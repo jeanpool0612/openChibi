@@ -1,0 +1,216 @@
+name: Build Chibi Desk (Windows, Linux, macOS)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: "Plataformas a compilar (all, macos, linux, windows)"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - macos
+          - linux
+          - windows
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows x64 (NSIS + Portable)
+    if: github.event_name == 'push' || inputs.platforms == 'all' || inputs.platforms == 'windows'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.0.8
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck, architecture check & build desktop
+        run: |
+          pnpm --filter @open-pets/desktop typecheck
+          pnpm --filter @open-pets/desktop check:arch
+          pnpm --filter @open-pets/desktop build
+          pnpm --filter @open-pets/desktop build:checks
+
+      - name: Package Windows installer and portable
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          node apps/desktop/scripts/clean-package-output.cjs
+          pnpm --dir apps/desktop exec electron-builder --win nsis portable --x64 --publish never
+
+      - name: Validate Windows packaging contract
+        run: node apps/desktop/.checks-dist/checks/check-packaging-contract.js --output
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: chibi-desk-windows-x64
+          path: |
+            apps/desktop/dist-electron/Chibi-Desk-*-win-x64-setup.exe
+            apps/desktop/dist-electron/Chibi-Desk-*-win-x64-setup.exe.blockmap
+            apps/desktop/dist-electron/Chibi-Desk-*-win-x64-portable.exe
+            apps/desktop/dist-electron/latest.yml
+          if-no-files-found: error
+          retention-days: 14
+
+  build-linux:
+    name: Build Linux x64 (AppImage + DEB)
+    if: github.event_name == 'push' || inputs.platforms == 'all' || inputs.platforms == 'linux'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Install Linux packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            build-essential python3 squashfs-tools xz-utils libnotify4 libsecret-1-0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.0.8
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck, architecture check & build desktop
+        run: |
+          pnpm --filter @open-pets/desktop typecheck
+          pnpm --filter @open-pets/desktop check:arch
+          pnpm --filter @open-pets/desktop build
+          pnpm --filter @open-pets/desktop build:checks
+
+      - name: Package Linux AppImage and DEB
+        run: |
+          node apps/desktop/scripts/clean-package-output.cjs
+          pnpm --dir apps/desktop exec electron-builder --linux AppImage deb --x64 --publish never
+
+      - name: Validate Linux packaging contract
+        run: node apps/desktop/.checks-dist/checks/check-packaging-contract.js --output
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: chibi-desk-linux-x64
+          path: |
+            apps/desktop/dist-electron/Chibi-Desk-*-linux-*.AppImage
+            apps/desktop/dist-electron/Chibi-Desk-*-linux-*.deb
+            apps/desktop/dist-electron/latest-linux.yml
+          if-no-files-found: error
+          retention-days: 14
+
+  build-macos:
+    name: Build macOS (DMG arm64 + x64)
+    if: github.event_name == 'push' || inputs.platforms == 'all' || inputs.platforms == 'macos'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.0.8
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck, architecture check & build desktop
+        run: |
+          pnpm --filter @open-pets/desktop typecheck
+          pnpm --filter @open-pets/desktop check:arch
+          pnpm --filter @open-pets/desktop build
+          pnpm --filter @open-pets/desktop build:checks
+
+      - name: Package macOS DMG and ZIP (arm64 + x64, ad-hoc signed, no notarization)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          node apps/desktop/scripts/clean-package-output.cjs
+          pnpm --dir apps/desktop exec electron-builder --mac dmg zip --arm64 --x64 --publish never
+
+      - name: Validate macOS packaging contract (arm64 & x64)
+        run: |
+          node apps/desktop/.checks-dist/checks/check-packaging-contract.js --output --output-dir apps/desktop/dist-electron/mac-arm64 --platform darwin --arch arm64
+          node apps/desktop/.checks-dist/checks/check-packaging-contract.js --output --output-dir apps/desktop/dist-electron/mac --platform darwin --arch x64
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: chibi-desk-macos
+          path: |
+            apps/desktop/dist-electron/Chibi-Desk-*-mac-*.dmg
+            apps/desktop/dist-electron/Chibi-Desk-*-mac-*.zip
+            apps/desktop/dist-electron/latest-mac.yml
+          if-no-files-found: error
+          retention-days: 14
+
+  publish-release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-windows, build-linux, build-macos]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: release-artifacts
+        run: |
+          sha256sum Chibi-Desk-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload assets to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          generate_release_notes: true
+          files: |
+            release-artifacts/Chibi-Desk-*
+            release-artifacts/latest*.yml
+            release-artifacts/SHA256SUMS.txt
