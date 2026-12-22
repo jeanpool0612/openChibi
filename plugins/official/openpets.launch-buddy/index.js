@@ -28,11 +28,11 @@ export function parseMessageList(value) {
 }
 
 export function normalizeConfig(config = {}) {
-  const mode = VALID_MODES.has(config.greetingMode) ? config.greetingMode : "custom";
+  const mode = VALID_MODES.has(config.greetingMode) ? config.greetingMode : "smart";
   const frequency = VALID_FREQUENCIES.has(config.frequency) ? config.frequency : "everyLaunch";
   const action = VALID_ACTIONS.has(config.action) ? config.action : "greet";
   return {
-    enabled: config.enabled === true,
+    enabled: config.enabled !== false,
     greetingMode: mode,
     customMessage: cleanMessage(config.customMessage, ""),
     messageList: parseMessageList(config.messageList),
@@ -152,8 +152,8 @@ export async function greet(ctx, options = {}) {
 async function registerAssistantCapabilities(ctx) {
   await ctx.assistant.registerCapability({
     id: "launch.greet",
-    label: "Show greeting",
-    description: "Trigger the configured Launch Buddy greeting immediately.",
+    label: "Saludar ahora",
+    description: "Muestra el saludo de bienvenida de Chibi con su nubecita inmediatamente.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   }, () => deliverGreeting(ctx, { force: true }));
 }

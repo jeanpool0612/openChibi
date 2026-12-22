@@ -3,7 +3,7 @@
   "id": "openpets.launch-buddy",
   "name": "$t:plugin.name",
   "description": "$t:plugin.description",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "runtime": "javascript",
   "icon": "sparkles",
   "sdkVersion": "4.0.0",
@@ -16,8 +16,8 @@
   },
   "permissions": ["pet:speak", "pet:reaction", "audio", "schedule", "storage", "commands"],
   "configSchema": {
-    "enabled": { "type": "boolean", "default": false, "label": "$t:config.enabled.label", "description": "$t:config.enabled.description" },
-    "greetingMode": { "type": "select", "default": "custom", "label": "$t:config.greetingMode.label", "description": "$t:config.greetingMode.description", "options": [
+    "enabled": { "type": "boolean", "default": true, "label": "$t:config.enabled.label", "description": "$t:config.enabled.description" },
+    "greetingMode": { "type": "select", "default": "smart", "label": "$t:config.greetingMode.label", "description": "$t:config.greetingMode.description", "options": [
       { "value": "smart", "label": "$t:config.greetingMode.smart" },
       { "value": "custom", "label": "$t:config.greetingMode.custom" },
       { "value": "random", "label": "$t:config.greetingMode.random" }

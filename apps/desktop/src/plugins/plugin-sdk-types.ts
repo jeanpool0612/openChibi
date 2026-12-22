@@ -155,8 +155,8 @@ export interface PluginHostCapabilities {
     getState(petHandleId: string): Promise<PluginPetState>;
     onTick(petHandleId: string, handler: (dtMs: number) => void): () => void;
   };
-  toast(spec: { text: string; tone?: "info" | "success" | "warning" | "error"; durationMs?: number }): Promise<void>;
-  notify(spec: { title: string; body?: string; sound?: boolean }): Promise<void>;
+  toast(spec: { text: string; tone?: "info" | "success" | "warning" | "error"; durationMs?: number; pluginId?: string }): Promise<void>;
+  notify(spec: { title: string; body?: string; sound?: boolean; pluginId?: string }): Promise<void>;
   panels: {
     open(opts: { pluginId: string; installPath: string; panelPath: string; title?: string; width?: number; height?: number; onMessage: (msg: unknown) => void; onClosed: () => void }): Promise<PluginPanelHostHandle>;
   };

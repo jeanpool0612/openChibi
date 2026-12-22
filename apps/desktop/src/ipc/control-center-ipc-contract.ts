@@ -207,6 +207,13 @@ export type ControlCenterPluginErrorNotice = {
   readonly createdAt: number;
 };
 
+export type ControlCenterPanelSystemResources = {
+  readonly cpuPercent: number;
+  readonly ramPercent: number;
+  readonly gpuPercent?: number | null;
+  readonly diskUsedPercent?: number | null;
+};
+
 export type ControlCenterPanelSummary = {
   readonly appVersion: string;
   readonly activity: {
@@ -227,6 +234,7 @@ export type ControlCenterPanelSummary = {
   };
   readonly serverMonitor?: ControlCenterServerMonitorSnapshot;
   readonly pluginErrors?: readonly ControlCenterPluginErrorNotice[];
+  readonly systemResources?: ControlCenterPanelSystemResources;
 };
 
 export type ControlCenterPetsStateSnapshot = {

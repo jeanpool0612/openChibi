@@ -227,6 +227,14 @@ export function PanelPage({
   }, [loadAll]);
 
   useEffect(() => {
+    if (!summary?.systemResources || summary.systemResources.gpuPercent !== null) return;
+    const timer = window.setTimeout(() => {
+      void api.getPanelSummary().then((next) => setSummary(next)).catch(() => undefined);
+    }, 3_500);
+    return () => window.clearTimeout(timer);
+  }, [api, summary?.systemResources?.gpuPercent]);
+
+  useEffect(() => {
     const refresh = () => { void loadAll(false); };
     const unsubDashboard = api.onDashboardRefresh?.(refresh);
     const unsubCompanions = api.onCompanionsRefresh?.(refresh);
@@ -296,6 +304,7 @@ export function PanelPage({
 
   const brain = summary?.brain;
   const serverMonitor = summary?.serverMonitor;
+  const systemResources = summary?.systemResources;
   const pluginErrors = summary?.pluginErrors ?? [];
   const brainStatusClass = !brain?.configured ? "warn" : brain.connected ? "ok" : "off";
   const brainStatusLabel = !brain?.configured
@@ -694,6 +703,53 @@ export function PanelPage({
                   </Button>
                 </div>
               </div>
+
+              {systemResources && (
+                <div className="panel-resources-card" aria-label="Recursos del equipo">
+                  <div className="panel-resources-head">
+                    <span className="panel-status-name">Recursos del PC (CPU · RAM · GPU)</span>
+                    <button
+                      type="button"
+                      className="panel-link-btn"
+                      onClick={() => onNavigate("plugins")}
+                    >
+                      Ajustar
+                    </button>
+                  </div>
+                  <div className="panel-resources-grid">
+                    {[
+                      { key: "cpu", label: "CPU", value: systemResources.cpuPercent },
+                      { key: "ram", label: "RAM", value: systemResources.ramPercent },
+                      { key: "gpu", label: "GPU", value: systemResources.gpuPercent ?? null },
+                      ...(systemResources.diskUsedPercent !== null && systemResources.diskUsedPercent !== undefined
+                        ? [{ key: "disk", label: "Disco", value: systemResources.diskUsedPercent }]
+                        : []),
+                    ].map((meter) => {
+                      const tone = meter.value === null
+                        ? "muted"
+                        : meter.value >= 90
+                          ? "red"
+                          : meter.value >= 70
+                            ? "amber"
+                            : "green";
+                      return (
+                        <div key={meter.key} className="panel-resource-meter">
+                          <div className="panel-resource-top">
+                            <span>{meter.label}</span>
+                            <strong>{meter.value === null ? "N/D" : `${meter.value}%`}</strong>
+                          </div>
+                          <div className="panel-bar-track">
+                            <div
+                              className={`panel-resource-fill tone-${tone}`}
+                              style={{ width: `${meter.value === null ? 0 : Math.min(100, Math.max(0, meter.value))}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <button
                 type="button"

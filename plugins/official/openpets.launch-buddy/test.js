@@ -26,9 +26,10 @@ assert.deepEqual(parseMessageList("One\n\nTwo"), ["One", "Two"]);
 assert.equal(normalizeConfig({ delaySeconds: 999, awayHours: 0, action: "nope" }).delaySeconds, 60);
 assert.equal(normalizeConfig({ delaySeconds: 999, awayHours: 0, action: "nope" }).awayHours, 1);
 assert.equal(normalizeConfig({ action: "nope" }).action, "greet");
-assert.equal(normalizeConfig({}).enabled, false);
+assert.equal(normalizeConfig({}).enabled, true);
+assert.equal(normalizeConfig({ enabled: false }).enabled, false);
 assert.equal(normalizeConfig({}).soundEnabled, false);
-assert.equal(normalizeConfig({}).greetingMode, "custom");
+assert.equal(normalizeConfig({}).greetingMode, "smart");
 assert.equal(normalizeConfig({}).frequency, "everyLaunch");
 assert.equal(normalizeConfig({}).delaySeconds, 3);
 assert.equal(deterministicIndex(3, 180_000), 0);
@@ -40,7 +41,26 @@ assert.equal(shouldGreet({ enabled: true, frequency: "afterAwayHours", awayHours
 const PERMISSIONS = ["pet:speak", "pet:reaction", "audio", "schedule", "storage", "commands"];
 const LOCALES = { en: JSON.parse(await readFile(new URL("./locales/en.json", import.meta.url), "utf8")) };
 
-// 1) Fresh defaults stay quiet, while a user-started greeting works.
+// 1) Startup defaults greet automatically in smart mode (Chibi Desk v3.0.0), while explicit enabled:false stays quiet.
+{
+  const h = createTestHarness(register, {
+    permissions: PERMISSIONS,
+    config: { enabled: false },
+    locales: LOCALES,
+    nowMs: Date.UTC(2026, 0, 1, 9, 0, 0),
+  });
+  await h.start();
+  assert.equal(h.calls.schedules.size, 0, "disabled launch greeting must stay quiet");
+  await h.clock.advance("4s");
+  assert.equal(h.calls.speak.length, 0);
+  await h.runCommand("greet-now");
+  h.expectSpoke(/Good (morning|afternoon|evening)|late/);
+  assert.equal(h.calls.bubbles.at(-1)?.spec.indicator, undefined, "launch greeting should not show an indicator header");
+  assert.equal(h.calls.sounds.length, 0);
+  h.expectNoErrors();
+}
+
+// 1b) Default config greets automatically at launch in smart mode.
 {
   const h = createTestHarness(register, {
     permissions: PERMISSIONS,
@@ -48,13 +68,9 @@ const LOCALES = { en: JSON.parse(await readFile(new URL("./locales/en.json", imp
     nowMs: Date.UTC(2026, 0, 1, 9, 0, 0),
   });
   await h.start();
-  assert.equal(h.calls.schedules.size, 0, "startup greeting requires opt-in");
+  assert.equal(h.calls.schedules.size, 1, "default startup greeting must be scheduled");
   await h.clock.advance("4s");
-  assert.equal(h.calls.speak.length, 0);
-  await h.runCommand("greet-now");
-  h.expectSpoke(/Welcome back! I’m ready when you are\./);
-  assert.equal(h.calls.bubbles.at(-1)?.spec.indicator, undefined, "launch greeting should not show an indicator header");
-  assert.equal(h.calls.sounds.length, 0);
+  h.expectSpoke(/Good (morning|afternoon|evening)|late/);
   h.expectNoErrors();
 }
 
@@ -134,7 +150,7 @@ const LOCALES = { en: JSON.parse(await readFile(new URL("./locales/en.json", imp
     () => new Promise(() => {}),
     async () => { throw new Error("no presenter"); },
   ]) {
-    const h = createTestHarness(register, { permissions: PERMISSIONS, config: { action: "greet" }, locales: LOCALES, nowMs: 10_000 });
+    const h = createTestHarness(register, { permissions: PERMISSIONS, config: { action: "greet", greetingMode: "custom" }, locales: LOCALES, nowMs: 10_000 });
     await h.start();
     h.ctx.pet.perform = perform;
     await h.runCommand("greet-now");
@@ -142,7 +158,7 @@ const LOCALES = { en: JSON.parse(await readFile(new URL("./locales/en.json", imp
     h.expectStored("lastGreetingAt", (value) => typeof value === "number");
     h.expectNoErrors();
   }
-  const h = createTestHarness(register, { permissions: PERMISSIONS, locales: LOCALES, nowMs: 10_000 });
+  const h = createTestHarness(register, { permissions: PERMISSIONS, config: { greetingMode: "custom" }, locales: LOCALES, nowMs: 10_000 });
   await h.start();
   h.ctx.pet.speak = async () => { throw new Error("no presenter"); };
   assert.deepEqual(await h.runCapability("launch.greet", {}), { ok: true, message: "Welcome back! I’m ready when you are." });

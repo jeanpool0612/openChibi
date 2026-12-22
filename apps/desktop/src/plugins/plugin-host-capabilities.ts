@@ -41,7 +41,7 @@ import { openExternalUrl } from "../platform/external-url-opener.js";
 import { getAppStateSnapshot } from "../state/state-store.js";
 import { isChibiPetStillMode, isPluginAlertAllowedByCurrentMode } from "../modes/chibi-mode-gate.js";
 import { subscribeCompanions } from "../state/companions-state.js";
-import { getCompanionCarrier } from "../pets/companion-carriers.js";
+import { applyExternalPetCloud, getCompanionCarrier } from "../pets/companion-carriers.js";
 import { getCommittedCompanionAppearance, getCompanionPresentation, invalidateCompanionPresentationOwner } from "../pets/pet-window.js";
 import { readSafePluginManifest } from "./plugin-manifest-reader.js";
 import { resolveTrustedPluginSprite } from "./plugin-assets.js";
@@ -214,12 +214,33 @@ export function createElectronPluginHostCapabilities(userDataPath: string): Elec
             unpin: async () => undefined,
           };
         }
+        if (pluginId === "openpets.launch-buddy" && bubble.pin !== true) {
+          // Chibi delivers startup greetings with its minimalist waving cloud.
+          applyExternalPetCloud("greeting", { durationMs: bubble.durationMs ?? 6_500 });
+          const cloudId = `launch-cloud-${Date.now()}`;
+          queueMicrotask(() => {
+            try { callbacks.onDismiss("timeout"); } catch { return; }
+          });
+          return {
+            id: cloudId,
+            update: async () => undefined,
+            dismiss: async () => undefined,
+            pin: async () => undefined,
+            unpin: async () => undefined,
+          };
+        }
         const target = requirePluginCompanionTarget(pluginId, petId);
         return target.carrier.defaultPetBubbleArbiter.show(pluginId, bubble, callbacks);
       },
     },
     audio: {
-      play: (owner, spec, volume) => media.playSound(owner, spec, volume),
+      play: (owner, spec, volume) => {
+        if (!isPluginAlertAllowedByCurrentMode(owner.pluginId, { kind: "bubble" })) {
+          debug("modes", "plugin sound suppressed by active mode", { pluginId: owner.pluginId });
+          return Promise.resolve();
+        }
+        return media.playSound(owner, spec, volume);
+      },
       async importUserSound(pluginId, fileId, opts) {
         const entry = pickedFiles.get(fileId);
         if (!entry) throw new Error("Plugin file handle is invalid.");
@@ -262,8 +283,18 @@ export function createElectronPluginHostCapabilities(userDataPath: string): Elec
       getState: async (petHandleId) => getPluginPetState(petHandleId),
       onTick: (petHandleId, handler) => onPluginPetTick(petHandleId, handler),
     },
-    toast: (spec) => showPluginToast(spec),
+    toast: (spec) => {
+      if (spec.pluginId && !isPluginAlertAllowedByCurrentMode(spec.pluginId, { kind: "toast" })) {
+        debug("modes", "plugin toast suppressed by active mode", { pluginId: spec.pluginId });
+        return Promise.resolve();
+      }
+      return showPluginToast(spec);
+    },
     async notify(spec) {
+      if (spec.pluginId && !isPluginAlertAllowedByCurrentMode(spec.pluginId, { kind: "notify" })) {
+        debug("modes", "plugin notification suppressed by active mode", { pluginId: spec.pluginId });
+        return;
+      }
       if (!Notification.isSupported()) { warn("plugin", "notify failed", { reason: "unsupported" }); throw new Error("OS notifications are not supported on this system."); }
       try { new Notification({ title: spec.title, body: spec.body, silent: spec.sound !== true }).show(); }
       catch (error) { warn("plugin", "notify failed", { reason: error instanceof Error ? error.message : "unknown", errorCode: classifyPluginError(error) }); throw error; }

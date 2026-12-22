@@ -298,6 +298,76 @@ export const CATALOGS = {
     "status.stale": "Letzte gültige Messung: {details} · veraltet",
     "status.unavailable": "Ressourcenmessungen nicht verfügbar",
   },
+  es: {
+    "plugin.name": "Recursos del sistema",
+    "plugin.description": "Muestra medidores en directo de CPU, RAM y GPU (y disco) como base del Guardián del PC y estado del servidor.",
+    "hud.cpu": "CPU",
+    "hud.ram": "RAM",
+    "hud.gpu": "GPU",
+    "hud.disk": "Disco",
+    "metric.cpu": "Uso de CPU",
+    "metric.ram": "Uso de RAM",
+    "metric.gpu": "Uso de GPU",
+    "metric.disk": "Capacidad del disco",
+    "metric.battery": "Batería",
+    "battery.charging": "cargando",
+    "battery.notCharging": "sin cargar",
+    "value.na": "—",
+    "value.stale": "desactualizado",
+    "config.showHud.label": "Mostrar medidores en Chibi",
+    "config.showHud.description": "Muestra un medidor compacto de CPU, RAM y GPU junto a Chibi.",
+    "config.showCpu.label": "Mostrar CPU",
+    "config.showCpu.description": "Incluye el uso de CPU en los medidores.",
+    "config.showRam.label": "Mostrar RAM",
+    "config.showRam.description": "Incluye el uso de RAM en los medidores.",
+    "config.showGpu.label": "Mostrar GPU",
+    "config.showGpu.description": "Incluye el uso de GPU cuando esté disponible.",
+    "config.showDisk.label": "Mostrar disco",
+    "config.showDisk.description": "Incluye la capacidad usada del disco del sistema.",
+    "config.showBattery.label": "Mostrar batería",
+    "config.showBattery.description": "Incluye el porcentaje y estado de carga de la batería si existe.",
+    "config.showNetwork.label": "Mostrar red",
+    "config.showNetwork.description": "Incluye las velocidades de bajada y subida de red.",
+    "config.pollSeconds.label": "Intervalo de actualización (segundos)",
+    "config.pollSeconds.description": "Frecuencia con la que se miden CPU, RAM y GPU.",
+    "config.alertPercent.label": "Umbral de alerta (%)",
+    "config.alertPercent.description": "Avisa cuando un medidor alcanza este valor; CPU y GPU requieren dos lecturas seguidas.",
+    "config.alertCpu.label": "Alertar por uso alto de CPU",
+    "config.alertCpu.description": "Requiere dos lecturas altas seguidas de CPU antes de avisar.",
+    "config.alertRam.label": "Alertar por uso alto de RAM",
+    "config.alertRam.description": "Avisa cuando el uso de RAM supera el umbral.",
+    "config.alertGpu.label": "Alertar por uso alto de GPU",
+    "config.alertGpu.description": "Requiere dos lecturas altas seguidas de GPU antes de avisar.",
+    "config.alertDisk.label": "Alertar por disco lleno",
+    "config.alertDisk.description": "Avisa cuando el disco del sistema supera el umbral.",
+    "config.speakAlerts.label": "Avisar con carga alta",
+    "config.speakAlerts.description": "Permite que Chibi avise cuando un medidor supera el umbral.",
+    "config.language.label": "Idioma",
+    "config.language.description": "Idioma de los medidores y mensajes de recursos.",
+    "config.language.auto": "Automático (Chibi Desk)",
+    "config.language.nl": "Nederlands",
+    "config.language.en": "English",
+    "config.language.fr": "Français",
+    "config.language.de": "Deutsch",
+    "command.show.title": "Mostrar medidores de recursos",
+    "command.show.description": "Muestra los medidores en vivo de CPU, RAM, GPU y disco en Chibi.",
+    "command.hide.title": "Ocultar medidores de recursos",
+    "command.hide.description": "Oculta los medidores de recursos en Chibi.",
+    "command.snapshot.title": "Leer recursos",
+    "command.snapshot.description": "Chibi lee el uso actual de CPU, RAM y GPU.",
+    "speech.snapshot": "CPU {cpu}, RAM {ram}.",
+    "speech.snapshotFull": "CPU {cpu}, RAM {ram}, GPU {gpu}, Disco {disk}.",
+    "speech.battery": "Batería al {percent} por ciento ({state}).",
+    "speech.network": "Red: bajada {download} y subida {upload}.",
+    "speech.stale": "La última lectura válida está desactualizada.",
+    "speech.unavailable": "Las métricas de recursos no están disponibles.",
+    "speech.alert": "{label} está al {value} por ciento.",
+    "status.line": "CPU {cpu} · RAM {ram}",
+    "status.lineFull": "CPU {cpu} · RAM {ram} · GPU {gpu} · Disco {disk}",
+    "status.network": "Red ↓ {download} · ↑ {upload}",
+    "status.stale": "Última lectura válida: {details} · desactualizada",
+    "status.unavailable": "Métricas de recursos no disponibles",
+  },
 };
 
 export function interpolate(template, vars = {}) {
@@ -790,6 +860,47 @@ export async function publishStatus(ctx, snapshot, language = "en") {
   }
 }
 
+async function syncOverviewForState(state, snapshot, generation) {
+  if (!isCurrent(state, generation) || !state.ctx.ui?.overview?.set) return;
+  const language = state.config.language;
+  const cpu = metricValue(snapshot, "cpu");
+  const ram = metricValue(snapshot, "ram");
+  const gpu = metricValue(snapshot, "gpu");
+  const disk = metricValue(snapshot, "disk");
+
+  const progressItems = [];
+  if (cpu != null) progressItems.push({ label: t(language, "hud.cpu"), value: cpu, max: 100, displayValue: `${cpu}%`, tone: toneFor(cpu) });
+  if (ram != null) progressItems.push({ label: t(language, "hud.ram"), value: ram, max: 100, displayValue: `${ram}%`, tone: toneFor(ram) });
+  if (gpu != null) progressItems.push({ label: t(language, "hud.gpu"), value: gpu, max: 100, displayValue: `${gpu}%`, tone: toneFor(gpu) });
+  if (disk != null) progressItems.push({ label: t(language, "hud.disk"), value: disk, max: 100, displayValue: `${disk}%`, tone: toneFor(disk) });
+
+  const metricItems = [
+    { label: t(language, "hud.cpu"), value: formatPercent(language, cpu), tone: cpu != null && cpu >= 90 ? "danger" : cpu != null && cpu >= 70 ? "warning" : "info" },
+    { label: t(language, "hud.ram"), value: formatPercent(language, ram), tone: ram != null && ram >= 90 ? "danger" : ram != null && ram >= 70 ? "warning" : "info" },
+    { label: t(language, "hud.gpu"), value: formatPercent(language, gpu), tone: gpu != null && gpu >= 90 ? "danger" : gpu != null && gpu >= 70 ? "warning" : "neutral" },
+    { label: t(language, "hud.disk"), value: formatPercent(language, disk), tone: disk != null && disk >= 90 ? "danger" : disk != null && disk >= 70 ? "warning" : "neutral" },
+  ];
+
+  const blocks = [
+    {
+      type: "actions",
+      items: [
+        { id: "refresh", label: t(language, "command.snapshot.title"), style: "primary" },
+        { id: "toggle-hud", label: t(language, effectiveVisibility(state) && !state.hudSuppressed ? "command.hide.title" : "command.show.title") },
+      ],
+    },
+    { type: "metrics", items: metricItems },
+  ];
+  if (progressItems.length > 0) {
+    blocks.push({ type: "progress", title: t(language, "plugin.name"), items: progressItems });
+  }
+  try {
+    await state.ctx.ui.overview.set({ updatedAt: snapshot?.sampledAt ?? Date.now(), blocks });
+  } catch (error) {
+    await warn(state, "system resources overview update failed", error);
+  }
+}
+
 async function publishStatusForState(state, snapshot, generation) {
   if (!isCurrent(state, generation)) return;
   try {
@@ -797,6 +908,7 @@ async function publishStatusForState(state, snapshot, generation) {
   } catch (error) {
     await warn(state, "system resources status update failed", error);
   }
+  await syncOverviewForState(state, snapshot, generation);
 }
 
 function alertCandidates(snapshot, config, alertStreaks = {}) {
@@ -1213,6 +1325,13 @@ export function register(OpenPetsPlugin) {
             await warn(state, `system resources assistant capability registration failed: ${capability.id}`, error);
           }
         }
+      }
+
+      if (ctx.ui?.overview?.onAction) {
+        ctx.ui.overview.onAction(async (actionId) => {
+          if (actionId === "refresh") await speakSnapshotForState(state);
+          else if (actionId === "toggle-hud") await setHudVisibility(state, !(effectiveVisibility(state) && !state.hudSuppressed));
+        });
       }
 
       await requestPoll(state, "start");

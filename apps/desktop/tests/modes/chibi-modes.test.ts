@@ -112,7 +112,7 @@ describe("Chibi modes contract (Fase 1)", () => {
     ]);
   });
 
-  it("renders text-free SVG cloud icons for every mode plus thirsty and timer", () => {
+  it("renders text-free SVG cloud icons for every mode plus thirsty, timer and greeting", () => {
     for (const mode of CHIBI_MODES_LIST) {
       const markup = createPetIconCloudMarkup(mode.cloudIcon, {});
       assert.ok(markup.includes(`is-cloud-${mode.cloudIcon}`));
@@ -120,5 +120,20 @@ describe("Chibi modes contract (Fase 1)", () => {
     }
     assert.ok(createPetIconCloudMarkup("thirsty", {}).includes("is-cloud-thirsty"));
     assert.ok(createPetIconCloudMarkup("timer", {}).includes("is-cloud-timer"));
+    const greetingMarkup = createPetIconCloudMarkup("greeting", {});
+    assert.ok(greetingMarkup.includes("is-cloud-greeting"));
+    assert.ok(greetingMarkup.includes("<svg"));
+  });
+
+  it("gates reminders notifications, audio and bubbles according to active mode (Fase 4)", () => {
+    for (const kind of ["bubble", "notify", "toast"] as const) {
+      assert.equal(shouldAllowPluginAlertInMode("normal", REMINDERS_PLUGIN_ID, { kind }), true);
+      assert.equal(shouldAllowPluginAlertInMode("focus", REMINDERS_PLUGIN_ID, { kind }), false);
+      assert.equal(shouldAllowPluginAlertInMode("study", REMINDERS_PLUGIN_ID, { kind }), false);
+      assert.equal(shouldAllowPluginAlertInMode("game", REMINDERS_PLUGIN_ID, { kind }), false);
+      assert.equal(shouldAllowPluginAlertInMode("media", REMINDERS_PLUGIN_ID, { kind }), false);
+    }
+    assert.equal(shouldAllowPluginAlertInMode("normal", "openpets.launch-buddy", { kind: "bubble" }), true);
+    assert.equal(shouldAllowPluginAlertInMode("game", "openpets.launch-buddy", { kind: "bubble" }), false);
   });
 });

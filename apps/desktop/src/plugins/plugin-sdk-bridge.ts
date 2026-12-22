@@ -475,7 +475,7 @@ export class PluginSdkBridge {
           if (!isRecord(spec)) throw new Error("Invalid notification spec.");
           const title = validateSayMessage(String(spec.title ?? ""));
           const body = spec.body === undefined ? undefined : validateSayMessage(String(spec.body));
-          await caps.notify({ title, body, sound: spec.sound === true && caps.settings.audioAllowed() && !caps.settings.inQuietHours() });
+          await caps.notify({ title, body, sound: spec.sound === true && caps.settings.audioAllowed() && !caps.settings.inQuietHours(), pluginId });
         },
       },
       ai: {

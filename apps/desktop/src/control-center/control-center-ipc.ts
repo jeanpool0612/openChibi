@@ -55,6 +55,7 @@ import { setCrossDisplayRoamingEnabled } from "../platform/display.js";
 import { openExternalUrl } from "../platform/external-url-opener.js";
 import { getFullscreenStatus } from "../platform/window-tracker.js";
 import { getPluginService } from "../plugins/plugin-service.js";
+import { getPluginHostCapabilitiesForUi } from "../plugins/plugin-host-capabilities.js";
 import { dismissPluginErrorNotice, listPluginErrorNotices } from "../plugins/plugin-error-notices.js";
 import { hostSecretsOwner, providerSecretKey } from "../providers/provider-service.js";
 import { getServerHealthMonitor, getServerHealthMonitorSnapshot } from "../providers/server-health-runtime.js";
@@ -922,6 +923,21 @@ export function installInternalUiHandlers(): void {
         return setChibiModeHidePetInQuietModes(patch.hidePetInQuietModes);
       }
       return getChibiModeSnapshot();
+    },
+    getSystemResources: async () => {
+      const caps = getPluginHostCapabilitiesForUi();
+      if (!caps) return undefined;
+      const metrics = await caps.system.metrics();
+      return {
+        cpuPercent: Math.round(metrics.cpuPercent),
+        ramPercent: Math.round(metrics.memUsedPercent),
+        gpuPercent: typeof metrics.gpuPercent === "number" && Number.isFinite(metrics.gpuPercent)
+          ? Math.round(metrics.gpuPercent)
+          : null,
+        diskUsedPercent: typeof metrics.diskUsedPercent === "number" && Number.isFinite(metrics.diskUsedPercent)
+          ? Math.round(metrics.diskUsedPercent)
+          : null,
+      };
     },
   });
 

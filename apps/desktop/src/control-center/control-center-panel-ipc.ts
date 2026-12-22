@@ -1,6 +1,7 @@
 import type {
   ControlCenterIpcSenderEvent,
   ControlCenterPanelSummary,
+  ControlCenterPanelSystemResources,
   ControlCenterPluginErrorNotice,
   ControlCenterServerMonitorSnapshot,
   TypedControlCenterRegisterHandle,
@@ -73,15 +74,21 @@ export function installControlCenterPanelIpcHandlers<TEvent extends ControlCente
   readonly getChibiMode?: () => ChibiModeSnapshot;
   readonly setChibiMode?: (modeId: ChibiModeId) => Promise<ChibiModeSnapshot>;
   readonly setChibiModeOptions?: (options: { readonly hidePetInQuietModes?: boolean }) => ChibiModeSnapshot;
+  readonly getSystemResources?: () => Promise<ControlCenterPanelSystemResources | undefined>;
   readonly fetchImpl?: typeof fetch;
 }): void {
   options.registerHandle("openpets:get-panel-summary", async () => {
     const activity = options.getActivity();
-    const brain = await probeBrainConnection(
-      options.getPlatformSettings(),
-      options.fetchImpl,
-      options.getSecret,
-    );
+    const [brain, systemResources] = await Promise.all([
+      probeBrainConnection(
+        options.getPlatformSettings(),
+        options.fetchImpl,
+        options.getSecret,
+      ),
+      options.getSystemResources
+        ? options.getSystemResources().catch(() => undefined)
+        : Promise.resolve(undefined),
+    ]);
     return {
       appVersion: options.getAppVersion(),
       activity: {
@@ -94,6 +101,7 @@ export function installControlCenterPanelIpcHandlers<TEvent extends ControlCente
       brain,
       ...(options.getServerMonitorSnapshot ? { serverMonitor: options.getServerMonitorSnapshot() } : {}),
       ...(options.getPluginErrorNotices ? { pluginErrors: options.getPluginErrorNotices() } : {}),
+      ...(systemResources ? { systemResources } : {}),
     };
   });
 

@@ -21,7 +21,8 @@ export type PetCloudIcon =
   | "mode-game"
   | "mode-media"
   | "thirsty"
-  | "timer";
+  | "timer"
+  | "greeting";
 
 const cloudIconLabels: Readonly<Record<PetCloudIcon, string>> = {
   thinking: "Pensando",
@@ -39,6 +40,7 @@ const cloudIconLabels: Readonly<Record<PetCloudIcon, string>> = {
   "mode-media": "Modo Series / Pelis",
   thirsty: "Chibi tiene sed — bebe un vaso de agua",
   timer: "Temporizador",
+  greeting: "¡Hola! Chibi te saluda al iniciar",
 };
 
 const cloudGlyphSvg: Readonly<Record<PetCloudIcon, string>> = {
@@ -95,6 +97,10 @@ const cloudGlyphSvg: Readonly<Record<PetCloudIcon, string>> = {
     '<circle cx="0" cy="2" r="11.5" fill="none" stroke="#111111" stroke-width="3.2"/>'
     + '<path d="M -4 -12.5 L 4 -12.5 M 0 -12.5 L 0 -9.5" stroke="#111111" stroke-width="3" stroke-linecap="round"/>'
     + '<path d="M 0 2 L 0 -4.5 M 0 2 L 5.5 5" stroke="#111111" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+  greeting:
+    '<path d="M -9 10 C -9 0, -9 -10, -5 -10 C -2 -10, -2 -2, -2 0 L -2 -12 C -2 -15, 2 -15, 2 -12 L 2 -1 L 4 -10 C 4 -13, 8 -12, 7.5 -9 L 6 1 L 9 -6 C 10 -8.5, 13.5 -7.5, 12.5 -4.5 L 9.5 6 C 8 11, 4 13, -1 13 C -6 13, -9 11.5, -9 10 Z" fill="none" stroke="#111111" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>'
+    + '<path d="M -14 -8 C -16 -5, -16 -1, -14 2" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round"/>'
+    + '<path d="M 14 -11 C 17 -8, 17 -4, 15 -1" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round"/>',
 };
 
 /** Resolve which minimalist icon cloud represents a host/assistant transient display or status badge. */

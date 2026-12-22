@@ -44,7 +44,7 @@
   "config.speakAlerts.description": "Permite que tu mascota avise cuando un medidor cruce el umbral de alerta.",
   "config.language.label": "Idioma",
   "config.language.description": "Idioma de los medidores, el estado y la voz de la mascota.",
-  "config.language.auto": "Automático (OpenPets)",
+  "config.language.auto": "Automático (Chibi Desk)",
   "config.language.nl": "Neerlandés",
   "config.language.en": "Inglés",
   "config.language.fr": "Francés",

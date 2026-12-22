@@ -87,7 +87,7 @@ export function createPluginUiApi(options: {
     if (!isRecord(spec)) throw new Error("Invalid notification spec.");
     const title = validateSayMessage(String(spec.title ?? ""));
     const body = spec.body === undefined ? undefined : validateSayMessage(String(spec.body));
-    await capabilities.notify({ title, body, sound: spec.sound === true && capabilities.settings.audioAllowed() && !capabilities.settings.inQuietHours() });
+    await capabilities.notify({ title, body, sound: spec.sound === true && capabilities.settings.audioAllowed() && !capabilities.settings.inQuietHours(), pluginId });
   };
 
   const delivery = async (spec: unknown): Promise<{ deliveryId: string }> => {
@@ -332,7 +332,7 @@ export function createPluginUiApi(options: {
         const text = validateSayMessage(String(spec.text ?? ""));
         const tone = spec.tone === undefined ? undefined : (check(["info", "success", "warning", "error"].includes(String(spec.tone)), "Invalid toast tone."), spec.tone as PluginStatus["tone"]);
         const durationMs = spec.durationMs === undefined ? undefined : clampNumber(Number(spec.durationMs), 1_000, 15_000);
-        await capabilities.toast({ text, tone, durationMs });
+        await capabilities.toast({ text, tone, durationMs, pluginId });
       },
       panel: async (spec: unknown) => {
         requirePermission("ui:panel");

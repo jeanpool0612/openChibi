@@ -21,6 +21,7 @@ const PERMISSIONS = [
 ];
 const LOCALES = {
   en: JSON.parse(await readFile(new URL("./locales/en.json", import.meta.url), "utf8")),
+  es: JSON.parse(await readFile(new URL("./locales/es.json", import.meta.url), "utf8")),
   nl: JSON.parse(await readFile(new URL("./locales/nl.json", import.meta.url), "utf8")),
   fr: JSON.parse(await readFile(new URL("./locales/fr.json", import.meta.url), "utf8")),
   de: JSON.parse(await readFile(new URL("./locales/de.json", import.meta.url), "utf8")),
@@ -42,9 +43,12 @@ for (const language of HOST_SUPPORTED_LOCALES) {
   assert.deepEqual(Object.keys(catalog).sort(), requiredKeys.slice().sort(), `${language} host locale keys`);
 }
 
+assert.equal(resolveLanguage("auto", "es-ES"), "es");
+assert.equal(resolveLanguage("auto", "es-419"), "es");
 assert.equal(resolveLanguage("auto", "fr-FR"), "fr");
 assert.equal(resolveLanguage("de", "en-US"), "de");
 assert.equal(resolveLanguage("nope", "nl-NL"), "nl");
+assert.equal(CATALOGS.es["plugin.name"], "Recursos del sistema");
 assert.equal(CATALOGS.fr["plugin.name"], "Ressources système");
 assert.equal(CATALOGS.de["speech.alert"].replace("{label}", "CPU").replace("{value}", "96"), "CPU liegt bei 96 Prozent.");
 
