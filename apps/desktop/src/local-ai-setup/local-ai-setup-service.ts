@@ -331,14 +331,19 @@ async function probeTailscalePeerAiServices(
 }
 
 function findTailscaleExecutable(): string | null {
-  if (process.platform === "win32") {
-    const candidates = [
-      "C:\\Program Files\\Tailscale\\tailscale.exe",
-      "C:\\Program Files (x86)\\Tailscale\\tailscale.exe",
-    ];
-    for (const candidate of candidates) {
-      if (existsSync(candidate)) return candidate;
-    }
+  const candidates = process.platform === "win32"
+    ? [
+        "C:\\Program Files\\Tailscale\\tailscale.exe",
+        "C:\\Program Files (x86)\\Tailscale\\tailscale.exe",
+      ]
+    : [
+        "/usr/bin/tailscale",
+        "/usr/local/bin/tailscale",
+        "/opt/homebrew/bin/tailscale",
+        "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
+      ];
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate;
   }
   return null;
 }

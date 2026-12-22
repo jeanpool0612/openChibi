@@ -13,8 +13,8 @@ import type { ChibiIssuesLinkKind } from "../shared/openpets-legacy-features.js"
 import type { OpenPetsStateV1 } from "../state/app-state-types.js";
 
 export function isLaunchAtLoginSupported(): boolean {
-  if (isPortableMode()) return false;
-  return process.platform === "darwin" || process.platform === "win32";
+  if (isPortableMode() || Boolean(process.env.APPIMAGE)) return false;
+  return process.platform === "darwin" || process.platform === "win32" || process.platform === "linux";
 }
 
 export function installControlCenterSettingsIpcHandlers(options: {

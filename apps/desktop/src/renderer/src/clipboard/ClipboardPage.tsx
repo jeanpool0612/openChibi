@@ -190,6 +190,12 @@ export function ClipboardPage({ api }: { readonly api: ClipboardPageApi }) {
         </PageNotice>
       )}
 
+      {snapshot?.waylandWarning && (
+        <PageNotice tone="warning">
+          {snapshot.waylandWarning}
+        </PageNotice>
+      )}
+
       {items.length === 0 ? (
         <section className="clipboard-empty">
           <div className="clipboard-empty-icon">

@@ -1,6 +1,8 @@
+import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { promisify } from "node:util";
 
 import { debug, warn } from "../shared/logger.js";
 import {
@@ -11,6 +13,16 @@ import {
   type ClipboardHistoryEntry,
   type ClipboardHistorySnapshot,
 } from "./clipboard-history-contract.js";
+
+const execFileAsync = promisify(execFile);
+
+export function isWaylandSession(
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  if (platform !== "linux") return false;
+  return (env.XDG_SESSION_TYPE ?? "").toLowerCase() === "wayland" || Boolean(env.WAYLAND_DISPLAY?.trim());
+}
 
 export type ClipboardAdapter = {
   readonly readText: () => string;
@@ -23,6 +35,7 @@ export type ClipboardHistoryServiceOptions = {
   readonly pollIntervalMs?: number;
   readonly maxItems?: number;
   readonly now?: () => number;
+  readonly enableWaylandFallback?: boolean;
   readonly onSnapshotChanged?: (snapshot: ClipboardHistorySnapshot) => void;
 };
 
@@ -71,6 +84,10 @@ export class ClipboardHistoryService {
   private paused = false;
   private lastObservedText = "";
   private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private waylandFallbackEnabled: boolean;
+  private wlPasteChecked = false;
+  private wlPasteAvailable = false;
+  private wlPasteInFlight = false;
 
   constructor(options: ClipboardHistoryServiceOptions) {
     this.clipboard = options.clipboard;
@@ -78,6 +95,7 @@ export class ClipboardHistoryService {
     this.pollIntervalMs = Math.max(200, options.pollIntervalMs ?? defaultPollIntervalMs);
     this.maxItems = Math.max(1, options.maxItems ?? CLIPBOARD_HISTORY_MAX_ITEMS);
     this.now = options.now ?? (() => Date.now());
+    this.waylandFallbackEnabled = options.enableWaylandFallback ?? isWaylandSession();
     this.onSnapshotChanged = options.onSnapshotChanged;
 
     this.loadFromDisk();
@@ -100,16 +118,30 @@ export class ClipboardHistoryService {
   }
 
   getSnapshot(): ClipboardHistorySnapshot {
+    const waylandWarning = this.waylandFallbackEnabled && this.wlPasteChecked && !this.wlPasteAvailable
+      ? "Sesión Wayland detectada: algunos escritorios bloquean leer Ctrl+C en segundo plano. Si no se guardan copias nuevas, instala wl-clipboard (sudo apt install wl-clipboard) o usa X11."
+      : undefined;
     return {
       items: this.items,
       paused: this.paused,
       maxItems: this.maxItems,
+      ...(waylandWarning ? { waylandWarning } : {}),
     };
   }
 
   pollOnce(): boolean {
     if (this.paused) return false;
     const current = this.safeReadClipboard();
+    if (current && current !== this.lastObservedText) {
+      return this.acceptObservedText(current);
+    }
+    if (this.waylandFallbackEnabled && !this.wlPasteInFlight) {
+      void this.pollWaylandFallback();
+    }
+    return false;
+  }
+
+  private acceptObservedText(current: string): boolean {
     if (current === this.lastObservedText) return false;
     this.lastObservedText = current;
     const normalized = normalizeClipboardEntryText(current);
@@ -123,6 +155,35 @@ export class ClipboardHistoryService {
     this.items = next;
     this.persistAndEmit();
     return true;
+  }
+
+  private async pollWaylandFallback(): Promise<void> {
+    if (this.paused || this.wlPasteInFlight) return;
+    if (this.wlPasteChecked && !this.wlPasteAvailable) return;
+    this.wlPasteInFlight = true;
+    try {
+      const { stdout } = await execFileAsync("wl-paste", ["--no-newline"], {
+        timeout: 1_200,
+        maxBuffer: 256 * 1024,
+      });
+      this.wlPasteChecked = true;
+      this.wlPasteAvailable = true;
+      if (!this.paused && typeof stdout === "string" && stdout.length > 0) {
+        this.acceptObservedText(stdout);
+      }
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException | null)?.code;
+      if (code === "ENOENT") {
+        const wasChecked = this.wlPasteChecked;
+        this.wlPasteChecked = true;
+        this.wlPasteAvailable = false;
+        if (!wasChecked) {
+          this.onSnapshotChanged?.(this.getSnapshot());
+        }
+      }
+    } finally {
+      this.wlPasteInFlight = false;
+    }
   }
 
   copyItem(id: string): ClipboardHistorySnapshot {

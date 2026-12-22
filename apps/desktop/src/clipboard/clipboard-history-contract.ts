@@ -19,6 +19,7 @@ export type ClipboardHistorySnapshot = {
   readonly items: readonly ClipboardHistoryEntry[];
   readonly paused: boolean;
   readonly maxItems: number;
+  readonly waylandWarning?: string;
 };
 
 export function formatClipboardPreview(text: string, maxChars = CLIPBOARD_PREVIEW_MAX_CHARS): string {

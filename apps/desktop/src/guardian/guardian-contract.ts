@@ -82,7 +82,9 @@ export type GuardianStartupSource =
   | "hklm-run"
   | "hklm-runonce"
   | "startup-folder"
-  | "scheduled-task";
+  | "scheduled-task"
+  | "linux-autostart"
+  | "macos-launch-agent";
 
 export type GuardianStartupEntry = {
   readonly id: string;

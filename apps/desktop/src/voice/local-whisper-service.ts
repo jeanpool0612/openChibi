@@ -247,7 +247,7 @@ export class LocalWhisperService {
         vramGb: null,
         ramGb: 8,
         freeDiskGb: 0,
-        targetDrive: "C:\\",
+        targetDrive: process.platform === "win32" ? "C:\\" : "/",
       })),
       this.isServerHealthy(),
     ]);

@@ -32,6 +32,12 @@ import {
 import { scanUserFiles } from "./guardian-scanner.js";
 import { applyGuardianSettingsPatch, GuardianStore } from "./guardian-store.js";
 import {
+  disableUnixStartupEntry,
+  restoreUnixStartupEntry,
+  scanUnixStartupItems,
+  scanUnixSuspiciousProcesses,
+} from "./guardian-unix.js";
+import {
   disableWindowsStartupEntry,
   restoreWindowsStartupEntry,
   scanWindowsStartupItems,
@@ -70,6 +76,13 @@ export type PcGuardianServiceDependencies = {
 
 function defaultFolderPaths(userDataPath: string): GuardianFolderPaths {
   const home = homedir();
+  const posixAppData = process.platform === "win32"
+    ? []
+    : [
+        join(home, ".config"),
+        join(home, ".local", "share"),
+        join(home, ".cache"),
+      ];
   return {
     downloads: join(home, "Downloads"),
     desktop: join(home, "Desktop"),
@@ -80,6 +93,7 @@ function defaultFolderPaths(userDataPath: string): GuardianFolderPaths {
       userDataPath,
       process.env.APPDATA ?? "",
       process.env.LOCALAPPDATA ?? "",
+      ...posixAppData,
     ].filter(Boolean),
   };
 }
@@ -230,6 +244,9 @@ export class PcGuardianService {
       const roots = this.#resolveScanRoots(settings);
       const safetyContext = this.#safetyContext(settings);
 
+      const defaultScanStartup = process.platform === "win32" ? scanWindowsStartupItems : scanUnixStartupItems;
+      const defaultScanProcesses = process.platform === "win32" ? scanWindowsSuspiciousProcesses : scanUnixSuspiciousProcesses;
+
       const [fileResult, startupItems, suspiciousProcesses] = await Promise.all([
         scanUserFiles({
           roots,
@@ -239,8 +256,8 @@ export class PcGuardianService {
           now: this.#now,
           signal: abortController.signal,
         }),
-        (this.#deps.scanStartupItems ?? scanWindowsStartupItems)(),
-        (this.#deps.scanProcesses ?? scanWindowsSuspiciousProcesses)(),
+        (this.#deps.scanStartupItems ?? defaultScanStartup)(),
+        (this.#deps.scanProcesses ?? defaultScanProcesses)(),
       ]);
 
       const duplicateRecoverableBytes = fileResult.duplicates.reduce(
@@ -630,7 +647,9 @@ export class PcGuardianService {
     const entry = state.lastReport?.startupItems.find((item) => item.id === entryId);
     if (!entry) throw new Error("Elemento de inicio no encontrado en el último escaneo.");
 
-    const backup = await disableWindowsStartupEntry(entry, this.#localQuarantineDir);
+    const backup = entry.source === "linux-autostart" || entry.source === "macos-launch-agent"
+      ? await disableUnixStartupEntry(entry, this.#localQuarantineDir)
+      : await disableWindowsStartupEntry(entry, this.#localQuarantineDir);
     this.#store.update((current) => ({
       ...current,
       disabledStartups: [backup, ...current.disabledStartups],
@@ -660,7 +679,11 @@ export class PcGuardianService {
     const backup = this.#store.getState().disabledStartups.find((item) => item.id === backupId);
     if (!backup) throw new Error("Copia de seguridad del elemento de inicio no encontrada.");
 
-    await restoreWindowsStartupEntry(backup);
+    if (backup.source === "linux-autostart" || backup.source === "macos-launch-agent") {
+      await restoreUnixStartupEntry(backup);
+    } else {
+      await restoreWindowsStartupEntry(backup);
+    }
     this.#store.update((current) => ({
       ...current,
       disabledStartups: current.disabledStartups.filter((item) => item.id !== backupId),

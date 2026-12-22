@@ -109,4 +109,10 @@ linux:
     - rpm
     - tar.gz
   category: Utility
-  maintainer: OpenPets
+  maintainer: Chibi Games
+  description: Tu compañero de escritorio con IA 100 % local
+  desktop:
+    entry:
+      Name: Chibi Desk
+      Comment: Tu compañero de escritorio con IA 100 % local
+      StartupWMClass: ChibiDesk

@@ -661,6 +661,13 @@ if (!gotSingleInstanceLock) {
           app.getPath("userData"),
           app.getPath("appData"),
           process.env.LOCALAPPDATA ?? "",
+          ...(process.platform !== "win32"
+            ? [
+                join(app.getPath("home"), ".config"),
+                join(app.getPath("home"), ".local", "share"),
+                join(app.getPath("home"), ".cache"),
+              ]
+            : []),
         ].filter(Boolean),
       },
       trashItem: (filePath) => shell.trashItem(filePath),

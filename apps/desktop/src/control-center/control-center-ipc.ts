@@ -53,6 +53,7 @@ import { getCompanionPresentation } from "../pets/pet-window.js";
 import { setConfinementEnabled } from "../platform/confinement-manager.js";
 import { setCrossDisplayRoamingEnabled } from "../platform/display.js";
 import { openExternalUrl } from "../platform/external-url-opener.js";
+import { isLinuxLaunchAtLoginEnabled, setLinuxLaunchAtLoginEnabled } from "../platform/linux-autostart.js";
 import { getFullscreenStatus } from "../platform/window-tracker.js";
 import { getPluginService } from "../plugins/plugin-service.js";
 import { getPluginHostCapabilitiesForUi } from "../plugins/plugin-host-capabilities.js";
@@ -234,6 +235,9 @@ const WINDOWS_LOGIN_ITEM_ARGS = ["--hidden"];
 
 function getLaunchAtLoginState(): { supported: boolean; enabled: boolean } {
   if (!isLaunchAtLoginSupported() || !app.isPackaged) return { supported: false, enabled: false };
+  if (process.platform === "linux") {
+    return { supported: true, enabled: isLinuxLaunchAtLoginEnabled() };
+  }
   if (process.platform === "win32") {
     const withArgs = app.getLoginItemSettings({ args: WINDOWS_LOGIN_ITEM_ARGS });
     const withoutArgs = app.getLoginItemSettings();
@@ -548,6 +552,10 @@ export function installInternalUiHandlers(): void {
     getLaunchAtLoginState,
     setLaunchAtLoginEnabled: (enabled) => {
       if (!isLaunchAtLoginSupported() || !app.isPackaged) return getLaunchAtLoginState();
+      if (process.platform === "linux") {
+        setLinuxLaunchAtLoginEnabled(enabled, process.execPath);
+        return getLaunchAtLoginState();
+      }
       if (process.platform === "win32") {
         if (!enabled) {
           // Clear any legacy no-args startup entry in addition to the --hidden entry.

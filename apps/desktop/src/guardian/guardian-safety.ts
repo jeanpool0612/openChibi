@@ -61,6 +61,27 @@ const FORBIDDEN_WINDOWS_ROOT_PREFIXES: readonly string[] = [
   "c:/perflogs",
 ];
 
+/** Forbidden POSIX (Linux / macOS) system folder prefixes. */
+const FORBIDDEN_POSIX_ROOT_PREFIXES: readonly string[] = [
+  "/bin",
+  "/boot",
+  "/dev",
+  "/etc",
+  "/lib",
+  "/lib64",
+  "/proc",
+  "/root",
+  "/run",
+  "/sbin",
+  "/snap",
+  "/sys",
+  "/usr",
+  "/var",
+  "/system",
+  "/library",
+  "/applications",
+];
+
 /** Normalizes a filesystem path into a comparable lowercase forward-slash form. */
 export function normalizeComparablePath(inputPath: string): string {
   const resolved = resolve(normalize(inputPath));
@@ -167,7 +188,7 @@ export function getForbiddenPathReason(
     return "No se permite operar sobre la raíz del disco.";
   }
 
-  // System drive root folders on any drive letter
+  // System drive root folders on any Windows drive letter
   const withoutDrive = normalized.replace(/^[a-z]:/, "c:");
   for (const prefix of FORBIDDEN_WINDOWS_ROOT_PREFIXES) {
     if (isInsidePath(withoutDrive, prefix)) {
@@ -175,9 +196,26 @@ export function getForbiddenPathReason(
     }
   }
 
-  // Block hidden AppData locations for file cleanup
+  // System folders on Linux and macOS (check raw path too when running tests cross-platform)
+  const rawForward = filePath.trim().replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+  for (const prefix of FORBIDDEN_POSIX_ROOT_PREFIXES) {
+    if (isInsidePath(normalized, prefix) || isInsidePath(rawForward, prefix)) {
+      return "Carpeta protegida del sistema.";
+    }
+  }
+
+  // Block hidden AppData and POSIX sensitive dot-config locations for file cleanup
   const segments = normalized.split("/");
-  if (segments.includes("appdata") || segments.includes("$recycle.bin") || segments.includes("system volume information")) {
+  if (
+    segments.includes("appdata")
+    || segments.includes("$recycle.bin")
+    || segments.includes("system volume information")
+    || segments.includes(".config")
+    || segments.includes(".local")
+    || segments.includes(".cache")
+    || segments.includes(".ssh")
+    || segments.includes(".gnupg")
+  ) {
     return "Carpeta de datos de aplicación o del sistema protegida.";
   }
 
