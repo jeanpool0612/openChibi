@@ -32,7 +32,13 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
         with:
-          lfs: true
+          lfs: false
+
+      - name: Fetch Git LFS pet assets
+        shell: bash
+        run: |
+          git config lfs.url https://github.com/OpenPetsHQ/openpets.git/info/lfs
+          git lfs pull
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -86,7 +92,13 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
         with:
-          lfs: true
+          lfs: false
+
+      - name: Fetch Git LFS pet assets
+        shell: bash
+        run: |
+          git config lfs.url https://github.com/OpenPetsHQ/openpets.git/info/lfs
+          git lfs pull
 
       - name: Install Linux packaging dependencies
         run: |
@@ -143,7 +155,13 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
         with:
-          lfs: true
+          lfs: false
+
+      - name: Fetch Git LFS pet assets
+        shell: bash
+        run: |
+          git config lfs.url https://github.com/OpenPetsHQ/openpets.git/info/lfs
+          git lfs pull
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
