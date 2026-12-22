@@ -22,6 +22,7 @@ import { isOpenPetsLegacyFeaturesEnabled } from "../shared/openpets-legacy-featu
 import { shouldOpenControlCenterOnStartup, type StartupLoginItemState } from "./startup-window-policy.js";
 import { installAppLifecycle } from "./lifecycle.js";
 import { initializeLanController, isDefaultPetAwayForLan, startLanController } from "../lan/lan-controller.js";
+import { initializeChibiModesOnStartup } from "../modes/chibi-mode-service.js";
 import { debug, error as logError, getLogFilePath, info, initializeLogger, warn } from "../shared/logger.js";
 import { OPENPETS_CORE_COMPAT_VERSION } from "../shared/app-compat.js";
 import { startLocalIpcServer } from "../ipc/local-ipc.js";
@@ -822,6 +823,7 @@ if (!gotSingleInstanceLock) {
     const pluginStartup = (async () => {
       const service = pluginService;
       await service.start();
+      await initializeChibiModesOnStartup();
       if (legacyFeaturesEnabled) {
         await teamService?.start();
         await managerCheckInService?.start();

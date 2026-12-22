@@ -39,6 +39,7 @@ import { maxUserSoundBytes, UserSoundStore, userSoundMimeByExtension } from "./p
 import { classifyPluginError } from "./plugin-diagnostics.js";
 import { openExternalUrl } from "../platform/external-url-opener.js";
 import { getAppStateSnapshot } from "../state/state-store.js";
+import { isChibiPetStillMode, isPluginAlertAllowedByCurrentMode } from "../modes/chibi-mode-gate.js";
 import { subscribeCompanions } from "../state/companions-state.js";
 import { getCompanionCarrier } from "../pets/companion-carriers.js";
 import { getCommittedCompanionAppearance, getCompanionPresentation, invalidateCompanionPresentationOwner } from "../pets/pet-window.js";
@@ -195,6 +196,24 @@ export function createElectronPluginHostCapabilities(userDataPath: string): Elec
     },
     bubbles: {
       async show({ petId, pluginId, bubble, callbacks }) {
+        if (!isPluginAlertAllowedByCurrentMode(pluginId, {
+          pinned: bubble.pin === true,
+          priority: bubble.priority,
+          kind: "bubble",
+        })) {
+          debug("modes", "plugin bubble suppressed by active mode", { pluginId, pinned: bubble.pin === true });
+          const noopId = `mode-suppressed-${Date.now()}`;
+          queueMicrotask(() => {
+            try { callbacks.onDismiss("manual"); } catch { return; }
+          });
+          return {
+            id: noopId,
+            update: async () => undefined,
+            dismiss: async () => undefined,
+            pin: async () => undefined,
+            unpin: async () => undefined,
+          };
+        }
         const target = requirePluginCompanionTarget(pluginId, petId);
         return target.carrier.defaultPetBubbleArbiter.show(pluginId, bubble, callbacks);
       },
@@ -233,11 +252,11 @@ export function createElectronPluginHostCapabilities(userDataPath: string): Elec
       setScale: async (petHandleId, scale) => setPluginPetScale(petHandleId, scale),
       cancelMove: (petHandleId, owner) => cancelPluginPetMove(petHandleId, owner),
       clearMovementOwner: clearPluginMovementOwner,
-      moveBy: (petHandleId, opts, owner) => movePluginPetBy(petHandleId, opts, owner),
-      wander: (petHandleId, opts, owner) => wanderPluginPet(petHandleId, opts, owner),
+      moveBy: (petHandleId, opts, owner) => isChibiPetStillMode() ? Promise.resolve() : movePluginPetBy(petHandleId, opts, owner),
+      wander: (petHandleId, opts, owner) => isChibiPetStillMode() ? Promise.resolve() : wanderPluginPet(petHandleId, opts, owner),
       moveToHome: (petHandleId, owner) => movePluginPetToHome(petHandleId, owner),
-      moveTo: (petHandleId, point, opts, owner) => movePluginPetTo(petHandleId, point, opts, owner),
-      setAutomaticMovement: async (petHandleId, owner, active) => setPluginPetAutomaticMovement(petHandleId, owner, active),
+      moveTo: (petHandleId, point, opts, owner) => isChibiPetStillMode() ? Promise.resolve() : movePluginPetTo(petHandleId, point, opts, owner),
+      setAutomaticMovement: async (petHandleId, owner, active) => setPluginPetAutomaticMovement(petHandleId, owner, isChibiPetStillMode() ? false : active),
       followCursor: async (petHandleId, opts, owner) => setPluginPetFollowCursor(petHandleId, opts, owner),
       physics: async (petHandleId, opts, owner) => setPluginPetPhysics(petHandleId, opts, owner),
       getState: async (petHandleId) => getPluginPetState(petHandleId),

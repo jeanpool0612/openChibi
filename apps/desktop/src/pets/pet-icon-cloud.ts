@@ -6,7 +6,22 @@ import type { PetStatusBadgeReaction, PetTransientDisplay } from "./pet-window-t
  * desktop notices. Wellness plugin cards and pinned HUDs continue to use the
  * standard plugin bubble renderer.
  */
-export type PetCloudIcon = "thinking" | "listening" | "attention" | "warning" | "done" | "heart" | "error" | "sleep";
+export type PetCloudIcon =
+  | "thinking"
+  | "listening"
+  | "attention"
+  | "warning"
+  | "done"
+  | "heart"
+  | "error"
+  | "sleep"
+  | "mode-normal"
+  | "mode-focus"
+  | "mode-study"
+  | "mode-game"
+  | "mode-media"
+  | "thirsty"
+  | "timer";
 
 const cloudIconLabels: Readonly<Record<PetCloudIcon, string>> = {
   thinking: "Pensando",
@@ -17,6 +32,13 @@ const cloudIconLabels: Readonly<Record<PetCloudIcon, string>> = {
   heart: "Chibi está contento",
   error: "Ha ocurrido un error — haz clic para ver detalles",
   sleep: "Durmiendo — haz clic para despertar",
+  "mode-normal": "Modo Normal",
+  "mode-focus": "Modo Concentración",
+  "mode-study": "Modo Estudio / Exámenes",
+  "mode-game": "Modo Juego",
+  "mode-media": "Modo Series / Pelis",
+  thirsty: "Chibi tiene sed — bebe un vaso de agua",
+  timer: "Temporizador",
 };
 
 const cloudGlyphSvg: Readonly<Record<PetCloudIcon, string>> = {
@@ -45,6 +67,34 @@ const cloudGlyphSvg: Readonly<Record<PetCloudIcon, string>> = {
     '<path class="cloud-zzz cloud-zzz-1" d="M -20 -6 L -6 -6 L -20 10 L -6 10" fill="none" stroke="#111111" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>'
     + '<path class="cloud-zzz cloud-zzz-2" d="M 0 -9 L 11 -9 L 0 3 L 11 3" fill="none" stroke="#111111" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>'
     + '<path class="cloud-zzz cloud-zzz-3" d="M 15 -13 L 23 -13 L 15 -4 L 23 -4" fill="none" stroke="#111111" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  "mode-normal":
+    '<circle cx="0" cy="4" r="6.5" fill="#111111"/>'
+    + '<circle cx="-10.5" cy="-5.5" r="3.4" fill="#111111"/>'
+    + '<circle cx="-3.8" cy="-10.5" r="3.4" fill="#111111"/>'
+    + '<circle cx="3.8" cy="-10.5" r="3.4" fill="#111111"/>'
+    + '<circle cx="10.5" cy="-5.5" r="3.4" fill="#111111"/>',
+  "mode-focus":
+    '<circle cx="0" cy="0" r="13" fill="none" stroke="#111111" stroke-width="3.2"/>'
+    + '<circle cx="0" cy="0" r="7.2" fill="none" stroke="#111111" stroke-width="2.8"/>'
+    + '<circle cx="0" cy="0" r="2.8" fill="#111111"/>',
+  "mode-study":
+    '<path d="M -15 -9 C -9 -11, -3 -9, 0 -6 C 3 -9, 9 -11, 15 -9 L 15 10 C 9 8, 3 10, 0 12 C -3 10, -9 8, -15 10 Z" fill="none" stroke="#111111" stroke-width="3.2" stroke-linejoin="round"/>'
+    + '<path d="M 0 -6 L 0 12" stroke="#111111" stroke-width="2.8" stroke-linecap="round"/>',
+  "mode-game":
+    '<rect x="-15.5" y="-8.5" width="31" height="17" rx="8.5" fill="none" stroke="#111111" stroke-width="3.2"/>'
+    + '<path d="M -9.5 0 L -4.5 0 M -7 -2.5 L -7 2.5" stroke="#111111" stroke-width="2.6" stroke-linecap="round"/>'
+    + '<circle cx="6.5" cy="-2" r="2" fill="#111111"/>'
+    + '<circle cx="10.5" cy="2" r="2" fill="#111111"/>',
+  "mode-media":
+    '<rect x="-15" y="-10" width="30" height="20" rx="4" fill="none" stroke="#111111" stroke-width="3.2"/>'
+    + '<path d="M -3.5 -5 L 6.5 0 L -3.5 5 Z" fill="#111111"/>',
+  thirsty:
+    '<path d="M 0 -13.5 C 7 -4, 11 1.5, 11 6.2 A 11 11 0 0 1 -11 6.2 C -11 1.5, -7 -4, 0 -13.5 Z" fill="none" stroke="#111111" stroke-width="3.4" stroke-linejoin="round"/>'
+    + '<path d="M -4.5 6.5 A 5 5 0 0 0 1 10.5" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round"/>',
+  timer:
+    '<circle cx="0" cy="2" r="11.5" fill="none" stroke="#111111" stroke-width="3.2"/>'
+    + '<path d="M -4 -12.5 L 4 -12.5 M 0 -12.5 L 0 -9.5" stroke="#111111" stroke-width="3" stroke-linecap="round"/>'
+    + '<path d="M 0 2 L 0 -4.5 M 0 2 L 5.5 5" stroke="#111111" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
 };
 
 /** Resolve which minimalist icon cloud represents a host/assistant transient display or status badge. */

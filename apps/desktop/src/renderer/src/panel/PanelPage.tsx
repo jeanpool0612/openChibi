@@ -4,7 +4,11 @@ import {
   IconAlertTriangle,
   IconArrowRight,
   IconBolt,
+  IconBook2,
   IconCpu,
+  IconDeviceGamepad2,
+  IconDeviceTv,
+  IconFocus2,
   IconHeart,
   IconHistory,
   IconMessageCircle,
@@ -18,6 +22,7 @@ import {
 
 import logoUrl from "../../../../assets/openpets-logo.webp";
 import type { GuardianSnapshot } from "../../../guardian/guardian-contract.js";
+import type { ChibiModeId, ChibiModeSnapshot } from "../../../modes/chibi-modes-contract.js";
 import type {
   ControlCenterApi,
   ControlCenterArchivedMessage,
@@ -43,6 +48,9 @@ import "./panel-page.css";
 export type PanelPageApi = Pick<
   ControlCenterApi,
   | "getPanelSummary"
+  | "getChibiMode"
+  | "setChibiMode"
+  | "setChibiModeOptions"
   | "checkServerHealthNow"
   | "setServerHealthMonitorEnabled"
   | "dismissPluginErrorNotice"
@@ -157,6 +165,8 @@ export function PanelPage({
   const [history, setHistory] = useState<readonly ControlCenterArchivedMessage[]>([]);
   const [guardian, setGuardian] = useState<GuardianSnapshot | null>(null);
   const [pluginsSnapshot, setPluginsSnapshot] = useState<ControlCenterPluginSnapshot | null>(null);
+  const [modeSnapshot, setModeSnapshot] = useState<ChibiModeSnapshot | null>(null);
+  const [switchingMode, setSwitchingMode] = useState<ChibiModeId | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -164,13 +174,14 @@ export function PanelPage({
   const loadAll = useCallback(async (isManual = false) => {
     if (isManual) setRefreshing(true);
     try {
-      const [nextSummary, nextCompanions, nextPets, nextHistory, nextGuardian, nextPlugins] = await Promise.all([
+      const [nextSummary, nextCompanions, nextPets, nextHistory, nextGuardian, nextPlugins, nextMode] = await Promise.all([
         api.getPanelSummary(),
         api.getCompanions(),
         api.getPetsState(),
         api.getConversationHistory().catch(() => [] as readonly ControlCenterArchivedMessage[]),
         api.getGuardianSnapshot().catch(() => null),
         api.getPluginsSnapshot().catch(() => null),
+        api.getChibiMode().catch(() => null),
       ]);
       setSummary(nextSummary);
       setCompanions(nextCompanions);
@@ -178,12 +189,36 @@ export function PanelPage({
       setHistory(nextHistory);
       setGuardian(nextGuardian);
       setPluginsSnapshot(nextPlugins);
+      if (nextMode) setModeSnapshot(nextMode);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoading(false);
       setRefreshing(false);
+    }
+  }, [api]);
+
+  const handleSelectMode = useCallback(async (modeId: ChibiModeId) => {
+    if (switchingMode) return;
+    setSwitchingMode(modeId);
+    try {
+      const next = await api.setChibiMode(modeId);
+      setModeSnapshot(next);
+      void loadAll(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSwitchingMode(null);
+    }
+  }, [api, loadAll, switchingMode]);
+
+  const handleToggleHidePetInQuietModes = useCallback(async (checked: boolean) => {
+    try {
+      const next = await api.setChibiModeOptions({ hidePetInQuietModes: checked });
+      setModeSnapshot(next);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     }
   }, [api]);
 
@@ -333,6 +368,71 @@ export function PanelPage({
           <img src={logoUrl} alt={primaryName} />
         </div>
       </section>
+
+      {modeSnapshot && (() => {
+        const activeDef = modeSnapshot.modes.find((m) => m.id === modeSnapshot.activeMode) ?? modeSnapshot.modes[0];
+        const renderModeIcon = (id: ChibiModeId) => {
+          switch (id) {
+            case "focus": return <IconFocus2 size={16} />;
+            case "study": return <IconBook2 size={16} />;
+            case "game": return <IconDeviceGamepad2 size={16} />;
+            case "media": return <IconDeviceTv size={16} />;
+            default: return <IconPaw size={16} />;
+          }
+        };
+        return (
+          <section className="panel-card panel-modes-card" aria-label="Modo activo de Chibi">
+            <div className="panel-card-head">
+              <div className="panel-card-title">
+                <IconBolt />
+                <span>Modo activo</span>
+              </div>
+              <span className="panel-pill ok">
+                <span className="panel-pill-dot" />
+                {activeDef?.label ?? "Normal"}
+              </span>
+            </div>
+            <div className="panel-modes-grid" role="radiogroup" aria-label="Modos de Chibi">
+              {modeSnapshot.modes.map((mode) => {
+                const isActive = mode.id === modeSnapshot.activeMode;
+                const isBusy = switchingMode === mode.id;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={isActive}
+                    disabled={Boolean(switchingMode)}
+                    className={`panel-mode-btn${isActive ? " is-active" : ""}`}
+                    onClick={() => void handleSelectMode(mode.id)}
+                  >
+                    <span className="panel-mode-btn-head">
+                      <span className="panel-mode-icon">{renderModeIcon(mode.id)}</span>
+                      <span className="panel-mode-name">{isBusy ? "Aplicando…" : mode.shortLabel}</span>
+                    </span>
+                    <span className="panel-mode-summary">{mode.summary}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {activeDef && (
+              <div className="panel-modes-foot">
+                <span className="panel-modes-desc">{activeDef.description}</span>
+                {activeDef.hidePetOptional && (
+                  <label className="panel-modes-toggle">
+                    <input
+                      type="checkbox"
+                      checked={modeSnapshot.hidePetInQuietModes}
+                      onChange={(event) => void handleToggleHidePetInQuietModes(event.target.checked)}
+                    />
+                    <span>Ocultar a {primaryName} en Juego y Series</span>
+                  </label>
+                )}
+              </div>
+            )}
+          </section>
+        );
+      })()}
 
       <section className="panel-stats-grid" aria-label="Estadísticas">
         <article className="panel-stat-card">
@@ -702,7 +802,7 @@ export function PanelPage({
 
             <div className="panel-version-foot">
               <span>VERSIÓN</span>
-              <strong>Chibi Desk v0.2.0</strong>
+              <strong>Chibi Desk v{summary?.appVersion ?? "0.3.0"}</strong>
             </div>
           </section>
         </div>

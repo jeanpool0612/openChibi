@@ -41,6 +41,7 @@ import type {
 } from "../integrations/agent-provisioning-core.js";
 import type { RemoteControlScope } from "../ipc/remote-control-protocol.js";
 import type { LanMode, LanTopologyIssue } from "../lan/lan-contract.js";
+import type { ChibiModeId, ChibiModeSnapshot } from "../modes/chibi-modes-contract.js";
 import type { PetActivitiesSnapshot } from "../pets/pet-activities-types.js";
 import type { PetAnimationCatalog } from "../pets/pet-animation-catalog-types.js";
 import type {
@@ -1799,6 +1800,18 @@ export interface ControlCenterInvokeMap {
     readonly args: readonly [id: string];
     readonly result: readonly ControlCenterPluginErrorNotice[];
   };
+  "openpets:get-chibi-mode": {
+    readonly args: readonly [];
+    readonly result: ChibiModeSnapshot;
+  };
+  "openpets:set-chibi-mode": {
+    readonly args: readonly [modeId: ChibiModeId];
+    readonly result: ChibiModeSnapshot;
+  };
+  "openpets:set-chibi-mode-options": {
+    readonly args: readonly [options: { readonly hidePetInQuietModes?: boolean }];
+    readonly result: ChibiModeSnapshot;
+  };
   "openpets:local-ai-setup-probe": {
     readonly args: readonly [];
     readonly result: LocalAiSetupProbeResult;
@@ -2194,6 +2207,9 @@ export interface ControlCenterApi {
   readonly setServerHealthMonitorEnabled: InvokeMethod<"openpets:set-server-health-monitor-enabled">;
   readonly getPluginErrorNotices: InvokeMethod<"openpets:get-plugin-error-notices">;
   readonly dismissPluginErrorNotice: InvokeMethod<"openpets:dismiss-plugin-error-notice">;
+  readonly getChibiMode: InvokeMethod<"openpets:get-chibi-mode">;
+  readonly setChibiMode: InvokeMethod<"openpets:set-chibi-mode">;
+  readonly setChibiModeOptions: InvokeMethod<"openpets:set-chibi-mode-options">;
   readonly probeLocalAiSetup: InvokeMethod<"openpets:local-ai-setup-probe">;
   readonly testLocalAiServer: InvokeMethod<"openpets:local-ai-setup-test-server">;
   readonly connectLocalAiProvider: InvokeMethod<"openpets:local-ai-setup-connect">;

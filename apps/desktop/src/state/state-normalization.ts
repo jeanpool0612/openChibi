@@ -11,6 +11,7 @@ import {
 } from "../assistant/pet-assistant-personality.js";
 import { isSupportedLocale, type LocalePreference } from "../i18n/catalog.js";
 import { allowedReactions, type OpenPetsReaction } from "../ipc/local-ipc-protocol.js";
+import { defaultChibiMode, normalizeChibiMode, normalizeModeSavedBooleanMap } from "../modes/chibi-modes-contract.js";
 import { builtInPet, legacyBuiltInPetId } from "../pets/built-in-pet.js";
 import { normalizePetActivityPreferences } from "../pets/pet-activity-policy.js";
 import { assertSafePetId } from "../pets/pet-paths.js";
@@ -249,6 +250,10 @@ export function createDefaultState(): OpenPetsStateV1 {
       voiceSilenceTimeoutMs: defaultVoiceSilenceTimeoutMs,
       voiceContinuousMode: defaultVoiceContinuousMode,
       voiceSpokenRepliesEnabled: defaultVoiceSpokenRepliesEnabled,
+      activeMode: defaultChibiMode,
+      modeHidePetInQuietModes: false,
+      modeSavedPluginStates: undefined,
+      modeSavedRoamingByCompanion: undefined,
     },
     pets: {
       installed: [builtInPet],
@@ -348,6 +353,12 @@ export function normalizePreferences(value: Partial<OpenPetsStateV1["preferences
     voiceSpokenRepliesEnabled: typeof value.voiceSpokenRepliesEnabled === "boolean"
       ? value.voiceSpokenRepliesEnabled
       : defaultState.preferences.voiceSpokenRepliesEnabled,
+    activeMode: normalizeChibiMode(value.activeMode),
+    modeHidePetInQuietModes: typeof value.modeHidePetInQuietModes === "boolean"
+      ? value.modeHidePetInQuietModes
+      : defaultState.preferences.modeHidePetInQuietModes,
+    modeSavedPluginStates: normalizeModeSavedBooleanMap(value.modeSavedPluginStates),
+    modeSavedRoamingByCompanion: normalizeModeSavedBooleanMap(value.modeSavedRoamingByCompanion),
   };
 }
 

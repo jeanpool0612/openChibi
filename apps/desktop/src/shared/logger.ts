@@ -31,7 +31,8 @@ export type LogScope =
   | "capture"
   | "voice"
   | "provider"
-  | "update";
+  | "update"
+  | "modes";
 
 type LogFields = Record<string, unknown>;
 

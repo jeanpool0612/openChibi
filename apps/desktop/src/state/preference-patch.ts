@@ -7,6 +7,7 @@
 
 import { type AppUpdateChannel, defaultAppUpdateChannel, defaultAutoUpdateApp, defaultAutoUpdatePets, defaultAutoUpdatePlugins, normalizeAppUpdateChannel, type MotionPlaybackSpeedValue, normalizeMotionPlaybackSpeed, type BubbleDurationScaleValue, type BubbleScaleValue, type BubbleTheme, normalizeBubbleDurationScale, normalizeBubbleScale, normalizeBubbleTheme, normalizeAppearanceTheme, normalizeHudScale, normalizeIdleSleepMinutes, normalizePetButtonsPosition, normalizePetButtonsSize, normalizePetScale, normalizeVoiceInputLanguage, normalizeVoiceSilenceTimeoutMs, normalizeWaitingAnimationDurationMs, type AppearanceTheme, type IdleSleepMinutesValue, type PetButtonsPosition, type PetButtonsSize, type VoiceInputLanguageValue, type VoiceSilenceTimeoutMs, type WaitingAnimationDurationMs } from "./app-state-core.js";
 import { isSupportedLocale, type LocalePreference } from "../i18n/index.js";
+import { normalizeChibiMode, type ChibiModeId } from "../modes/chibi-modes-contract.js";
 import { validatePetAssistantPersonalityPatch, type PetAssistantPersonalityPatch } from "../assistant/pet-assistant-personality.js";
 import { validateGlobalShortcut } from "../app/global-shortcut-service.js";
 
@@ -50,6 +51,8 @@ export type PreferencePatch = {
   voiceSilenceTimeoutMs?: VoiceSilenceTimeoutMs;
   voiceContinuousMode?: boolean;
   voiceSpokenRepliesEnabled?: boolean;
+  activeMode?: ChibiModeId;
+  modeHidePetInQuietModes?: boolean;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -283,6 +286,21 @@ export function validatePreferencePatch(value: unknown): PreferencePatch {
       throw new Error("Invalid voice-spoken-replies-enabled value.");
     }
     patch.voiceSpokenRepliesEnabled = value.voiceSpokenRepliesEnabled;
+  }
+
+  if ("activeMode" in value) {
+    const mode = normalizeChibiMode(value.activeMode);
+    if (mode !== value.activeMode) {
+      throw new Error("Invalid active-mode value.");
+    }
+    patch.activeMode = mode;
+  }
+
+  if ("modeHidePetInQuietModes" in value) {
+    if (typeof value.modeHidePetInQuietModes !== "boolean") {
+      throw new Error("Invalid mode-hide-pet-in-quiet-modes value.");
+    }
+    patch.modeHidePetInQuietModes = value.modeHidePetInQuietModes;
   }
 
   return patch;

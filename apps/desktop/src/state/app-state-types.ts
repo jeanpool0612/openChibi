@@ -4,6 +4,7 @@ import type {
 } from "../assistant/pet-assistant-personality.js";
 import type { LocalePreference } from "../i18n/catalog.js";
 import type { OpenPetsReaction } from "../ipc/local-ipc-protocol.js";
+import type { ChibiModeId } from "../modes/chibi-modes-contract.js";
 import type { DefaultPetPosition } from "../pets/default-pet-position-state.js";
 import type {
   AppUpdateChannel,
@@ -204,6 +205,14 @@ export interface OpenPetsStateV1 {
     readonly voiceContinuousMode: boolean;
     /** Optional spoken replies via Windows System voice (off by default). */
     readonly voiceSpokenRepliesEnabled: boolean;
+    /** Active Chibi Desk operating mode (normal, focus, study, game, media). */
+    readonly activeMode: ChibiModeId;
+    /** Optional setting to hide Chibi completely during Juego / Series modes (off by default). */
+    readonly modeHidePetInQuietModes: boolean;
+    /** Snapshot of user plugin enabled states captured before leaving normal mode. */
+    readonly modeSavedPluginStates?: Readonly<Record<string, boolean>>;
+    /** Snapshot of companion roamingEnabled flags captured before entering a pet-still mode. */
+    readonly modeSavedRoamingByCompanion?: Readonly<Record<string, boolean>>;
   };
   readonly pets: {
     readonly installed: readonly InstalledPetState[];

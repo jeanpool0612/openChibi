@@ -1,4 +1,5 @@
 import { getAppStateSnapshot } from "../state/state-store.js";
+import { isChibiPetStillMode } from "../modes/chibi-mode-gate.js";
 import { recordOpenPetsActivity } from "../state/activity-counters-state.js";
 import { applyExternalPetMoveBy, applyExternalPetMoveToHome, applyExternalPetSay, applyExternalPetWander, type PetMoveOptions, type PetWanderOptions } from "../pets/companion-carriers.js";
 import { debug } from "../shared/logger.js";
@@ -15,8 +16,14 @@ export const defaultPluginPetApi: PluginPetApi = {
     applyExternalPetSay(message);
     recordPluginPetActivity({ kind: "say" });
   },
-  moveBy(options) { applyExternalPetMoveBy(options); },
-  wander(options) { applyExternalPetWander(options); },
+  moveBy(options) {
+    if (isChibiPetStillMode()) return;
+    applyExternalPetMoveBy(options);
+  },
+  wander(options) {
+    if (isChibiPetStillMode()) return;
+    applyExternalPetWander(options);
+  },
   moveToHome() { applyExternalPetMoveToHome(); },
 };
 

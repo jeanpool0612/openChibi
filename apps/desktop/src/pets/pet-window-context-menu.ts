@@ -7,6 +7,8 @@ import {
 } from "electron";
 
 import { getAppStateSnapshot } from "../state/state-store.js";
+import { CHIBI_MODES, CHIBI_MODES_LIST } from "../modes/chibi-modes-contract.js";
+import { requestChibiModeChange } from "../modes/chibi-mode-gate.js";
 import { getCompanionSnapshot, updateCompanion } from "../state/companions-state.js";
 import { getHudScaleForPetScale, petScaleOptions, type PetScaleValue } from "../state/app-state-core.js";
 import { isPetFlippedHorizontally, togglePetHorizontalFlip, updatePreferences } from "../state/preferences-state.js";
@@ -312,7 +314,27 @@ export async function buildPetContextMenuTemplate(
     buildAppLauncherMenuItem(icons.apps, icons.settings),
   ]);
 
+  const activeModeId = getAppStateSnapshot().preferences.activeMode;
+  const activeModeDef = CHIBI_MODES[activeModeId];
+  const modeMenuItem: Electron.MenuItemConstructorOptions = {
+    label: `Modo: ${activeModeDef.label}`,
+    ...itemIcon("sparkles"),
+    submenu: CHIBI_MODES_LIST.map((mode) => ({
+      label: `${mode.label} — ${mode.summary}`,
+      type: "checkbox",
+      checked: mode.id === activeModeId,
+      click: () => {
+        void requestChibiModeChange(mode.id, { source: "pet-menu" }).catch((error) => {
+          logError("modes", "pet menu mode switch failed", error instanceof Error ? error : { error });
+        });
+      },
+    })),
+  };
+
   const template: Electron.MenuItemConstructorOptions[] = [];
+
+  // 0. Chibi Desk operating mode switcher.
+  template.push(modeMenuItem, { type: "separator" });
 
   // 1. Live / in-the-moment controls (borrowed session, active fetch, active plugin controls).
   const activePetControls: Electron.MenuItemConstructorOptions[] = [

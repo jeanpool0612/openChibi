@@ -1,6 +1,8 @@
 import { Menu, Tray, type MenuItemConstructorOptions } from "electron";
 
 import { getAppStateSnapshot } from "../state/state-store.js";
+import { CHIBI_MODES, CHIBI_MODES_LIST } from "../modes/chibi-modes-contract.js";
+import { requestChibiModeChange } from "../modes/chibi-mode-gate.js";
 import { getCompanionSnapshot } from "../state/companions-state.js";
 import { createTrayIcon } from "./assets.js";
 import { hideDefaultPet, isDefaultPetVisible, setDefaultPetPaused, showDefaultPet } from "../pets/companion-carriers.js";
@@ -122,12 +124,30 @@ function applyTrayMenu(
     : [];
 
   const petVisible = isDefaultPetVisible();
+  const activeMode = state.preferences.activeMode;
+  const activeModeLabel = CHIBI_MODES[activeMode].label;
+  const modeSubmenuItem: MenuItemConstructorOptions = {
+    label: `Modo: ${activeModeLabel}`,
+    ...iconFor("controlCenter"),
+    submenu: CHIBI_MODES_LIST.map((mode) => ({
+      label: mode.label,
+      type: "checkbox",
+      checked: mode.id === activeMode,
+      click: () => {
+        void requestChibiModeChange(mode.id, { source: "tray-menu" }).catch((error: unknown) => {
+          warn("tray", "mode switch failed", { reason: error instanceof Error ? error.message : String(error) });
+        });
+      },
+    })),
+  };
   const menu = Menu.buildFromTemplate([
     {
       label: "Chibi Desk · Chibi Games",
       enabled: false,
     },
     ...createUpdateMenuItems(icons?.download),
+    { type: "separator" },
+    modeSubmenuItem,
     { type: "separator" },
     ...talkItems,
     ...createVoiceMenuItems(getPluginVoiceOperation()),

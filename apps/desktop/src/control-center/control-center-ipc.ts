@@ -24,6 +24,11 @@ import {
 import { getAgentSetupSnapshot, runAgentSetupAction, updateAgentSetupCommandPaths } from "../integrations/agent-setup.js";
 import { getRemoteControlService } from "../ipc/remote-control-service.js";
 import { getLanStatusSnapshot, isDefaultPetAwayForLan } from "../lan/lan-controller.js";
+import {
+  getChibiModeSnapshot,
+  setChibiMode,
+  setChibiModeHidePetInQuietModes,
+} from "../modes/chibi-mode-service.js";
 import { getCatalogInsightsSummary, recordCatalogPetView, setCatalogPetDeviceHeart } from "../pets/pet-catalog-insights.js";
 import { getCatalogPageUiState, getCatalogSearchUiState, getCatalogUiState, getMotionCatalogUiState } from "../pets/catalog.js";
 import { primaryCompanionSelection, reconcileAfterCompanionMutation } from "../pets/companion-mutations.js";
@@ -909,6 +914,14 @@ export function installInternalUiHandlers(): void {
       broadcastPluginRecordsRefresh();
       broadcastDashboardRefresh();
       return remaining;
+    },
+    getChibiMode: getChibiModeSnapshot,
+    setChibiMode: (modeId) => setChibiMode(modeId, { source: "control-center" }),
+    setChibiModeOptions: (patch) => {
+      if (patch.hidePetInQuietModes !== undefined) {
+        return setChibiModeHidePetInQuietModes(patch.hidePetInQuietModes);
+      }
+      return getChibiModeSnapshot();
     },
   });
 
