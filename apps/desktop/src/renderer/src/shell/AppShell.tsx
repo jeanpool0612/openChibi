@@ -1,9 +1,9 @@
 import React from "react";
 import { useI18n } from "../i18n.js";
-import { IconArrowUpCircle, IconFlame, IconLayoutDashboard, IconMessageHeart, IconPaw, IconPuzzle, IconSettings, IconShieldCheck, IconShoppingBag, IconSparkles, IconTerminal2, IconUsers, IconWand } from "@tabler/icons-react";
+import { IconArrowUpCircle, IconClipboardList, IconFlame, IconLayoutDashboard, IconMessageHeart, IconPaw, IconPuzzle, IconSettings, IconShieldCheck, IconShoppingBag, IconSparkles, IconTerminal2, IconUsers, IconWand } from "@tabler/icons-react";
 
 /** Sidebar destinations. "get-pets" is renderer-only; the rest match host route targets. */
-export type ShellRoute = "dashboard" | "pets" | "feed" | "get-pets" | "plugins" | "assistant" | "guardian" | "ai-setup" | "integrations" | "teams" | "feedback" | "settings";
+export type ShellRoute = "dashboard" | "pets" | "feed" | "get-pets" | "plugins" | "assistant" | "guardian" | "clipboard" | "ai-setup" | "integrations" | "teams" | "feedback" | "settings";
 
 type NavItem = {
   readonly id: ShellRoute;
@@ -20,6 +20,7 @@ const primaryNav: readonly NavItem[] = [
   { id: "plugins", labelKey: "cc.nav.plugins", icon: <IconPuzzle /> },
   { id: "assistant", labelKey: "cc.nav.assistant", icon: <IconSparkles /> },
   { id: "guardian", labelKey: "cc.nav.guardian", icon: <IconShieldCheck /> },
+  { id: "clipboard", labelKey: "cc.nav.clipboard", icon: <IconClipboardList /> },
 ];
 
 const secondaryNav: readonly NavItem[] = [

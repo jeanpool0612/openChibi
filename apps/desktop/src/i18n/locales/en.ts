@@ -423,6 +423,7 @@ export const en = {
   "cc.nav.plugins": "Plugins",
   "cc.nav.assistant": "Assistant",
   "cc.nav.guardian": "PC Guardian",
+  "cc.nav.clipboard": "Clipboard",
   "cc.nav.aiSetup": "AI Setup",
   "cc.nav.agents": "Agents",
   "cc.nav.teams": "Teams",

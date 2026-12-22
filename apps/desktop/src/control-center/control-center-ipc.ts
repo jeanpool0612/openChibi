@@ -116,6 +116,8 @@ import { installControlCenterAnnouncementsIpcHandlers } from "./control-center-a
 import { installControlCenterAppLauncherIpcHandlers } from "./control-center-app-launcher-ipc.js";
 import { installControlCenterCompanionsIpcHandlers } from "./control-center-companions-ipc.js";
 import { installControlCenterFeedIpcHandlers, type ControlCenterFeedIpcController } from "./control-center-feed-ipc.js";
+import { getClipboardHistoryService } from "../clipboard/clipboard-history-service.js";
+import { installControlCenterClipboardIpcHandlers } from "./control-center-clipboard-ipc.js";
 import { getPcGuardianService } from "../guardian/guardian-runtime.js";
 import { LocalAiSetupService } from "../local-ai-setup/local-ai-setup-service.js";
 import { installControlCenterGuardianIpcHandlers } from "./control-center-guardian-ipc.js";
@@ -955,6 +957,11 @@ export function installInternalUiHandlers(): void {
     revealPath: (filePath) => {
       shell.showItemInFolder(filePath);
     },
+  });
+
+  installControlCenterClipboardIpcHandlers({
+    registerHandle,
+    getService: getClipboardHistoryService,
   });
 
   installControlCenterUpdatesIpcHandlers({

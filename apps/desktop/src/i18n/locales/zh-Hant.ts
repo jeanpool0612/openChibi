@@ -393,6 +393,7 @@ export const zhHant: Messages = {
   "cc.nav.plugins": "外掛",
   "cc.nav.assistant": "助理",
   "cc.nav.guardian": "電腦衛士",
+  "cc.nav.clipboard": "剪貼簿",
   "cc.nav.aiSetup": "AI 設定",
   "cc.nav.agents": "代理",
   "cc.nav.teams": "Teams",

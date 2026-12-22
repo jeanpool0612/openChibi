@@ -8,6 +8,7 @@ import type {
   ControlCenterEventMap,
 } from "../ipc/control-center-ipc-contract.js";
 import type { AgentProvisioningActivityItem } from "../integrations/agent-provisioning-service.js";
+import type { ClipboardHistorySnapshot } from "../clipboard/clipboard-history-contract.js";
 import type { GuardianSnapshot } from "../guardian/guardian-contract.js";
 import type { LocalAiSetupProgress } from "../local-ai-setup/local-ai-setup-contract.js";
 import type { LocalWhisperProgress } from "../voice/local-whisper-contract.js";
@@ -451,4 +452,9 @@ export function broadcastLocalAiSetupProgress(progress: LocalAiSetupProgress): v
 /** Push live Local Whisper installation progress to Control Center while open. */
 export function broadcastLocalWhisperProgress(progress: LocalWhisperProgress): void {
   sendControlCenterEvent("openpets:local-whisper-progress", progress);
+}
+
+/** Push live Clipboard History snapshots to Control Center while open. */
+export function broadcastClipboardSnapshot(snapshot: ClipboardHistorySnapshot): void {
+  sendControlCenterEvent("openpets:clipboard-snapshot-changed", snapshot);
 }

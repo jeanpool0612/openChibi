@@ -7,6 +7,7 @@ import {
 } from "electron";
 
 import { getAppStateSnapshot } from "../state/state-store.js";
+import { getClipboardHistoryService } from "../clipboard/clipboard-history-service.js";
 import { CHIBI_MODES, CHIBI_MODES_LIST } from "../modes/chibi-modes-contract.js";
 import { requestChibiModeChange } from "../modes/chibi-mode-gate.js";
 import { getCompanionSnapshot, updateCompanion } from "../state/companions-state.js";
@@ -331,10 +332,12 @@ export async function buildPetContextMenuTemplate(
     })),
   };
 
+  const clipboardMenuItem = buildClipboardMenuItem(icons.apps);
+
   const template: Electron.MenuItemConstructorOptions[] = [];
 
-  // 0. Chibi Desk operating mode switcher.
-  template.push(modeMenuItem, { type: "separator" });
+  // 0. Chibi Desk operating mode switcher & clipboard history.
+  template.push(modeMenuItem, ...(clipboardMenuItem ? [clipboardMenuItem] : []), { type: "separator" });
 
   // 1. Live / in-the-moment controls (borrowed session, active fetch, active plugin controls).
   const activePetControls: Electron.MenuItemConstructorOptions[] = [
@@ -528,7 +531,67 @@ function buildWanderMenuItem(
   };
 }
 
-function openControlCenterRoute(route: "pets" | "plugins" | "settings"): void {
+function escapeMenuLabel(text: string): string {
+  return text.replace(/&/g, "&&");
+}
+
+function buildClipboardMenuItem(
+  icon: Electron.NativeImage | undefined,
+): Electron.MenuItemConstructorOptions | null {
+  const service = getClipboardHistoryService();
+  if (!service) return null;
+  const snapshot = service.getSnapshot();
+  const submenu: Electron.MenuItemConstructorOptions[] = [];
+  if (snapshot.items.length === 0) {
+    submenu.push({
+      label: snapshot.paused ? "Historial pausado (vacío)" : "Sin elementos copiados todavía",
+      enabled: false,
+    });
+  } else {
+    snapshot.items.forEach((entry, index) => {
+      const shortPreview = entry.preview.length > 52 ? `${entry.preview.slice(0, 51)}…` : entry.preview;
+      submenu.push({
+        label: escapeMenuLabel(`${index + 1}. ${shortPreview}`),
+        click: () => {
+          service.copyItem(entry.id);
+        },
+      });
+    });
+  }
+  submenu.push(
+    { type: "separator" },
+    {
+      label: snapshot.paused ? "Reanudar historial" : "Pausar historial",
+      click: () => {
+        service.setPaused(!snapshot.paused);
+      },
+    },
+    {
+      label: "Borrar historial",
+      enabled: snapshot.items.length > 0,
+      click: () => {
+        service.clearHistory();
+      },
+    },
+    { type: "separator" },
+    {
+      label: "Abrir pestaña Portapapeles…",
+      click: () => {
+        openControlCenterRoute("clipboard");
+      },
+    },
+  );
+  const badge = snapshot.paused
+    ? "pausado"
+    : `${snapshot.items.length}`;
+  return {
+    label: `Portapapeles (${badge})`,
+    ...(icon ? { icon } : {}),
+    submenu,
+  };
+}
+
+function openControlCenterRoute(route: "pets" | "plugins" | "settings" | "clipboard"): void {
   requestOpenControlCenterRoute(route);
 }
 

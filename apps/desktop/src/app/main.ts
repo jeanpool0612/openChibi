@@ -1,4 +1,4 @@
-import { app, dialog, globalShortcut, powerMonitor, protocol, screen, shell, type Display } from "electron";
+import { app, clipboard, dialog, globalShortcut, powerMonitor, protocol, screen, shell, type Display } from "electron";
 import { builtInPet, bundledOptionalPets } from "../pets/built-in-pet.js";
 import { existsSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
@@ -66,12 +66,17 @@ import { getCompanionCarrierWindowForPetId } from "../pets/companion-carriers.js
 import { createDeferredPetRefreshQueue } from "../updates/pet-update-policy.js";
 import { getUpdateCoordinator } from "../updates/update-coordinator.js";
 import {
+  initializeClipboardHistoryService,
+  stopClipboardHistoryService,
+} from "../clipboard/clipboard-history-service.js";
+import {
   createGuardianHostCapabilities,
   initializePcGuardianService,
   stopPcGuardianService,
 } from "../guardian/guardian-runtime.js";
 import { TextModelClient } from "../providers/text-model-client.js";
 import {
+  broadcastClipboardSnapshot,
   broadcastDashboardRefresh,
   broadcastGuardianSnapshot,
   broadcastManagerCheckInsRefresh,
@@ -669,8 +674,17 @@ if (!gotSingleInstanceLock) {
       },
       onSnapshotChanged: (snapshot) => broadcastGuardianSnapshot(snapshot),
     });
+    initializeClipboardHistoryService({
+      userDataPath: app.getPath("userData"),
+      clipboard: {
+        readText: () => clipboard.readText(),
+        writeText: (text) => clipboard.writeText(text),
+      },
+      onSnapshotChanged: (snapshot) => broadcastClipboardSnapshot(snapshot),
+    });
     app.once("before-quit", () => {
       stopPcGuardianService();
+      stopClipboardHistoryService();
     });
     let devPluginWatcher: ReturnType<typeof startDevPluginWatcher> | undefined;
     let pluginServiceRef: ReturnType<typeof initializePluginService> | undefined;

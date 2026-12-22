@@ -17,6 +17,7 @@ const CompanionsPage = lazy(() => import("../pets/CompanionsPage.js").then((m) =
 const GetPetsPage = lazy(() => import("../pets/GetPetsPage.js").then((m) => ({ default: m.GetPetsPage })));
 const AssistantPage = lazy(() => import("../assistant/AssistantPage.js").then((m) => ({ default: m.AssistantPage })));
 const GuardianPage = lazy(() => import("../guardian/GuardianPage.js").then((m) => ({ default: m.GuardianPage })));
+const ClipboardPage = lazy(() => import("../clipboard/ClipboardPage.js").then((m) => ({ default: m.ClipboardPage })));
 const SettingsPage = lazy(() => import("../settings/SettingsPage.js").then((m) => ({ default: m.SettingsPage })));
 const PluginsPage = lazy(() => import("../plugins/PluginsPage.js").then((m) => ({ default: m.PluginsPage })));
 const AiSetupPage = lazy(() => import("../ai-setup/AiSetupPage.js").then((m) => ({ default: m.AiSetupPage })));
@@ -186,6 +187,9 @@ export function ControlCenterRoutes(options: {
     }
     if (router.currentRoute === "guardian") {
       return <GuardianPage api={api} />;
+    }
+    if (router.currentRoute === "clipboard") {
+      return <ClipboardPage api={api} />;
     }
     if (router.currentRoute === "settings") {
       return (

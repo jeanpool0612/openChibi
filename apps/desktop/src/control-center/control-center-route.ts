@@ -4,6 +4,7 @@ export type ControlCenterRoute =
   | "feed"
   | "assistant"
   | "guardian"
+  | "clipboard"
   | "settings"
   | "plugins"
   | "ai-setup"
@@ -47,6 +48,7 @@ const controlCenterRoutes = new Set<ControlCenterRoute>([
   "feed",
   "assistant",
   "guardian",
+  "clipboard",
   "settings",
   "plugins",
   "ai-setup",

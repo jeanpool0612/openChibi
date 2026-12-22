@@ -393,6 +393,7 @@ export const ja: Messages = {
   "cc.nav.plugins": "プラグイン",
   "cc.nav.assistant": "アシスタント",
   "cc.nav.guardian": "PC ガーディアン",
+  "cc.nav.clipboard": "クリップボード",
   "cc.nav.aiSetup": "AI セットアップ",
   "cc.nav.agents": "エージェント",
   "cc.nav.teams": "Teams",

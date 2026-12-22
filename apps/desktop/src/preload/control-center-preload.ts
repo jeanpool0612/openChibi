@@ -265,6 +265,12 @@ const api: ControlCenterApi = {
   pickGuardianFolder: () => invoke("openpets:guardian-pick-folder"),
   revealGuardianPath: (filePath) => invoke("openpets:guardian-reveal-path", filePath),
   onGuardianSnapshotChanged: (callback) => subscribe("openpets:guardian-snapshot-changed", callback),
+  getClipboardSnapshot: () => invoke("openpets:clipboard-get-snapshot"),
+  copyClipboardItem: (id) => invoke("openpets:clipboard-copy-item", id),
+  deleteClipboardItem: (id) => invoke("openpets:clipboard-delete-item", id),
+  setClipboardPaused: (paused) => invoke("openpets:clipboard-set-paused", paused),
+  clearClipboardHistory: () => invoke("openpets:clipboard-clear"),
+  onClipboardSnapshotChanged: (callback) => subscribe("openpets:clipboard-snapshot-changed", callback),
 };
 
 contextBridge.exposeInMainWorld("openPetsControlCenter", api);

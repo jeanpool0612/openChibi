@@ -393,6 +393,7 @@ export const ptBR: Messages = {
   "cc.nav.plugins": "Plugins",
   "cc.nav.assistant": "Assistente",
   "cc.nav.guardian": "Guardião do PC",
+  "cc.nav.clipboard": "Área de transferência",
   "cc.nav.aiSetup": "Configuração com IA",
   "cc.nav.agents": "Agentes",
   "cc.nav.teams": "Teams",

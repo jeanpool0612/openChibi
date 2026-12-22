@@ -393,6 +393,7 @@ export const fr: Messages = {
   "cc.nav.plugins": "Plugins",
   "cc.nav.assistant": "Assistant",
   "cc.nav.guardian": "Gardien du PC",
+  "cc.nav.clipboard": "Presse-papiers",
   "cc.nav.aiSetup": "Configuration IA",
   "cc.nav.agents": "Agents",
   "cc.nav.teams": "Équipes",

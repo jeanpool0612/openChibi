@@ -16,6 +16,7 @@ import type {
   PetAssistantPersonalityPatch,
 } from "../assistant/pet-assistant-personality.js";
 import type { ControlCenterRouteTarget } from "../control-center/control-center-route.js";
+import type { ClipboardHistorySnapshot } from "../clipboard/clipboard-history-contract.js";
 import type {
   GuardianExplainRequest,
   GuardianExplainResult,
@@ -1936,6 +1937,26 @@ export interface ControlCenterInvokeMap {
     readonly args: readonly [];
     readonly result: LocalWhisperProbeResult;
   };
+  "openpets:clipboard-get-snapshot": {
+    readonly args: readonly [];
+    readonly result: ClipboardHistorySnapshot;
+  };
+  "openpets:clipboard-copy-item": {
+    readonly args: readonly [id: string];
+    readonly result: ClipboardHistorySnapshot;
+  };
+  "openpets:clipboard-delete-item": {
+    readonly args: readonly [id: string];
+    readonly result: ClipboardHistorySnapshot;
+  };
+  "openpets:clipboard-set-paused": {
+    readonly args: readonly [paused: boolean];
+    readonly result: ClipboardHistorySnapshot;
+  };
+  "openpets:clipboard-clear": {
+    readonly args: readonly [];
+    readonly result: ClipboardHistorySnapshot;
+  };
 }
 
 export type ControlCenterInvokeChannel = keyof ControlCenterInvokeMap;
@@ -1963,6 +1984,7 @@ export interface ControlCenterEventMap {
   "openpets:guardian-snapshot-changed": readonly [snapshot: GuardianSnapshot];
   "openpets:local-ai-setup-progress": readonly [progress: LocalAiSetupProgress];
   "openpets:local-whisper-progress": readonly [progress: LocalWhisperProgress];
+  "openpets:clipboard-snapshot-changed": readonly [snapshot: ClipboardHistorySnapshot];
 }
 
 export type ControlCenterEventChannel = keyof ControlCenterEventMap;
@@ -2250,4 +2272,10 @@ export interface ControlCenterApi {
   readonly pickGuardianFolder: InvokeMethod<"openpets:guardian-pick-folder">;
   readonly revealGuardianPath: InvokeMethod<"openpets:guardian-reveal-path">;
   readonly onGuardianSnapshotChanged: EventSubscriber<"openpets:guardian-snapshot-changed">;
+  readonly getClipboardSnapshot: InvokeMethod<"openpets:clipboard-get-snapshot">;
+  readonly copyClipboardItem: InvokeMethod<"openpets:clipboard-copy-item">;
+  readonly deleteClipboardItem: InvokeMethod<"openpets:clipboard-delete-item">;
+  readonly setClipboardPaused: InvokeMethod<"openpets:clipboard-set-paused">;
+  readonly clearClipboardHistory: InvokeMethod<"openpets:clipboard-clear">;
+  readonly onClipboardSnapshotChanged: EventSubscriber<"openpets:clipboard-snapshot-changed">;
 }

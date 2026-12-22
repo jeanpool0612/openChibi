@@ -393,6 +393,7 @@ export const ru: Messages = {
   "cc.nav.plugins": "Плагины",
   "cc.nav.assistant": "Ассистент",
   "cc.nav.guardian": "Страж ПК",
+  "cc.nav.clipboard": "Буфер обмена",
   "cc.nav.aiSetup": "Настройка ИИ",
   "cc.nav.agents": "Агенты",
   "cc.nav.teams": "Команды",
