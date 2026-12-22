@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
+import { isWaylandSession } from "../../src/clipboard/clipboard-history-service.js";
 import { getForbiddenPathReason } from "../../src/guardian/guardian-safety.js";
 import {
   parseDesktopAutostartEntry,
@@ -94,5 +95,20 @@ describe("Linux & macOS platform support (Fase 5)", () => {
     assert.ok(getForbiddenPathReason("/usr/bin/bash"));
     assert.ok(getForbiddenPathReason("/home/user/.config/chibi"));
     assert.ok(getForbiddenPathReason("/home/user/.ssh/id_ed25519"));
+  });
+
+  it("disables wl-paste Wayland fallback when Electron runs on X11 / WSLg", () => {
+    assert.equal(
+      isWaylandSession("linux", { WAYLAND_DISPLAY: "wayland-0", DISPLAY: ":0" }, ["--ozone-platform=x11"]),
+      false,
+    );
+    assert.equal(
+      isWaylandSession("linux", { WAYLAND_DISPLAY: "wayland-0", DISPLAY: ":0" }, []),
+      false,
+    );
+    assert.equal(
+      isWaylandSession("linux", { XDG_SESSION_TYPE: "wayland", WAYLAND_DISPLAY: "wayland-0" }, []),
+      true,
+    );
   });
 });

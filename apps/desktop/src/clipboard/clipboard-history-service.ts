@@ -19,9 +19,15 @@ const execFileAsync = promisify(execFile);
 export function isWaylandSession(
   platform: NodeJS.Platform = process.platform,
   env: NodeJS.ProcessEnv = process.env,
+  argv: readonly string[] = process.argv,
 ): boolean {
   if (platform !== "linux") return false;
-  return (env.XDG_SESSION_TYPE ?? "").toLowerCase() === "wayland" || Boolean(env.WAYLAND_DISPLAY?.trim());
+  // When Electron is explicitly running on X11 (including WSLg / XWayland fallback),
+  // electron.clipboard.readText() works natively without wl-paste (which can flicker focus).
+  if (argv.some((arg) => arg === "--ozone-platform=x11")) return false;
+  if (argv.some((arg) => arg === "--ozone-platform=wayland")) return true;
+  return (env.XDG_SESSION_TYPE ?? "").toLowerCase() === "wayland"
+    || (Boolean(env.WAYLAND_DISPLAY?.trim()) && !env.DISPLAY?.trim());
 }
 
 export type ClipboardAdapter = {
