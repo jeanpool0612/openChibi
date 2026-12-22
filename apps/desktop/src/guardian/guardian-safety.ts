@@ -183,21 +183,22 @@ export function getForbiddenPathReason(
   if (!filePath || filePath.trim() === "") return "Ruta vacía.";
   const normalized = normalizeComparablePath(filePath);
 
-  // Never allow drive roots themselves (e.g. C:\ or D:\)
-  if (/^[a-z]:$/.test(normalized) || normalized === "/") {
+  // Never allow drive roots themselves (e.g. C:\ or D:\ or /)
+  const rawForward = filePath.trim().replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+  if (/^[a-z]:$/.test(normalized) || /^[a-z]:$/.test(rawForward) || normalized === "/" || rawForward === "") {
     return "No se permite operar sobre la raíz del disco.";
   }
 
-  // System drive root folders on any Windows drive letter
+  // System drive root folders on any Windows drive letter (works on both Windows and POSIX hosts)
   const withoutDrive = normalized.replace(/^[a-z]:/, "c:");
+  const rawWithoutDrive = rawForward.replace(/^[a-z]:/, "c:");
   for (const prefix of FORBIDDEN_WINDOWS_ROOT_PREFIXES) {
-    if (isInsidePath(withoutDrive, prefix)) {
+    if (isInsidePath(withoutDrive, prefix) || isInsidePath(rawWithoutDrive, prefix)) {
       return "Carpeta protegida del sistema Windows.";
     }
   }
 
   // System folders on Linux and macOS (check raw path too when running tests cross-platform)
-  const rawForward = filePath.trim().replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
   for (const prefix of FORBIDDEN_POSIX_ROOT_PREFIXES) {
     if (isInsidePath(normalized, prefix) || isInsidePath(rawForward, prefix)) {
       return "Carpeta protegida del sistema.";
