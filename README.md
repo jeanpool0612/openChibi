@@ -5,13 +5,15 @@
 <h1 align="center">Chibi Desk</h1>
 
 <p align="center">
-  <strong>Compañero de escritorio con IA local, voz sin nube y Guardián del PC para Windows 11.</strong><br />
+  <strong>Compañero de escritorio con IA local, voz sin nube, 5 modos de trabajo/ocio y Guardián del PC para Windows, Linux y macOS.</strong><br />
   <sub>Desarrollado por <strong>Chibi Games</strong> (Jeanpool Figueroa) · Basado en <a href="https://github.com/OpenPetsHQ/openpets">OpenPets</a> (licencia MIT)</sub>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Windows-11-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Windows 11" />
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-v0.2.0-4f46e5?style=flat-square" alt="Versión v0.2.0" />
+  <img src="https://img.shields.io/badge/Ubuntu-Linux-E95420?style=flat-square&logo=ubuntu&logoColor=white" alt="Ubuntu Linux" />
+  <img src="https://img.shields.io/badge/macOS-Apple%20Silicon%20%2F%20Intel-000000?style=flat-square&logo=apple&logoColor=white" alt="macOS" />
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-v0.3.0-4f46e5?style=flat-square" alt="Versión v0.3.0" />
   <img src="https://img.shields.io/badge/Licencia-MIT-10b981?style=flat-square" alt="Licencia MIT" />
   <img src="https://img.shields.io/badge/IA%20y%20Voz-100%25%20Local-111827?style=flat-square" alt="IA y voz 100 % local" />
 </p>
@@ -20,18 +22,20 @@
 
 ## ¿Qué es Chibi Desk?
 
-**Chibi Desk** es una aplicación de escritorio para Windows 11 que coloca a **Chibi**, un gato negro minimalista animado, sobre tu escritorio. Combina una mascota interactiva en español, un **asistente de IA local** (por texto o por voz con Whisper), un **Guardián del PC** para mantener el equipo limpio de forma segura y el ecosistema de **plugins de bienestar** de OpenPets v5.
+**Chibi Desk** es una aplicación de escritorio multiplataforma (**Windows 11, Ubuntu Linux y macOS**) que coloca a **Chibi**, un gato negro minimalista animado, sobre tu escritorio. Combina una mascota interactiva en español, **5 modos de trabajo y ocio**, bienestar unificado con hidratación y temporizador Pomodoro, **historial del portapapeles**, un **asistente de IA local** (por texto o por voz con Whisper) y un **Guardián del PC** para mantener el equipo limpio de forma segura.
 
-### Novedades destacadas de la v0.2.0
+### Novedades destacadas de la v0.3.0
 
-- **Personalidad y textos 100 % en español:** Chibi se presenta con su propio nombre y responde por defecto en español de España desde el primer arranque.
-- **Chibi se va a dormir cuando no usas el PC:** tras el tiempo de inactividad real del sistema (30 min por defecto, configurable entre 10 / 15 / 30 / 60 min o nunca), aparece su camita junto a Chibi, se acurruca con su nubecita **`Zzz`** y se despierta estirándose al mover el ratón, escribir o recibir un aviso.
-- **Hablarle a Chibi por voz (100 % local):** reconocimiento de voz sin nube con **`whisper.cpp`** (modelos `small` o `base`, aceleración GPU NVIDIA o CPU, sin instalar Python), botón de micrófono sobre la mascota y en el chat, borrador editable antes de enviar y respuesta hablada opcional con la voz de Windows.
-- **Versión portable para USB:** nuevo ejecutable `Chibi-Desk-0.2.0-win-x64-portable.exe` que guarda su configuración en la carpeta `data\` junto al `.exe`, sin registro de inicio automático y con aviso sobre el cifrado por equipo de las claves API.
-- **Acceso a tu IA fuera de casa con Tailscale:** el asistente de configuración detecta Tailscale instalado y te ofrece conectar con la IP `100.x.x.x` de tu servidor en un clic.
-- **Monitor «Estado del servidor» (`/health`) y errores claros:** comprueba periódicamente si tu servidor de IA responde de verdad; si cae muestra una nubecita `⚠` y al recuperarse `✓`. Los errores de plugins aparecen como nubecita `✕` con explicación clara en español.
-- **Actualizaciones desde la app:** comprobación automática contra GitHub Releases de `jeanpool0612/openChibi`, descarga en segundo plano con verificación **SHA-512** (`latest.yml` + `.blockmap`) e instalación silenciosa con reinicio automático.
-- **Estabilidad en Windows:** corregidas las desapariciones espontáneas de la mascota (mantenimiento de `alwaysOnTop`, recuperación ante caídas de renderizado/GPU y registro de diagnóstico activable en Configuración).
+- **Sistema de 5 modos (Normal, Concentración, Estudio, Juego y Series/Pelis):** cambia de modo desde el **Panel**, la bandeja o el clic derecho sobre Chibi; activa/desactiva automáticamente los plugins adecuados, silencia avisos no urgentes, deja a Chibi quieto (u oculto) en Juego y Series, y muestra el modo con su nubecita sin texto.
+- **Bienestar y agua unificados (con Chibi):** Mascota virtual y Recordatorio de agua fusionados en un solo plugin con 4 barras (**Agua · X/8**, **Descanso**, **Movimiento** y **Vínculo**), contador diario que se reinicia a medianoche y avisos cuando te toca beber.
+- **Temporizador único (Cuenta atrás + Pomodoro) 100 % en español:** unifica Simple Timer y Focus Buddy con presets rápidos, ciclos Pomodoro trabajo/descanso, alertas sonoras y control por voz o chat con Chibi.
+- **Utilidades integradas:**
+  - **Historial del portapapeles (máx. 20):** cada `Ctrl+C` / `⌘C` se guarda automáticamente en la nueva pestaña **Portapapeles** y en el menú contextual de Chibi, con buscador, copiado en un clic y botones para **Pausar** y **Borrar historial**.
+  - **Medidores de CPU, RAM, GPU y Disco en vivo** directamente en **Panel → Estado del sistema** y en el plugin de Recursos del sistema traducido al español.
+  - **Saludo al encender:** Chibi te saluda al arrancar el equipo con su nubecita minimalista de mano saludando (respetando los modos silenciosos).
+  - **Recordatorios rápidos** respetando el modo activo.
+- **Ahora también en Linux (Ubuntu) y macOS:** paquetes nativos **`.deb`** y **`.AppImage`** para Ubuntu Linux (con `nvidia-smi`, autostart `.desktop`, Guardián adaptado y fallback Wayland) y **`.dmg`** para **macOS Apple Silicon (`arm64`) e Intel (`x64`)**.
+- **Todo lo de v0.2.x incluido:** voz 100 % local con `whisper.cpp` y envío automático al terminar de hablar, sueño por inactividad en su camita (`Zzz`), Tailscale, monitor `/health`, menú simplificado y actualizaciones automáticas en Windows.
 
 ### Características principales
 
@@ -49,7 +53,15 @@
 ## Capturas y nubecitas
 
 <p align="center">
-  <img src="assets/panel-v020.png" alt="Panel de inicio de Chibi Desk v0.2.0 con estado del servidor y monitor /health" width="840" />
+  <img src="assets/panel-v030-modos.png" alt="Panel de inicio de Chibi Desk v0.3.0 con selector de 5 modos" width="840" />
+</p>
+
+<p align="center">
+  <img src="assets/panel-v030-recursos.png" alt="Panel de Chibi Desk v0.3.0 con medidores en vivo de CPU, RAM, GPU y Disco" width="840" />
+</p>
+
+<p align="center">
+  <img src="assets/portapapeles-v030.png" alt="Pestaña Portapapeles de Chibi Desk v0.3.0 (historial de hasta 20 elementos)" width="840" />
 </p>
 
 <p align="center">
@@ -80,13 +92,13 @@
 
 ### Opción 1 — Instalador `.exe` (recomendado, con actualizaciones automáticas)
 
-1. Descarga **`Chibi-Desk-0.2.0-win-x64-setup.exe`** desde la sección [Releases](https://github.com/jeanpool0612/openChibi/releases).
-2. Si ya tenías **`v0.1.0`** instalada, puedes ejecutar el nuevo instalador directamente encima **sin desinstalar**: conserva tu configuración, proveedores de IA, mascota, historial y plugins.
+1. Descarga **`Chibi-Desk-0.3.0-win-x64-setup.exe`** desde la sección [Releases](https://github.com/jeanpool0612/openChibi/releases).
+2. Si ya tenías **`v0.1.0`** o **`v0.2.x`** instalada, puedes ejecutar el nuevo instalador directamente encima **sin desinstalar** (o actualizar desde la propia app): conserva tu configuración, proveedores de IA, mascota, historial y plugins.
 3. Sigue el asistente en español (puedes elegir carpeta de instalación y accesos directos). Al abrir **Chibi Desk** por primera vez aparecerá Chibi en el escritorio y el **Asistente de IA y voz local**.
 
 ### Opción 2 — Versión portable para USB
 
-1. Descarga **`Chibi-Desk-0.2.0-win-x64-portable.exe`** desde [Releases](https://github.com/jeanpool0612/openChibi/releases) y cópialo en tu pendrive o carpeta portátil.
+1. Descarga **`Chibi-Desk-0.3.0-win-x64-portable.exe`** desde [Releases](https://github.com/jeanpool0612/openChibi/releases) y cópialo en tu pendrive o carpeta portátil.
 2. Toda la configuración y los datos se guardan automáticamente en la carpeta **`data\`** junto al ejecutable (sin crear entradas de desinstalación ni inicio con Windows).
 3. Ten en cuenta que Windows cifra las claves de API por equipo (`DPAPI` / `safeStorage`), por lo que si cambias de ordenador tendrás que volver a introducir tu clave de API (la app te avisa en el primer arranque).
 4. La versión portable no se autoactualiza sola: te avisa cuando sale una versión nueva y te abre directamente la página del Release en GitHub.
